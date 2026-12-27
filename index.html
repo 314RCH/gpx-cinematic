@@ -248,6 +248,16 @@ body.tab-clips #clipEditor{display:flex}
 .ph .meta input{accent-color:var(--accent);margin:0}
 .ph .km{margin-left:auto;font-variant-numeric:tabular-nums}
 .ph .pin{padding:1px 5px;font-size:11px;line-height:1.3}
+/* 3-state display mode button: ⊘ excluded · ▤ carousel · ▶ spotlight */
+.ph .mode{flex:0 0 auto;padding:2px 7px;font-size:13px;line-height:1.2;border-radius:6px;cursor:pointer;
+  border:1px solid var(--line);background:var(--panel2);color:var(--muted);transition:.12s;user-select:none}
+.ph .mode:hover{border-color:var(--focus)}
+.ph .mode[data-mode=excluded]{color:var(--muted);opacity:.6}
+.ph .mode[data-mode=carousel]{color:#4ade80;border-color:#4ade8055;background:#4ade8012}
+.ph .mode[data-mode=stop]{color:#7fd3ff;border-color:#7fd3ff55;background:#7fd3ff12}
+.ph[data-mode=carousel]{border-left:3px solid #4ade80}
+.ph[data-mode=stop]{border-left:3px solid #7fd3ff}
+.ph[data-mode=excluded]{border-left:3px solid transparent}
 /* no “position” here: MapLibre positions its markers absolutely, overriding it stacks them */
 .poi-marker{padding:3px 8px;border-radius:7px;font:700 12px/1.3 system-ui;cursor:grab;
   border:2px solid currentColor;box-shadow:0 2px 8px #0009;white-space:nowrap;max-width:200px;overflow:hidden;text-overflow:ellipsis}
@@ -521,6 +531,24 @@ body.tab-music #musicPanel{display:flex}
     <button id="photoByTime" style="width:100%;margin:2px 0 10px">🕒 Suggest positions from time</button>
     <label class="chk"><input type="checkbox" id="photoSlow" checked> Stop the marker during photos and videos</label>
     <label class="chk" style="margin-top:6px"><input type="checkbox" id="showPhotos" checked> Photos and videos in the video</label>
+
+    <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line)">
+      <label class="chk" style="margin-bottom:10px"><input type="checkbox" id="carouselOn" checked> 🎞 Carousel (bottom filmstrip)</label>
+      <div class="row">
+        <label>Band height (px)<input type="number" id="carouselH" value="180" min="80" max="400" step="10"></label>
+        <label>Thumb width (px)<input type="number" id="carouselW" value="200" min="80" max="400" step="10"></label>
+      </div>
+      <div class="row">
+        <label>Lead distance (m)<input type="number" id="carouselLead" value="300" min="50" max="2000" step="50"></label>
+        <label>Trail distance (m)<input type="number" id="carouselTrail" value="300" min="50" max="2000" step="50"></label>
+      </div>
+      <div class="row">
+        <label>Background opacity <span class="v" id="carouselBgV">75%</span>
+          <input type="range" id="carouselBg" value="0.75" min="0" max="1" step="0.05"></label>
+      </div>
+      <label class="chk"><input type="checkbox" id="carouselCap" checked> Show captions (date, km)</label>
+      <p class="hint" style="margin-top:6px">Set a medium's mode with the button on its thumbnail: <b>⊘</b> excluded · <b>▤</b> carousel · <b>▶</b> spotlight (marker stops).</p>
+    </div>
   </section>
   </details>
 
@@ -1164,10 +1192,13 @@ function distAtProgress(p){
 let photoPlan = [];       // [{ photo, d, t0, t1 }] in seconds of travel
 const STOP_RAMP = 0.4;    // base time consumed by braking (and restart); actual duration ×2
 let notePlan = [], bandPlan = [];   // story cards (marker stopped) and caption strips, in seconds of travel
+let carouselPlan = [];     // [{ photo, d }] media in 'carousel' mode, sorted by distance
 function rebuildWarp(){
-  warp = null; photoPlan = []; notePlan = []; bandPlan = [];
+  warp = null; photoPlan = []; notePlan = []; bandPlan = []; carouselPlan = [];
   if (!track) return;
-  const links = includedPhotoLinks(), cards = activeNotes().filter(n => n.style === 'card');
+  // carousel media: shown in the bottom filmstrip, no marker stop
+  carouselPlan = carouselPhotoLinks();
+  const links = stopPhotoLinks(), cards = activeNotes().filter(n => n.style === 'card');
   if (!links.length && !cards.length){ planBands(); return; }
   const dur = Math.max(1, +$('#photoDur').value || 3.5), slow = $('#photoSlow').checked;
   const itemDur = p => p.kind === 'video' ? clipLen(p) : dur;
@@ -1725,6 +1756,7 @@ function drawHUD(f){
     ctx.fillStyle = `rgba(4,6,10,${(0.55*f.photoF).toFixed(3)})`; ctx.fillRect(0, 0, W, H);
   }
   drawPhotoCards(f);
+  drawCarousel(f);
   drawStoryCards(f);
   if (f.endA > 0.01) drawEndCard(f, acc);
 
@@ -2364,6 +2396,7 @@ function drawPhotoSphere(x, y, r, hot){
   ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 1.5; ctx.stroke();
 }
 const photosActive = f => photoPlan.length && f.phase !== 'intro' && $('#showPhotos').checked;
+const carouselActive = f => carouselPlan.length && f.phase !== 'intro' && f.phase !== 'outro' && $('#showPhotos').checked && $('#carouselOn').checked;
 const featureStyle = () => $('#photoStyle').value !== 'frame';
 const FEATURE_FADE = 0.55;
 const CARD_FADE = 0.6;          // story card: fade in / out around its reading time
@@ -2383,17 +2416,42 @@ function photoFocus(f){
   }
   return m * (1 - f.endA);
 }
-/* Sphere on the map for each selected photo. */
+/* Sphere on the map for a carousel medium: smaller, green-tinted, to distinguish
+from spotlight photos (blue) and POI signs. */
+function drawCarouselSphere(x, y, r){
+  const g = ctx.createRadialGradient(x - r*0.35, y - r*0.4, r*0.1, x, y, r);
+  g.addColorStop(0, '#ffffff'); g.addColorStop(0.3, '#a8f0c0'); g.addColorStop(0.75, '#2d9d5a'); g.addColorStop(1, '#0d4d26');
+  shadow(6, 0.5, 2); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); noShadow();
+  ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 1.2; ctx.stroke();
+}
+
+/* Spheres on the map for each selected photo (spotlight) and carousel medium. */
 function drawPhotoSpheres(f){
-  if (!photosActive(f)) return;
-  const tt = f.t - TL.intro, fade = 0.4, fadeOut = 1 - f.endA;
-  const shown = photoPlan.filter(e => tt > e.t0 - fade && tt < e.t1 + fade);
-  for (const e of photoPlan){
-    const p = map.project([e.photo.lon, e.photo.lat]);
-    if (!isFinite(p.x) || p.x < -60 || p.x > W+60 || p.y < -60 || p.y > H+60) continue;
-    const hot = shown.includes(e);
-    ctx.globalAlpha = (hot ? 1 : 0.8) * fadeOut;
-    drawPhotoSphere(p.x, p.y, hot ? 12 : 8, hot);
+  const fadeOut = 1 - f.endA;
+  // spotlight photos (blue spheres)
+  if (photosActive(f)){
+    const tt = f.t - TL.intro, fade = 0.4;
+    const shown = photoPlan.filter(e => tt > e.t0 - fade && tt < e.t1 + fade);
+    for (const e of photoPlan){
+      const p = map.project([e.photo.lon, e.photo.lat]);
+      if (!isFinite(p.x) || p.x < -60 || p.x > W+60 || p.y < -60 || p.y > H+60) continue;
+      const hot = shown.includes(e);
+      ctx.globalAlpha = (hot ? 1 : 0.8) * fadeOut;
+      drawPhotoSphere(p.x, p.y, hot ? 12 : 8, hot);
+    }
+  }
+  // carousel media (green spheres, smaller)
+  if (carouselActive(f)){
+    const lead = Math.max(50, +$('#carouselLead').value || 300);
+    const trail = Math.max(50, +$('#carouselTrail').value || 300);
+    for (const e of carouselPlan){
+      const rel = e.d - f.d;
+      if (rel < -trail || rel > lead) continue;   // not yet visible / already passed
+      const p = map.project([e.photo.lon, e.photo.lat]);
+      if (!isFinite(p.x) || p.x < -60 || p.x > W+60 || p.y < -60 || p.y > H+60) continue;
+      ctx.globalAlpha = 0.7 * fadeOut;
+      drawCarouselSphere(p.x, p.y, 6);
+    }
   }
   ctx.globalAlpha = 1;
 }
@@ -2760,6 +2818,119 @@ function drawCaptionStrips(f){
     ctx.restore();
   });
 }
+
+/* ---------------------------------------------------------------------------
+   Carousel: a filmstrip at the bottom of the frame showing media in 'carousel'
+   mode. Photos enter from the right when the marker is `lead` metres before
+   their track position, scroll left proportionally to distance travelled, and
+   exit left `trail` metres after. No marker stop, no added video duration.
+--------------------------------------------------------------------------- */
+function drawCarousel(f){
+  if (!carouselActive(f)) return;
+  const fadeOut = 1 - f.endA;
+  if (fadeOut < 0.01) return;
+
+  const barH    = Math.max(80,  +$('#carouselH').value    || 180);   // band height px
+  const thumbW  = Math.max(80,  +$('#carouselW').value    || 200);   // thumbnail width px
+  const lead    = Math.max(50,  +$('#carouselLead').value || 300);   // metres before
+  const trail   = Math.max(50,  +$('#carouselTrail').value || 300);  // metres after
+  const showCap = $('#carouselCap').checked;
+  const bgAlpha = clamp(+$('#carouselBg').value || 0.75, 0, 1);
+  const gap     = 12;                                                 // gap between thumbs
+
+  const barY = H - barH - 8;   // 8px above the progress bar
+
+  // semi-transparent background band
+  ctx.globalAlpha = bgAlpha * fadeOut;
+  ctx.fillStyle = '#0a0d12';
+  ctx.beginPath();
+  if (ctx.roundRect) ctx.roundRect(0, barY, W, barH, [12, 12, 0, 0]);
+  else ctx.rect(0, barY, W, barH);
+  ctx.fill();
+  ctx.globalAlpha = 1;
+
+  // visible media: those within [-trail, +lead] of current distance
+  const visible = [];
+  for (const e of carouselPlan){
+    const rel = e.d - f.d;   // >0: ahead of marker, <0: behind
+    if (rel < -trail || rel > lead) continue;
+    // x position: rel=lead → right edge, rel=-trail → left edge (off-screen)
+    const x = W - ((rel + trail) / (lead + trail)) * (W + thumbW);
+    if (x < -thumbW - gap || x > W + gap) continue;
+    visible.push({ e, x, rel });
+  }
+  if (!visible.length) return;
+
+  // sort by x so overlapping items stack correctly (leftmost on top)
+  visible.sort((a, b) => a.x - b.x);
+
+  const capH = showCap ? 36 : 0;
+  const thumbH = barH - capH - 16;   // 8px padding top and bottom
+
+  for (let i = 0; i < visible.length; i++){
+    const { e, x } = visible[i];
+    const p = e.photo;
+    const src = mediaSource(p, null);
+    if (!src) continue;   // decoding started, shown when ready
+
+    // stagger vertically to avoid overlap when media are close together
+    const stackIdx = i % 3;
+    const yOff = stackIdx * 8;
+
+    const iw = thumbW;
+    const ih = Math.round(thumbW * src.h / src.w);
+    const k = Math.min(iw / src.w, thumbH / src.h);
+    const dw = Math.round(src.w * k), dh = Math.round(src.h * k);
+    const dx = Math.round(x - dw / 2);
+    const dy = Math.round(barY + 8 + (thumbH - dh) / 2 + yOff);
+
+    // fade in from right, fade out to left
+    const edgeFade = Math.min(
+      clamp((x + thumbW) / (thumbW * 0.5), 0, 1),   // entering from right
+      clamp((W - x) / (thumbW * 0.5), 0, 1)          // exiting to left
+    );
+    const alpha = edgeFade * fadeOut;
+    if (alpha < 0.01) continue;
+
+    ctx.globalAlpha = alpha;
+
+    // thumbnail with rounded corners
+    ctx.save();
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(dx, dy, dw, dh, 8);
+    else ctx.rect(dx, dy, dw, dh);
+    ctx.clip();
+    ctx.drawImage(src.img, dx, dy, dw, dh);
+    ctx.restore();
+
+    // video badge
+    if (src.video){
+      ctx.fillStyle = 'rgba(0,0,0,0.6)';
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(dx + dw - 34, dy + 6, 28, 22, 4);
+      else ctx.rect(dx + dw - 34, dy + 6, 28, 22);
+      ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.font = FONT(700, 14); ctx.textAlign = 'center';
+      ctx.fillText('▶', dx + dw - 20, dy + 22);
+    }
+
+    // caption below thumbnail
+    if (showCap){
+      const dd = U.dist(e.d);
+      const dt = p.date;
+      const cap = dt
+        ? dt.toLocaleDateString('en-GB', { day:'numeric', month:'short' }) + ' · km ' + fmt(dd.v, 1)
+        : 'km ' + fmt(dd.v, 1);
+      ctx.fillStyle = 'rgba(255,255,255,0.85)';
+      ctx.font = FONT(500, 15); ctx.textAlign = 'center';
+      ctx.fillText(cap, dx + dw / 2, dy + dh + 20);
+    }
+  }
+
+  ctx.globalAlpha = 1;
+  ctx.textAlign = 'left';
+}
+
 function drawStoryCards(f){
   if (!notePlan.length || f.phase === 'intro') return;
   const tt = f.t - TL.intro, F = CARD_FADE, fo = 1 - f.endA;
@@ -3366,6 +3537,7 @@ function applySettings(o){
 function mediaMetaForSave(t){
   const loaded = t.media.map(p => ({ key:p.key, name:p.name, kind:p.kind, manual:p.manual,
                                      lat:p.manual ? p.lat : null, lon:p.manual ? p.lon : null, include:p.include ?? null,
+                                     mode: p.mode ?? null,
                                      pass:p.passD ?? null,
                                      segs: p.kind === 'video' ? SEGS_OUT(p) : null, xd: p.kind === 'video' ? (p.xd ?? null) : null,
                                      ord: Number.isFinite(p.ord) ? p.ord : null }));
@@ -4029,6 +4201,7 @@ function readPhotoMemo(){ try { return JSON.parse(localStorage.getItem(PHOTO_MEM
 function writePhotoMemo(entries){
   const m = readPhotoMemo();
   for (const e of entries) m[e.key] = { manual:!!e.manual, lat:e.manual ? e.lat : null, lon:e.manual ? e.lon : null, include:e.include ?? null,
+                                         mode: e.mode ?? null,
                                          pass: e.passD ?? e.pass ?? null,
                                          segs: e.kind === 'video' ? SEGS_OUT(e) : (e.segs ?? null), xd: e.xd ?? null, ord: Number.isFinite(e.ord) ? e.ord : null,
                                          tin: e.tin ?? null, tout: e.tout ?? null };   // trim from an older project
@@ -4038,6 +4211,7 @@ function applyPhotoMeta(p, m){
   if (!m) return;
   if (m.manual && Number.isFinite(m.lat) && Number.isFinite(m.lon)){ p.lat = m.lat; p.lon = m.lon; p.manual = true; }
   if (typeof m.include === 'boolean') p.include = m.include;
+  if (m.mode === 'excluded' || m.mode === 'carousel' || m.mode === 'stop') p.mode = m.mode;
   if (Number.isFinite(m.pass)) p.passD = m.pass;
   if (Array.isArray(m.segs) && m.segs.length) p.segs = m.segs.map(([a, b, tr]) => ({ a:+a || 0, b:+b || 1e9, tr:tr || 'fade' }));
   else if (Number.isFinite(m.tin) || Number.isFinite(m.tout)) p.segs = [{ a:m.tin ?? 0, b:m.tout ?? 1e9 }];   // old in/out trim
@@ -4117,13 +4291,38 @@ function computePhotoLinks(){
   }
 }
 const photoLink = p => photoLinkCache.get(p) || null;
-/* Near the track: included unless unchecked. Off track (detour on foot…):
-   only if checked by hand; it is shown at the nearest point on the track. */
-const photoIncluded = p => { const l = photoLink(p); return !!(l && !p.bad && (l.near ? (p.include ?? true) : p.include === true)); };
+
+/* Display mode of a medium: 'excluded' (not shown), 'carousel' (bottom filmstrip,
+   no marker stop), 'stop' (marker stops, full display). Falls back to the legacy
+   `include` boolean for projects saved before this field existed. */
+function mediaMode(p){
+  if (p.mode === 'excluded' || p.mode === 'carousel' || p.mode === 'stop') return p.mode;
+  // legacy migration: include=true → 'stop', include=false → 'excluded'
+  if (typeof p.include === 'boolean') return p.include ? 'stop' : 'excluded';
+  // default: near the track → 'stop', off track → 'excluded'
+  const l = photoLink(p);
+  return l && l.near ? 'stop' : 'excluded';
+}
+const photoIncluded = p => { const l = photoLink(p); return !!(l && !p.bad && mediaMode(p) !== 'excluded'); };
+
 function includedPhotoLinks(){
   computePhotoLinks();
   if (!$('#showPhotos').checked) return [];
   return photos.filter(photoIncluded).map(p => ({ photo:p, d:photoLink(p).d })).sort((a,b) => a.d - b.d);
+}
+/* Media in 'stop' mode: these create marker stops in photoPlan. */
+function stopPhotoLinks(){
+  computePhotoLinks();
+  if (!$('#showPhotos').checked) return [];
+  return photos.filter(p => photoIncluded(p) && mediaMode(p) === 'stop')
+    .map(p => ({ photo:p, d:photoLink(p).d })).sort((a,b) => a.d - b.d);
+}
+/* Media in 'carousel' mode: these appear in the bottom filmstrip, no stop. */
+function carouselPhotoLinks(){
+  computePhotoLinks();
+  if (!$('#showPhotos').checked) return [];
+  return photos.filter(p => photoIncluded(p) && mediaMode(p) === 'carousel')
+    .map(p => ({ photo:p, d:photoLink(p).d })).sort((a,b) => a.d - b.d);
 }
 
 /* Reads the useful metadata of an MP4/MOV video (position, date), reading
@@ -4620,7 +4819,7 @@ async function loadPhotos(files, owner, quiet){
     const kind = VIDEO_RE.test(f.name) ? 'video' : 'photo';
     const p = { key, kind, file:f, name:f.name, lat:null, lon:null, exifGeo:false, exifLat:null, exifLon:null, manual:false, date:null,
                 wall:null, tzMin:null, gpsUtc:null, utc:null, proposal:null,
-                include:null, thumb:null, bmp:null, el:null, url:null, duration:0, bad:false, caption:null };
+                include:null, mode:null, thumb:null, bmp:null, el:null, url:null, duration:0, bad:false, caption:null };
     if (kind === 'video'){
       try {
         const m = await readVideoMeta(f);
@@ -4798,10 +4997,10 @@ function updatePhotoInfo(){
   if (!photos.length){ setPhotoInfo(`No media for “${e.title || e.gpxName}”. Load this track’s photo/video folder.`); return; }
   const geo = photos.filter(p => p.lat != null).length;
   const near = photos.filter(p => { const l = photoLink(p); return l && l.near; }).length;
-  const inc = photoPlan.length;
+  const inc = photoPlan.length, car = carouselPlan.length;
   const nv = photos.filter(p => p.kind === 'video').length;
   setPhotoInfo(`“${e.title || e.gpxName}”: ${photos.length - nv} photo(s)${nv ? `, ${nv} video(s)` : ''} · ${geo} geotagged · ` +
-               `${near} near the track · ${inc} in the video` + (warp && warp.extra ? ` (+${fmt(warp.extra,1)} s of stops)` : ''));
+               `${near} near the track · ${inc} spotlight${car ? ` · ${car} carousel` : ''} in the video` + (warp && warp.extra ? ` (+${fmt(warp.extra,1)} s of stops)` : ''));
 }
 /* Everything that depends on the photos: timeline, camera, strip, markers. */
 function refreshPhotos(){
@@ -4900,6 +5099,9 @@ function clipStatus(p){
   if (p.bad) return 'unreadable';
   const l = photoLink(p);
   if (p.lat == null) return 'unplaced';
+  const mode = mediaMode(p);
+  if (mode === 'excluded') return l && l.near ? 'excluded' : 'off track';
+  if (mode === 'carousel') return l ? `km ${fmt(U.dist(l.d).v, 1)} · carousel` : '';
   if (!photoPlan.some(e => e.photo === p)) return l && l.near ? 'excluded' : 'off track';
   return l ? `km ${fmt(U.dist(l.d).v, 1)}` : '';
 }
@@ -5289,7 +5491,7 @@ function renderPhotoStrip(){
     const vid = p.kind === 'video' ? `<span class="vid">${isTrimmed(p) ? '✂' : '▶'} ${p.duration ? mmss(isTrimmed(p) ? clipLen(p) : p.duration) : ''}</span>` : '';
     el.innerHTML = `<div class="th${p.thumb || p.bad ? '' : ' wait'}">${p.thumb ? `<img alt="">` : '<img alt="" style="opacity:0">'}${icon}${vid}</div>
       <div class="meta"><span class="nm"></span>
-        <label><input type="checkbox"> video</label>
+        <button class="mode" title="Display mode: click to cycle ⊘ excluded → ▤ carousel → ▶ spotlight"></button>
         <span class="km"></span>${grp ? `<span class="ord" title="Order shown during this stop (${grp.g.length} media here)"><b>${grp.i+1}/${grp.g.length}</b><button class="up"${grp.i ? '' : ' disabled'}>▲</button><button class="dn"${grp.i < grp.g.length-1 ? '' : ' disabled'}>▼</button></span>` : ''}${l && l.passes && l.passes.length > 1 && !p.proposal ? '<button class="pin swap" title="">⇄</button>' : ''}${p.proposal ? '<button class="pin ok" title="Accept the suggested position">✓</button><button class="pin ko" title="Reject the suggestion">✗</button>' : ''}${p.manual && p.exifGeo ? '<button class="pin gps" title="Revert to the photo’s GPS position">⌖</button>' : ''}<button class="pin" title="Place / move on the map">📍</button></div>`;
     if (p.thumb) el.querySelector('img').src = p.thumb;
     if (grp){
@@ -5303,14 +5505,32 @@ function renderPhotoStrip(){
       : p.proposal ? (pl ? `suggested · km ${fmt(U.dist(pl.d).v,1)}` : 'suggested')
       : p.lat == null ? 'to place'
       : !l ? '' : l.near ? `km ${fmt(U.dist(l.d).v,1)}`
-      : p.include === true ? `km ${fmt(U.dist(l.d).v,1)} · detour ${fmt(U.dist(l.off).v, l.off < 10000 ? 1 : 0)} ${U.dist(l.off).u}`
+      : mediaMode(p) !== 'excluded' ? `km ${fmt(U.dist(l.d).v,1)} · detour ${fmt(U.dist(l.off).v, l.off < 10000 ? 1 : 0)} ${U.dist(l.off).u}`
       : `off track · ${fmt(U.dist(l.off).v, l.off < 10000 ? 1 : 0)} ${U.dist(l.off).u}`;
     if (p.bad) el.querySelector('.km').title = 'Unreadable by this browser: ' + (p.badReason || 'format not decoded');
-    const cb = el.querySelector('input');
-    cb.checked = photoIncluded(p);
-    cb.disabled = !l || p.bad;
-    if (l && !l.near) cb.parentElement.title = `Off track: tick to include it anyway; it will appear at km ${fmt(U.dist(l.d).v,1)} (nearest point on the track).`;
-    cb.onchange = () => { p.include = cb.checked; writePhotoMemo([p]); refreshPhotos(); };
+    // 3-state display mode button: ⊘ excluded → ▤ carousel → ▶ spotlight → ⊘
+    const modeBtn = el.querySelector('.mode');
+    const MODE_CYCLE = { excluded:'carousel', carousel:'stop', stop:'excluded' };
+    const MODE_ICON  = { excluded:'⊘', carousel:'▤', stop:'▶' };
+    const MODE_TITLE = { excluded:'Excluded: not shown anywhere',
+                         carousel:'Carousel: shown in the bottom filmstrip, no marker stop',
+                         stop:'Spotlight: marker stops, full-screen display' };
+    const curMode = mediaMode(p);
+    modeBtn.textContent = MODE_ICON[curMode];
+    modeBtn.dataset.mode = curMode;
+    modeBtn.title = MODE_TITLE[curMode] + ' — click to change';
+    modeBtn.disabled = !l || p.bad;
+    el.dataset.mode = curMode;
+    if (l && !l.near) modeBtn.title += ` · Off track: shown at km ${fmt(U.dist(l.d).v,1)} (nearest point)`;
+    modeBtn.onclick = ev => {
+      ev.stopPropagation();
+      const next = MODE_CYCLE[mediaMode(p)];
+      p.mode = next;
+      // clear legacy include so mode takes precedence
+      p.include = null;
+      writePhotoMemo([p]);
+      refreshPhotos();
+    };
     el.querySelector('.th').onclick = () => {
       if (photoPos(p)) focusPhoto(p);
       else setClickMode({ type:'photo', photo:p });
@@ -5482,10 +5702,11 @@ async function exportVideo(){
       setExportUI(true, 0, 'Preparing the minimap…');
       await buildMinimap();
     }
-    if (photoPlan.length){
-      for (let i=0; i<photoPlan.length && !cancelFlag; i++){
-        setExportUI(true, i/photoPlan.length*100, `Preparing photos and videos · ${i+1} / ${photoPlan.length}`);
-        await photoBitmap(photoPlan[i].photo);
+    const allMedia = [...photoPlan.map(e => e.photo), ...carouselPlan.map(e => e.photo)];
+    if (allMedia.length){
+      for (let i=0; i<allMedia.length && !cancelFlag; i++){
+        setExportUI(true, i/allMedia.length*100, `Preparing photos and videos · ${i+1} / ${allMedia.length}`);
+        await photoBitmap(allMedia[i]);
       }
       if (cancelFlag){ toast('Export canceled.'); return; }
     }
@@ -6391,9 +6612,11 @@ function syncLabels(){
   $('#freedomV').textContent = +$('#freedom').value ? $('#freedom').value+'%' : 'none';
   $('#durV').textContent    = $('#dur').value+' s';
   $('#exagV').textContent   = (+$('#exag').value).toFixed(1)+'×';
+  $('#carouselBgV').textContent = Math.round(+$('#carouselBg').value*100)+'%';
 }
 const PERSIST = ['title','subtitle','accent','units','showProfile','showGain','showCompass','showMinimap','showRoad','trackWidth','prefetchExport',
                  'photoDur','photoMaxDist','photoSlow','showPhotos','photoStyle','photoClock','basemap','terrain','exag',
+                 'carouselOn','carouselH','carouselW','carouselLead','carouselTrail','carouselBg','carouselCap',
                  'zoom','pitch','anchor','ahead','smooth','inertia','maxrot','freedom',
                  'dur','intro','outro','pace','fps','bitrate'];
 function saveSettings(){
@@ -6452,6 +6675,7 @@ onChange(['showGain'], () => { if (track) showTrackInfo(); });
 onChange(['trackWidth'], applyTrackWidth);
 onChange(['photoDur','photoMaxDist','photoSlow','showPhotos','photoStyle'], refreshPhotos);
 onChange(['photoClock']);
+onChange(['carouselOn','carouselH','carouselW','carouselLead','carouselTrail','carouselBg','carouselCap'], refreshPhotos);
 onChange(['accent'], ()=>{ refreshAccent(); renderWpList(); if (editing) refreshMarkers(); });
 onChange(['pitch','anchor']);
 onChange(['zoom'], computeCameraTrackSafe);          // the freedom radius depends on the zoom
