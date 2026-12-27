@@ -52,6 +52,18 @@ body{
 #projBtns{margin-top:10px}
 #projBtns button{font-weight:600}
 .grp{padding:14px 18px;border-bottom:1px solid var(--line)}
+/* the panel is a stack of collapsible bands */
+.pan{border-bottom:1px solid var(--line)}
+.pan > summary{list-style:none;cursor:pointer;padding:11px 18px;display:flex;align-items:center;gap:8px;
+  font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.09em;color:var(--muted);user-select:none}
+.pan > summary::-webkit-details-marker{display:none}
+.pan > summary::before{content:'▸';font-size:9px;letter-spacing:0;transition:transform .15s}
+.pan[open] > summary{color:var(--txt)}
+.pan[open] > summary::before{transform:rotate(90deg)}
+.pan > summary:hover{background:var(--panel2);color:var(--txt)}
+.pan > summary .cnt{margin-left:auto;text-transform:none;letter-spacing:0;font-weight:500;color:var(--muted);font-size:11px}
+.pan .grp{border-bottom:none;padding-top:2px}
+.pan .grp + .grp{border-top:1px solid var(--line);padding-top:12px}
 .grp h3{margin:0 0 10px;font-size:11px;text-transform:uppercase;letter-spacing:.09em;color:var(--muted);font-weight:600}
 label{display:block;margin:0 0 9px;font-size:12px;color:var(--muted)}
 label>span.v{float:right;color:var(--txt);font-variant-numeric:tabular-nums}
@@ -101,13 +113,13 @@ button.on{background:var(--sel);border-color:var(--selLine);color:var(--selTxt)}
 #wpList .km{flex:0 0 58px}
 #wpList input.km{margin:0;border:none;background:transparent;padding:2px 2px;font-size:11.5px;color:var(--muted);text-align:right;font-variant-numeric:tabular-nums}
 #wpList .pin{flex:0 0 auto;font-size:12px;opacity:.75;padding:0 2px}
-#wpList input.wc{flex:0 0 22px;width:22px;height:22px;margin:0;padding:0;border:none;border-radius:5px;background:none;cursor:pointer}
-#wpList input.wc::-webkit-color-swatch-wrapper{padding:0}
-#wpList input.wc::-webkit-color-swatch{border:2px solid #ffffff30;border-radius:5px}
-#wpList input.wc.inh{opacity:.35}
-#wpList input.wc.inh:hover{opacity:.8}
-#wpList .rst{flex:0 0 auto;padding:2px 4px;line-height:1;font-size:12px;color:var(--muted);border-color:transparent;background:transparent}
-#wpList .rst:hover{color:var(--txt)}
+#wpList input.wc,#roadList input.wc{flex:0 0 22px;width:22px;height:22px;margin:0;padding:0;border:none;border-radius:5px;background:none;cursor:pointer}
+#wpList input.wc::-webkit-color-swatch-wrapper,#roadList input.wc::-webkit-color-swatch-wrapper{padding:0}
+#wpList input.wc::-webkit-color-swatch,#roadList input.wc::-webkit-color-swatch{border:2px solid #ffffff30;border-radius:5px}
+#wpList input.wc.inh,#roadList input.wc.inh{opacity:.35}
+#wpList input.wc.inh:hover,#roadList input.wc.inh:hover{opacity:.8}
+#wpList .rst,#roadList .rst{flex:0 0 auto;padding:2px 4px;line-height:1;font-size:12px;color:var(--muted);border-color:transparent;background:transparent}
+#wpList .rst:hover,#roadList .rst:hover{color:var(--txt)}
 #wpList .del{flex:0 0 auto;padding:3px 7px;line-height:1;color:var(--muted);border-color:transparent;background:transparent;font-size:15px}
 #wpList .del:hover{color:var(--err);background:#f871711a}
 #roadList{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-direction:column;gap:6px}
@@ -210,6 +222,7 @@ body.tab-clips #clipEditor{display:flex}
 #photoStrip .head #photoCount{float:right;text-transform:none;letter-spacing:0}
 #photoStrip .head #stripTitle{display:inline-block;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom}
 #photoStrip .filters{display:flex;gap:4px;padding:8px 8px 0}
+#photoStrip .filters.kinds{padding-top:4px}
 #photoStrip .filters button{flex:1;padding:5px 2px;font-size:10.5px;color:var(--muted)}
 #photoStrip .filters button.on{background:var(--sel);border-color:var(--selLine);color:var(--txt)}
 #photoStrip .filters b{font-weight:600;color:var(--txt);margin-left:2px}
@@ -236,7 +249,23 @@ body.tab-clips #clipEditor{display:flex}
 .ph .km{margin-left:auto;font-variant-numeric:tabular-nums}
 .ph .pin{padding:1px 5px;font-size:11px;line-height:1.3}
 /* no “position” here: MapLibre positions its markers absolutely, overriding it stacks them */
-.photo-marker{width:18px;height:18px;border-radius:50%;cursor:pointer;background:radial-gradient(circle at 35% 30%,#fff 0 12%,#7fd3ff 30%,#1f6fb8 70%,#0b3a66);box-shadow:0 2px 6px #000b;border:1.5px solid #ffffffcc}
+.poi-marker{padding:3px 8px;border-radius:7px;font:700 12px/1.3 system-ui;cursor:grab;
+  border:2px solid currentColor;box-shadow:0 2px 8px #0009;white-space:nowrap;max-width:200px;overflow:hidden;text-overflow:ellipsis}
+.poi-marker:active{cursor:grabbing}
+#poiList{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-direction:column;gap:6px}
+#poiList li{display:flex;gap:6px;align-items:center;background:var(--panel2);border:1px solid var(--line);border-radius:7px;padding:5px 6px}
+#poiList input[type=text]{flex:1;min-width:60px;margin:0;border:none;background:transparent;padding:2px 4px;font-size:12px}
+#poiList select.ty{flex:0 0 auto;width:auto;margin:0;padding:2px 3px;font-size:11px}
+#poiList input.wc{flex:0 0 22px;width:22px;height:22px;margin:0;padding:0;border:none;border-radius:5px;background:none;cursor:pointer}
+#poiList input.wc::-webkit-color-swatch-wrapper{padding:0}
+#poiList input.wc::-webkit-color-swatch{border:2px solid #ffffff30;border-radius:5px}
+#poiList .go,#poiList .del{width:auto;padding:2px 6px;color:var(--muted);border-color:transparent;background:transparent}
+#poiList .del:hover{color:var(--err);background:#f871711a}
+.road-marker{padding:2px 6px;border-radius:6px;color:#111;font:700 11px/1.3 system-ui;cursor:grab;
+  border:1.5px solid #ffffffd0;box-shadow:0 2px 6px #0009;white-space:nowrap;text-shadow:0 1px 0 #fff6}
+.road-marker:active{cursor:grabbing}
+.photo-marker{width:18px;height:18px;border-radius:50%;cursor:grab;background:radial-gradient(circle at 35% 30%,#fff 0 12%,#7fd3ff 30%,#1f6fb8 70%,#0b3a66);box-shadow:0 2px 6px #000b;border:1.5px solid #ffffffcc}
+.photo-marker:active{cursor:grabbing}
 .photo-marker.man{background:radial-gradient(circle at 35% 30%,#fff 0 12%,#ffd27f 30%,#c07b12 70%,#6a3f05)}
 .photo-marker.out{filter:grayscale(1);opacity:.7}
 .photo-marker.prop{background:rgba(127,211,255,.35);border:2px dashed #fff;box-shadow:0 0 0 3px #7fd3ff66}
@@ -251,6 +280,9 @@ body.tab-clips #clipEditor{display:flex}
 .propbar .row{margin-top:6px;gap:6px}.propbar button{padding:5px 6px;font-size:11.5px}
 .photo-pop img{display:block;max-width:220px;max-height:160px;border-radius:6px}
 .photo-pop div{font:12px system-ui;color:#222;margin-top:4px}
+.photo-pop .pass{display:flex;align-items:center;gap:6px;color:#555}
+.photo-pop .pass button{width:auto;margin:0;padding:2px 7px;font-size:13px;line-height:1.1;background:#eee;border:1px solid #ccc;color:#222;border-radius:6px;cursor:pointer}
+.photo-pop .pass button:hover{background:#ddd}
 #toast{
   position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(20px);opacity:0;
   background:var(--pill);border:1px solid var(--line);padding:10px 16px;border-radius:9px;font-size:12.5px;
@@ -323,6 +355,8 @@ body.tab-music #musicPanel{display:flex}
     <input type="file" id="projectFile" accept=".json,.gpx,application/json" multiple hidden>
   </div>
 
+  <details class="pan" data-pan="track" open>
+    <summary>Track &amp; overlay <span class="cnt" data-cnt="track"></span></summary>
   <section class="grp">
     <label id="drop" for="file">
       <b>Drop a .gpx file</b>
@@ -336,7 +370,6 @@ body.tab-music #musicPanel{display:flex}
     <p class="hint" id="trackHint" style="display:none">The video is generated for the active track (highlighted). The others appear in gray, with their starts and finishes.</p>
     <div id="trackInfo">No track loaded.</div>
   </section>
-
   <section class="grp">
     <h3>Overlay</h3>
     <label>Title<input type="text" id="title" placeholder="Route name"></label>
@@ -352,7 +385,10 @@ body.tab-music #musicPanel{display:flex}
     <label class="chk" style="margin-top:6px"><input type="checkbox" id="showMinimap" checked> Minimap (north up)</label>
     <label class="chk" style="margin-top:6px"><input type="checkbox" id="showRoad" checked> Current road (below the minimap)</label>
   </section>
+  </details>
 
+  <details class="pan" data-pan="map">
+    <summary>Map, camera &amp; pacing <span class="cnt" data-cnt="map"></span></summary>
   <section class="grp">
     <h3>Map</h3>
     <label>Basemap
@@ -369,7 +405,6 @@ body.tab-music #musicPanel{display:flex}
       <input type="range" id="exag" min="1" max="2.5" step="0.1" value="1.4">
     </label>
   </section>
-
   <section class="grp">
     <h3>Camera</h3>
     <label>Follow zoom <span class="v" id="zoomV">15.0</span>
@@ -389,7 +424,6 @@ body.tab-music #musicPanel{display:flex}
     <label>Marker freedom on screen <span class="v" id="freedomV">15%</span>
       <input type="range" id="freedom" min="0" max="30" step="1" value="15"></label>
   </section>
-
   <section class="grp">
     <h3>Pacing</h3>
     <label>Route duration <span class="v" id="durV">45 s</span>
@@ -405,9 +439,11 @@ body.tab-music #musicPanel{display:flex}
       </select>
     </label>
   </section>
+  </details>
 
+  <details class="pan" data-pan="wp">
+    <summary>Waypoints <span class="cnt" data-cnt="wp"></span></summary>
   <section class="grp">
-    <h3>Waypoints</h3>
     <div class="row">
       <label>Start<input type="text" id="startName" value="Start" placeholder="(none)"></label>
       <label>Finish<input type="text" id="endName" value="Finish" placeholder="(none)"></label>
@@ -416,22 +452,42 @@ body.tab-music #musicPanel{display:flex}
       <button id="editWp">🖈 Place on map</button>
       <button id="addHere">+ At playhead</button>
     </div>
+    <div class="row">
+      <button id="wpToPoi" title="Turn every waypoint except the start and the finish into a sign (point of interest), keeping its name and place">→ Turn into signs</button>
+    </div>
     <ul id="wpList"></ul>
-    <p class="hint" id="wpHint">The GPX <code>&lt;wpt&gt;</code> tags are imported automatically. The km field moves the waypoint along the track. The swatch sets the color of the section starting at the waypoint (faded = inherited color). Clear a start/finish name to remove its marker.</p>
+    <p class="hint" id="wpHint">The GPX <code>&lt;wpt&gt;</code> tags are imported automatically. The km field moves the waypoint along the track. Section colors are set on the <b>roads</b>, not here. Clear a start/finish name to remove its marker.</p>
   </section>
+  </details>
 
+  <details class="pan" data-pan="pois">
+    <summary>Points of interest <span class="cnt" data-cnt="pois"></span></summary>
   <section class="grp">
-    <h3>Roads</h3>
+    <div class="row">
+      <button id="poiHere" title="Add a sign at the center of the map">+ At map center</button>
+      <button id="poiMap" title="Add signs by clicking the map (Map &amp; photos tab)">🖈 On map</button>
+    </div>
+    <ul id="poiList"></ul>
+    <p class="hint">Signs placed <b>anywhere</b>, on or off the track (a town, a road number, a shop, a summit…). They show for the whole video of their track, always upright and readable whatever the camera heading. Pick a <b>style</b> — Town (yellow), Road (blue), Service (green), Viewpoint (brown) — or set the two colors yourself; the border follows the text color. Drag a sign on the map to move it.</p>
+  </section>
+  </details>
+
+  <details class="pan" data-pan="roads">
+    <summary>Roads <span class="cnt" data-cnt="roads"></span></summary>
+  <section class="grp">
     <div class="row">
       <button id="roadHere" title="New road starting at the playhead position">+ At playhead</button>
       <button id="roadDetect" title="Suggests roads from OpenStreetMap (the track is sent to overpass-api.de)">🛣 Detect (OSM)</button>
+      <button id="roadMap" title="Add roads by clicking the map (Map &amp; photos tab)">🖈 On map</button>
     </div>
     <ul id="roadList"></ul>
-    <p class="hint">Each row gives the road followed <b>from this km</b> until the next row. Put the playhead where the road changes, then “+ At playhead”. Type <code>1 · Hringvegur</code> or <code>D902 · Col du Galibier</code>: the number is shown in a badge. Empty name: nothing is shown on that section.</p>
+    <p class="hint">Each row gives the road followed <b>from this km</b> until the next row. Put the playhead where the road changes, then “+ At playhead”. Type <code>1 · Hringvegur</code> or <code>D902 · Col du Galibier</code>: the number is shown in a badge. Empty name: nothing is shown on that section, which is also how to color a stretch without naming a road. The dot sets the <b>track color</b> from this km on (faded = inherited from the previous section).</p>
   </section>
+  </details>
 
+  <details class="pan" data-pan="notes">
+    <summary>Notes <span class="cnt" data-cnt="notes"></span></summary>
   <section class="grp">
-    <h3>Notes</h3>
     <div class="row">
       <button id="noteHere" title="New note at the playhead position">+ At playhead</button>
       <button id="noteGap" title="Move the playhead to the next stretch of the route with no photo, clip or note">⇥ Next gap</button>
@@ -439,9 +495,11 @@ body.tab-music #musicPanel{display:flex}
     <ul id="noteList"></ul>
     <p class="hint">Your own words, in travel-journal style. A <b>caption</b> shows as a paper strip while the marker keeps moving; a <b>story card</b> fills the screen on notebook paper and stops the marker while it is read. The reading time is set from the length of the text (leave the duration empty) or typed in. Notes never overlap a photo stop.</p>
   </section>
+  </details>
 
+  <details class="pan" data-pan="media">
+    <summary>Track photos &amp; videos <span class="cnt" data-cnt="media"></span></summary>
   <section class="grp">
-    <h3>Track photos &amp; videos</h3>
     <div class="row">
       <button id="openPhotos">📁 Active track folder</button>
       <button id="clearPhotos" style="flex:0 0 80px">Remove</button>
@@ -464,9 +522,11 @@ body.tab-music #musicPanel{display:flex}
     <label class="chk"><input type="checkbox" id="photoSlow" checked> Stop the marker during photos and videos</label>
     <label class="chk" style="margin-top:6px"><input type="checkbox" id="showPhotos" checked> Photos and videos in the video</label>
   </section>
+  </details>
 
+  <details class="pan" data-pan="export">
+    <summary>Video export <span class="cnt" data-cnt="export"></span></summary>
   <section class="grp">
-    <h3>Video export</h3>
     <div class="row">
       <label>Frames/s<select id="fps"><option>24</option><option selected>30</option><option>60</option></select></label>
       <label>Quality<select id="bitrate">
@@ -487,6 +547,8 @@ body.tab-music #musicPanel{display:flex}
     <div class="bar"><i id="expBar"></i></div>
     <p class="hint" id="expHint">Frame-by-frame rendering: every tile is awaited before capture. Export keeps going if you switch windows.</p>
   </section>
+  </details>
+
 </aside>
 
 <main id="stage">
@@ -511,6 +573,11 @@ body.tab-music #musicPanel{display:flex}
         <button data-f="all" class="on">All <b></b></button>
         <button data-f="geo">Geotagged <b></b></button>
         <button data-f="unplaced">Unplaced <b></b></button>
+      </div>
+      <div class="filters kinds">
+        <button data-k="all" class="on">All <b></b></button>
+        <button data-k="photo">📷 Photos <b></b></button>
+        <button data-k="video">🎬 Videos <b></b></button>
       </div>
       <div id="photoList"></div>
     </aside>
@@ -1404,13 +1471,15 @@ let lastDoneIdx = -1;
 /* Coloured sections: a waypoint can change the track color from that point
    on. Without its own color, the previous section continues; the first
    section takes the general color. The finish opens no section. */
+/* Section colors follow the ROADS: each road can carry a color, kept until
+   the next road that sets one. */
 function segments(){
   const segs = [{ d0:0, color:ACCENT() }];
-  for (const w of waypoints){
-    if (!w.color || w.kind==='end') continue;
+  for (const r of curRoads()){
+    if (!r.color) continue;
     const last = segs[segs.length-1];
-    if (w.d <= last.d0 + 0.5){ last.color = w.color; continue; }   // point at the start
-    segs.push({ d0:w.d, color:w.color });
+    if (r.d <= last.d0 + 0.5){ last.color = r.color; continue; }    // road starting at the very beginning
+    segs.push({ d0:r.d, color:r.color });
   }
   for (let i=0;i<segs.length;i++) segs[i].d1 = i<segs.length-1 ? segs[i+1].d0 : track.total;
   return segs;
@@ -1642,6 +1711,7 @@ function drawHUD(f){
   const cur = colorAt(f.d);             // color of the current section
   drawOtherEndpoints(f);
   drawWaypoints(f, acc);
+  drawPois(f, st);
   if (f.endA < 0.85) drawMarker(f, st, cur);
   drawRose(f);
   drawMinimap(f);
@@ -2170,6 +2240,71 @@ function drawRoad(f){
 }
 
 /* ----------------------------------------------------------- waypoints */
+/* Points of interest: a sign anywhere on the map (not on the track), with
+   its own background and text colors. Drawn in screen space, so the text
+   stays upright and readable whatever the camera heading. */
+function drawPois(f, st){
+  const pois = curPois();
+  if (!pois.length) return;
+  const a = f.hud * (1 - f.titleA) * (1 - f.endA) * (1 - f.photoF);
+  if (a < 0.02) return;
+  // lay the signs out first: two nearby spots would otherwise stack on top of
+  // each other, so a sign that overlaps another is pushed up, and a stem then
+  // links it to its own spot
+  const H0 = 54, GAP = 8, boxes = [];
+  if (st && f.endA < 0.85){                        // the position marker: never covered by a sign
+    const m = map.project([st.lon, st.lat]);
+    if (isFinite(m.x)) boxes.push({ px:m.x, py:m.y, w:110, h:96, y:m.y - 52, fixed:true });
+  }
+  ctx.font = FONT(700, 30);
+  for (const poi of pois){
+    const name = (poi.name || '').trim();
+    if (!name) continue;
+    const p = map.project([poi.lon, poi.lat]);
+    if (!isFinite(p.x) || p.x < -300 || p.x > W + 300 || p.y < -200 || p.y > H + 200) continue;
+    boxes.push({ poi, name, px:p.x, py:p.y, w:ctx.measureText(name).width + 44, h:H0, y:p.y - H0 - 22 });
+  }
+  boxes.sort((x, y) => (x.fixed ? -1 : 0) - (y.fixed ? -1 : 0) || x.py - y.py);
+  for (let i = 0; i < boxes.length; i++){
+    const b = boxes[i];
+    if (b.fixed) continue;
+    for (let k = 0; k < 40; k++){
+      const hit = boxes.slice(0, i).find(o =>
+        Math.abs(o.px - b.px) < (o.w + b.w)/2 + 6 && b.y < o.y + o.h + GAP && b.y + b.h + GAP > o.y);
+      if (!hit) break;
+      b.y = hit.y - b.h - GAP;                     // stacked upwards
+    }
+  }
+  ctx.save(); ctx.globalAlpha = a; ctx.textAlign = 'center';
+  for (const b of boxes){                          // stems first: no stem crosses a sign
+    if (b.fixed || b.y + H0 + 14 >= b.py - 2) continue;
+    const bg = b.poi.bg || '#1f6fb8';
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = bg; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(b.px, b.y + H0); ctx.lineTo(b.px, b.py); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(b.px, b.y + H0); ctx.lineTo(b.px, b.py); ctx.stroke();
+  }
+  for (const b of boxes){
+    if (b.fixed) continue;
+    const poi = b.poi, bg = poi.bg || '#1f6fb8', fg = poi.fg || '#ffffff';
+    const x = b.px - b.w/2, tip = b.y + H0 + 14;
+    shadow(16, 0.55, 4);
+    ctx.fillStyle = bg; rrect(x, b.y, b.w, H0, 10); ctx.fill();
+    noShadow();
+    ctx.strokeStyle = fg; ctx.lineWidth = 3.5; rrect(x + 3, b.y + 3, b.w - 6, H0 - 6, 8); ctx.stroke();
+    ctx.beginPath();                               // little tip under the sign
+    ctx.moveTo(b.px - 5, b.y + H0); ctx.lineTo(b.px + 5, b.y + H0); ctx.lineTo(b.px, Math.min(tip, b.py)); ctx.closePath();
+    ctx.fillStyle = bg; ctx.fill();
+    ctx.fillStyle = fg; ctx.font = FONT(700, 30);
+    ctx.fillText(b.name, b.px, b.y + H0/2 + 11);
+    ctx.fillStyle = 'rgba(255,255,255,0.9)';       // the spot itself
+    ctx.beginPath(); ctx.arc(b.px, b.py, 5, 0, 7); ctx.fill();
+    ctx.fillStyle = bg;
+    ctx.beginPath(); ctx.arc(b.px, b.py, 3, 0, 7); ctx.fill();
+  }
+  ctx.restore(); ctx.textAlign = 'left';
+}
 function drawWaypoints(f, acc){
   ctx.textAlign='left';
   for (const w of wpTimes()){
@@ -2193,14 +2328,24 @@ function drawWaypoints(f, acc){
     ctx.fillStyle='rgba(255,255,255,0.9)'; ctx.beginPath(); ctx.arc(p.x,p.y,3.5,0,7); ctx.fill();
     noShadow();
 
-    // label
-    ctx.font=FONT(600,22);
+    // label: the start and the finish wear the “Town” sign style
+    const sign = !!w.kind;
+    ctx.font = FONT(sign ? 700 : 600, 22);
     const tw = ctx.measureText(w.name).width;
     const lx = p.x + r + 12, ly = p.y - stem - r + 2;
-    ctx.fillStyle = reached ? 'rgba(0,0,0,0.62)' : 'rgba(0,0,0,0.42)';
-    rrect(lx, ly-19, tw+24, 38, 19); ctx.fill();
-    ctx.fillStyle = reached ? '#fff' : 'rgba(255,255,255,0.85)';
-    ctx.fillText(w.name, lx+12, ly+8);
+    if (sign){
+      const bw = tw + 30, bh = 40, bx = lx, by = ly - bh/2;
+      ctx.fillStyle = POI_TYPES.town.bg;
+      shadow(12, 0.5, 3); rrect(bx, by, bw, bh, 9); ctx.fill(); noShadow();
+      ctx.strokeStyle = POI_TYPES.town.fg; ctx.lineWidth = 2.5; rrect(bx + 2.5, by + 2.5, bw - 5, bh - 5, 7); ctx.stroke();
+      ctx.fillStyle = POI_TYPES.town.fg;
+      ctx.fillText(w.name, bx + 15, ly + 8);
+    } else {
+      ctx.fillStyle = reached ? 'rgba(0,0,0,0.62)' : 'rgba(0,0,0,0.42)';
+      rrect(lx, ly-19, tw+24, 38, 19); ctx.fill();
+      ctx.fillStyle = reached ? '#fff' : 'rgba(255,255,255,0.85)';
+      ctx.fillText(w.name, lx+12, ly+8);
+    }
     ctx.globalAlpha=1;
   }
 }
@@ -2734,6 +2879,20 @@ function renderPreview(){
     if (ensureStyle()){ ctx.fillStyle='#0c0f14'; ctx.fillRect(0,0,W,H); drawHUD({}); }
     return;
   }
+  // in the Map & photos tab the map belongs to the user: placing a photo or a
+  // road must not pull the view back to the animation's camera. The composited
+  // preview is hidden there anyway; it is redrawn when leaving the tab. The
+  // drawn track is still refreshed, so section colors follow the roads at once.
+  if (editing){
+    if (map.getSource('done')){
+      const sig = segSig();
+      if (sig !== lastSegSig){ lastSegSig = sig; if (map.getSource('route')) map.getSource('route').setData(doneFC(track.total)); }
+      map.getSource('done').setData(doneFC(track.total));
+      lastDoneIdx = -1;
+    }
+    updateClock(frameAt(curT));
+    return;
+  }
   if (!ensureStyle()){ refreshPreviewSoon(); return; }   // style still loading
   const f = frameAt(curT);
   applyCam(f.cam); pushDone(f.d);
@@ -2749,6 +2908,7 @@ function renderPreview(){
   composite(f);
 }
 function updateClock(f){
+  if (track) updatePanelCounts();
   $('#clock').textContent = `${mmss(curT)} / ${mmss(TL.total)}`;
   if (tab === 'music') drawMusicTimeline();
   $('#phase').textContent = !track ? '—' : {intro:'Intro', travel:'Route', outro:'Outro'}[f?f.phase:'intro'];
@@ -2879,6 +3039,21 @@ const curRoads = () => { const e = activeEntry(); return e ? (e.roads || (e.road
 /* Notes: text written by the user, tied to a km of the track.
    style 'band' = caption strip (the marker keeps moving), 'card' = story card (the marker stops). */
 const curNotes = () => { const e = activeEntry(); return e ? (e.notes || (e.notes = [])) : []; };
+/* Points of interest: signs placed anywhere, not tied to the track. */
+/* Ready-made sign styles, after the road signs you see out there: a locality
+   (yellow, black text), a road number (blue, white), a service such as a shop
+   or a filling station (green, white) and a viewpoint or other sight (brown,
+   white — the usual color for tourist signs). The border always takes the
+   text color. “Custom” keeps the two swatches as they are. */
+const POI_TYPES = {
+  town:      { label:'Town',      bg:'#f2d02f', fg:'#111111' },
+  road:      { label:'Road',      bg:'#2f62b0', fg:'#ffffff' },
+  service:   { label:'Service',   bg:'#0f6b3f', fg:'#ffffff' },
+  viewpoint: { label:'Viewpoint', bg:'#6d4326', fg:'#ffffff' },
+  custom:    { label:'Custom' }
+};
+const POI_BG = POI_TYPES.town.bg, POI_FG = POI_TYPES.town.fg;
+const curPois = () => { const e = activeEntry(); return e ? (e.pois || (e.pois = [])) : []; };
 const noteHasText = n => !!((n.title || '').trim() || (n.text || '').trim());
 const activeNotes = () => curNotes().filter(noteHasText).slice().sort((a, b) => a.d - b.d);
 /* Reading time: about 3 words per second for a strip, a bit slower for a card. */
@@ -2908,6 +3083,19 @@ const isDefaultSubtitle = (sub, tk) =>
   [defaultSubtitle(tk), defaultSubtitle(tk, true), legacySubtitle(tk), legacySubtitle(tk, true)].includes(sub);
 const defaultDur = tk => clamp(Math.round(tk.total/1000*4), 20, 120);   // ~4 s per km
 const cleanColor = c => /^#[0-9a-f]{6}$/i.test(c||'') ? c : null;
+/* Projects saved before section colors moved from the waypoints to the roads:
+   each colored waypoint becomes (or colors) a road starting at the same km,
+   with no name — nothing new is shown, the colors are simply kept. */
+function migrateWpColors(e){
+  for (const w of e.waypoints){
+    if (!w.color || w.kind === 'end') continue;
+    let r = e.roads.find(x => Math.abs(x.d - w.d) < 1);
+    if (!r){ r = { d:w.d, name:'', color:null, lat:w.lat, lon:w.lon }; e.roads.push(r); }
+    if (!r.color) r.color = w.color;
+    w.color = null;
+  }
+  e.roads.sort((a, b) => a.d - b.d);
+}
 
 /* Start / finish names left at the defaults of earlier (French) versions. */
 const LEGACY_NAMES = { 'Départ':'Start', 'Arrivée':'Finish' };
@@ -2926,8 +3114,12 @@ function buildEntry(text, filename, saved){
     }).sort((a,b)=>a.d-b.d);
     e.roads = (Array.isArray(saved.roads) ? saved.roads : []).map(r => {
       const d = clamp(+r.d || 0, 0, tk.total), s = stateAt(tk, d);
-      return { d, name:String(r.name ?? ''), lat:Number.isFinite(r.lat) ? r.lat : s.lat, lon:Number.isFinite(r.lon) ? r.lon : s.lon };
+      return { d, name:String(r.name ?? ''), color:cleanColor(r.color), lat:Number.isFinite(r.lat) ? r.lat : s.lat, lon:Number.isFinite(r.lon) ? r.lon : s.lon };
     }).sort((a,b)=>a.d-b.d);
+    migrateWpColors(e);                                  // colors used to live on the waypoints
+    e.pois = (Array.isArray(saved.pois) ? saved.pois : []).filter(p => Number.isFinite(p.lat) && Number.isFinite(p.lon))
+      .map(p => ({ lat:p.lat, lon:p.lon, name:String(p.name ?? ''), type:POI_TYPES[p.type] ? p.type : 'custom',
+                   bg:cleanColor(p.bg) || POI_BG, fg:cleanColor(p.fg) || POI_FG }));
     e.notes = (Array.isArray(saved.notes) ? saved.notes : []).map(n => {
       const d = clamp(+n.d || 0, 0, tk.total), s = stateAt(tk, d);
       return { d, lat:Number.isFinite(n.lat) ? n.lat : s.lat, lon:Number.isFinite(n.lon) ? n.lon : s.lon,
@@ -2950,6 +3142,7 @@ function buildEntry(text, filename, saved){
       return { name:w.name || 'Point', d:s.d, lon: s.far?w.lon:s.lon, lat: s.far?w.lat:s.lat, kind:null, color:null };
     }).sort((a,b)=>a.d-b.d);
     e.roads     = [];
+    e.pois      = [];
     e.notes     = [];
     e.music     = musicFromSaved();
     e.voice     = voiceFromSaved();
@@ -2996,7 +3189,7 @@ function activate(id){
   syncLabels(); rebuildMotion();
   lastDoneIdx=-1; invalidateOverview(); curT=0;
   mini = null; scheduleMinimap();
-  pushRoute(); renderWpList(); renderRoadList(); renderNoteList(); showTrackInfo(); renderTrackList();
+  pushRoute(); renderWpList(); renderRoadList(); renderPoiList(); renderNoteList(); showTrackInfo(); renderTrackList();
   updatePhotoInfo(); renderPhotoStrip(); makeThumbs();
   if (inMap) setEditing(true);
   if (tab === 'clips') renderClipEditor();
@@ -3012,7 +3205,7 @@ function clearActive(){
   $('#title').value = ''; $('#subtitle').value = ''; $('#endSubtitle').value = '';
   pushRoute();
   if (map.getSource('done')) map.getSource('done').setData(EMPTY);
-  renderWpList(); renderRoadList(); renderNoteList(); renderTrackList(); updateClock();
+  renderWpList(); renderRoadList(); renderPoiList(); renderNoteList(); renderTrackList(); updateClock();
   $('#trackInfo').textContent = 'No track loaded.';
   renderPreview();
 }
@@ -3036,6 +3229,7 @@ function rememberTrackFields(){
 }
 
 function renderTrackList(){
+  updatePanelCounts();
   const ul = $('#trackList'); ul.innerHTML = '';
   for (const t of tracks){
     const li = document.createElement('li');
@@ -3192,8 +3386,10 @@ function buildProjectData(){
       title:t.title, subtitle:t.subtitle, endSubtitle:t.endSubtitle || '', dur:t.dur, startName:t.startName, endName:t.endName,
       waypoints: t.waypoints.map(w=>({ name:w.name, d:Math.round(w.d*100)/100, kind:w.kind||null, color:w.color||null,
                                        lat:Math.round(w.lat*1e7)/1e7, lon:Math.round(w.lon*1e7)/1e7 })),
-      roads: (t.roads || []).map(r=>({ name:r.name, d:Math.round(r.d*100)/100, lat:Math.round(r.lat*1e7)/1e7, lon:Math.round(r.lon*1e7)/1e7 })),
+      roads: (t.roads || []).map(r=>({ name:r.name, color:r.color || null, d:Math.round(r.d*100)/100, lat:Math.round(r.lat*1e7)/1e7, lon:Math.round(r.lon*1e7)/1e7 })),
       mediaFolder: t.mediaFolder || '',
+      pois: (t.pois || []).filter(p => (p.name || '').trim()).map(p=>({ name:p.name, type:p.type || 'custom', bg:p.bg, fg:p.fg,
+                                                                        lat:Math.round(p.lat*1e7)/1e7, lon:Math.round(p.lon*1e7)/1e7 })),
       notes: (t.notes || []).filter(noteHasText).map(n=>({ d:Math.round(n.d*100)/100, lat:Math.round(n.lat*1e7)/1e7, lon:Math.round(n.lon*1e7)/1e7,
                                                          style:n.style, title:n.title, text:n.text, dur:n.dur ?? null })),
       music: musicForSave(t),
@@ -3260,6 +3456,7 @@ function showTrackInfo(){
 /* ======================================================================== */
 function roadTime(d){ return TL.intro + progressForDistance(d)*TL.travel; }
 function renderRoadList(){
+  updatePanelCounts();
   const ul = $('#roadList'); if (!ul) return;
   ul.innerHTML = '';
   const rs = curRoads(), cur = track ? roadIndexAt(frameAt(curT).d) : -1;
@@ -3272,6 +3469,7 @@ function renderRoadList(){
     const name = document.createElement('input');
     name.type = 'text'; name.value = r.name; name.placeholder = '(nothing shown)';
     name.oninput = () => { r.name = name.value; if (!exporting) renderPreview(); };
+    name.onchange = () => { if (editing) refreshRoadMarkers(); };
     const km = document.createElement('input');
     km.type = 'text'; km.className = 'km'; km.value = fmt(U.dist(r.d).v, 2);
     km.onchange = () => {
@@ -3279,17 +3477,61 @@ function renderRoadList(){
       if (Number.isFinite(v)){
         r.d = clamp(U.imperial ? v*1609.344 : v*1000, 0, track.total);
         const s = stateAt(track, r.d); r.lat = s.lat; r.lon = s.lon;
-        rs.sort((a, b) => a.d - b.d); renderRoadList(); renderPreview();
+        rs.sort((a, b) => a.d - b.d); lastDoneIdx = -1; renderRoadList(); refreshRoadMarkers();
+        showRoad(r);                       // follow the change on screen
       } else km.value = fmt(U.dist(r.d).v, 2);
     };
     const unit = document.createElement('span');
     unit.textContent = U.dist(0).u; unit.style.cssText = 'color:#8b97ad;font-size:11px';
     const del = document.createElement('button');
     del.className = 'del'; del.textContent = '×'; del.title = 'Delete';
-    del.onclick = () => { rs.splice(i, 1); renderRoadList(); renderPreview(); };
-    li.append(go, name, km, unit, del); ul.appendChild(li);
+    del.onclick = () => { rs.splice(i, 1); lastDoneIdx = -1; renderRoadList(); refreshRoadMarkers(); renderPreview(); };
+    // color of the track from this road on
+    const tail = [];
+    const sw = document.createElement('input');
+    sw.type = 'color'; sw.className = 'wc' + (r.color ? '' : ' inh');
+    sw.value = r.color || colorAt(r.d);
+    sw.title = r.color ? 'Track color from this road on' : 'Color inherited from the previous section — click to pick one';
+    sw.oninput = () => { r.color = sw.value; sw.classList.remove('inh'); lastDoneIdx = -1; if (!exporting) renderPreview(); };
+    sw.onchange = () => { renderRoadList(); if (editing){ refreshMarkers(); refreshRoadMarkers(); } };
+    tail.push(sw);
+    if (r.color){
+      const rst = document.createElement('button');
+      rst.className = 'rst'; rst.textContent = '↺'; rst.title = 'Revert to the inherited color';
+      rst.onclick = () => { r.color = null; lastDoneIdx = -1; renderRoadList(); if (editing){ refreshMarkers(); refreshRoadMarkers(); } renderPreview(); };
+      tail.push(rst);
+    }
+    const pin = document.createElement('button');
+    pin.className = 'go'; pin.textContent = '📍'; pin.title = 'Set this road’s start by clicking the map';
+    pin.onclick = () => { if (tab !== 'map') setTab('map'); setClickMode({ type:'roadMove', road:r }); };
+    li.append(go, name, km, unit, ...tail, pin, del); ul.appendChild(li);
   });
   if (!rs.length) ul.innerHTML = '<li style="border:none;background:none;color:#8b97ad;font-size:11.5px;padding:2px 0">No roads entered.</li>';
+}
+/* A road placed by clicking the map (Map & photos tab). */
+function addRoadAt(lon, lat){
+  if (!track) return;
+  const sn = snapToTrack(lon, lat), rs = curRoads();
+  const r = { d:sn.d < 1 ? 0 : sn.d, name:'', color:null, lat:sn.lat, lon:sn.lon };
+  rs.push(r); rs.sort((a, b) => a.d - b.d);
+  lastDoneIdx = -1; renderRoadList(); refreshRoadMarkers(); renderPreview();
+  const li = $('#roadList').children[rs.indexOf(r)];
+  if (li){ li.scrollIntoView({ block:'nearest' }); li.querySelector('input[type=text]').focus(); }
+}
+function moveRoadTo(r, lon, lat){
+  const sn = snapToTrack(lon, lat);
+  r.d = sn.d; r.lat = sn.lat; r.lon = sn.lon;
+  curRoads().sort((a, b) => a.d - b.d);
+  lastDoneIdx = -1; renderRoadList(); refreshRoadMarkers(); showRoad(r);
+  toast(`“${r.name || 'road'}” moved to km ${fmt(U.dist(r.d).v, 1)}`);
+}
+/* Shows where a road now starts: on the interactive map, recenter on it and
+   keep the user's zoom, heading and tilt; in the video tab, move the
+   playhead there instead. */
+function showRoad(r){
+  if (editing) map.easeTo({ center:[r.lon, r.lat], duration:400 });
+  else { setPlaying(false); curT = Math.min(TL.total, roadTime(r.d) + 0.7); }
+  renderPreview();
 }
 function addRoadHere(){
   if (!track){ toast('Load a GPX track first.', true); return; }
@@ -3297,12 +3539,85 @@ function addRoadHere(){
   let r = rs.find(x => Math.abs(x.d - d) < 1);
   if (!r){
     const s = stateAt(track, d);
-    r = { d: d < 1 ? 0 : d, name:'', lat:s.lat, lon:s.lon };
+    r = { d: d < 1 ? 0 : d, name:'', color:null, lat:s.lat, lon:s.lon };
     rs.push(r); rs.sort((a, b) => a.d - b.d);
   }
   renderRoadList();
   const li = $('#roadList').children[rs.indexOf(r)];
   if (li){ const inp = li.querySelector('input[type=text]'); inp.focus(); inp.select(); }
+}
+
+/* ---- points of interest ---- */
+function renderPoiList(){
+  updatePanelCounts();
+  const ul = $('#poiList'); if (!ul) return;
+  ul.innerHTML = '';
+  const ps = curPois();
+  ps.forEach((poi, i) => {
+    const li = document.createElement('li');
+    const go = document.createElement('button');
+    go.className = 'go'; go.textContent = '▸'; go.title = 'Center the map on this sign';
+    go.onclick = () => { if (tab !== 'map') setTab('map'); map.easeTo({ center:[poi.lon, poi.lat], zoom:Math.max(map.getZoom(), 13), duration:500 }); };
+    const name = document.createElement('input');
+    name.type = 'text'; name.value = poi.name; name.placeholder = 'Sign text';
+    name.oninput = () => { poi.name = name.value; if (!exporting) renderPreview(); };
+    name.onchange = () => { if (editing) refreshPoiMarkers(); renderPoiList(); };
+    const ty = document.createElement('select');
+    ty.className = 'ty'; ty.title = 'Sign style';
+    for (const [k, v] of Object.entries(POI_TYPES)) ty.add(new Option(v.label, k, false, (poi.type || 'custom') === k));
+    ty.onchange = () => {
+      poi.type = ty.value;
+      const t = POI_TYPES[poi.type];
+      if (t.bg){ poi.bg = t.bg; poi.fg = t.fg; }
+      renderPoiList(); if (editing) refreshPoiMarkers(); renderPreview();
+    };
+    const swatch = (key, title) => {
+      const el = document.createElement('input');
+      el.type = 'color'; el.className = 'wc'; el.value = poi[key] || (key === 'bg' ? POI_BG : POI_FG); el.title = title;
+      el.oninput = () => { poi[key] = el.value; poi.type = 'custom'; if (!exporting) renderPreview(); };
+      el.onchange = () => { renderPoiList(); if (editing) refreshPoiMarkers(); };
+      return el;
+    };
+    const bg = swatch('bg', 'Background color'), fg = swatch('fg', 'Text color');
+    const pin = document.createElement('button');
+    pin.className = 'go'; pin.textContent = '📍'; pin.title = 'Set this sign’s place by clicking the map';
+    pin.onclick = () => { if (tab !== 'map') setTab('map'); setClickMode({ type:'poiMove', poi }); };
+    const del = document.createElement('button');
+    del.className = 'del'; del.textContent = '×'; del.title = 'Delete';
+    del.onclick = () => { ps.splice(i, 1); renderPoiList(); refreshPoiMarkers(); renderPreview(); };
+    li.append(go, name, ty, bg, fg, pin, del); ul.appendChild(li);
+  });
+  if (!ps.length) ul.innerHTML = '<li style="border:none;background:none;color:#8b97ad;font-size:11.5px;padding:2px 0">No points of interest.</li>';
+}
+function addPoiAt(lon, lat, focus){
+  if (!track) return;
+  const ps = curPois(), poi = { lon, lat, name:'', type:'town', bg:POI_TYPES.town.bg, fg:POI_TYPES.town.fg };
+  ps.push(poi);
+  renderPoiList(); refreshPoiMarkers(); renderPreview();
+  const li = $('#poiList').children[ps.indexOf(poi)];
+  if (li && focus !== false){ li.scrollIntoView({ block:'nearest' }); li.querySelector('input[type=text]').focus(); }
+  return poi;
+}
+/* Signs on the interactive map: what you see is what the video shows. */
+let poiMarkers = [];
+function refreshPoiMarkers(){
+  poiMarkers.forEach(m => m.remove()); poiMarkers = [];
+  if (!editing || !track) return;
+  for (const poi of curPois()){
+    const el = document.createElement('div');
+    el.className = 'poi-marker';
+    el.style.background = poi.bg || POI_BG; el.style.color = poi.fg || POI_FG;
+    el.textContent = (poi.name || '').trim() || '▪';
+    el.title = (poi.name || 'sign') + ' — drag to move it';
+    const m = new maplibregl.Marker({ element:el, draggable:true, anchor:'bottom' }).setLngLat([poi.lon, poi.lat]).addTo(map);
+    m.on('dragend', () => { const p = m.getLngLat(); poi.lon = p.lng; poi.lat = p.lat; renderPoiList(); });
+    el.addEventListener('click', ev => {
+      ev.stopPropagation();
+      const li = $('#poiList').children[curPois().indexOf(poi)];
+      if (li){ li.scrollIntoView({ block:'nearest' }); li.querySelector('input[type=text]').focus(); }
+    });
+    poiMarkers.push(m);
+  }
 }
 
 /* ---- notes ---- */
@@ -3313,6 +3628,7 @@ function notesChanged(now){
   if (now) go(); else noteTimer = setTimeout(go, 350);
 }
 function renderNoteList(){
+  updatePanelCounts();
   const ul = $('#noteList'); if (!ul) return;
   ul.innerHTML = '';
   const ns = curNotes();
@@ -3496,7 +3812,7 @@ async function detectRoads(){
       const d = i ? r.d0 : 0, s = stateAt(tk, d);
       return { d, name:label(r), lat:s.lat, lon:s.lon };
     }).filter((r, i, a) => i === 0 || r.name !== a[i-1].name);
-    renderRoadList(); renderPreview();
+    renderRoadList(); if (editing) refreshRoadMarkers(); renderPreview();
     const named = e.roads.filter(r => r.name).length;
     toast(`${named} road(s) detected — check and correct the list if needed.`);
   } catch(err){
@@ -3511,6 +3827,7 @@ async function detectRoads(){
 /* ======================================================================== */
 let wpMarkers=[];
 function renderWpList(){
+  updatePanelCounts();
   const ul=$('#wpList'); ul.innerHTML='';
   waypoints.forEach((w,i)=>{
     const li=document.createElement('li');
@@ -3549,27 +3866,25 @@ function renderWpList(){
       waypoints.splice(i,1); wpTimesDirty=true;
       renderWpList(); if(editing) refreshMarkers(); renderPreview();
     };
-    // color of the section starting at this point (not for the finish: nothing after it)
-    const tail = [];
-    if (w.kind !== 'end'){
-      const sw=document.createElement('input');
-      sw.type='color'; sw.className='wc' + (w.color ? '' : ' inh');
-      sw.value = w.color || colorAt(w.d);
-      sw.title = w.color ? 'Section color from this point on'
-                         : 'Color inherited from the previous section — click to pick one';
-      sw.oninput = ()=>{ w.color = sw.value; sw.classList.remove('inh'); lastDoneIdx=-1; if (!exporting) renderPreview(); };
-      sw.onchange = ()=>{ renderWpList(); if (editing) refreshMarkers(); };
-      tail.push(sw);
-      if (w.color){
-        const rst=document.createElement('button');
-        rst.className='rst'; rst.textContent='↺'; rst.title='Revert to the inherited color';
-        rst.onclick=()=>{ w.color=null; lastDoneIdx=-1; renderWpList(); if (editing) refreshMarkers(); renderPreview(); };
-        tail.push(rst);
-      }
-    }
-    li.append(name, km, unit, ...tail, del); ul.appendChild(li);
+    li.append(name, km, unit, del); ul.appendChild(li);
   });
   if (!waypoints.length) ul.innerHTML='<li style="border:none;background:none;color:#8b97ad;font-size:11.5px;padding:2px 0">No waypoints.</li>';
+}
+/* Waypoints (a name reached along the track) → signs (a place shown for the
+   whole video). The start and the finish stay waypoints. */
+function waypointsToPois(){
+  const e = activeEntry();
+  if (!e){ toast('Load a GPX track first.', true); return; }
+  const move = e.waypoints.filter(w => !w.kind);
+  if (!move.length){ toast('No waypoint to turn into a sign (the start and the finish stay waypoints).'); return; }
+  for (const w of move) curPois().push({ lat:w.lat, lon:w.lon, name:w.name, type:'custom', bg:'#1a2130', fg:'#ffffff' });
+  e.waypoints = e.waypoints.filter(w => w.kind);
+  waypoints = e.waypoints;
+  wpTimesDirty = true;
+  renderWpList(); renderPoiList();
+  if (editing){ refreshMarkers(); refreshPoiMarkers(); }
+  renderPreview();
+  toast(`${move.length} waypoint(s) turned into signs — colors and places can still be changed in Points of interest.`);
 }
 function addWaypoint(lon, lat, name){
   if (!track) return;
@@ -3596,8 +3911,37 @@ function refreshMarkers(){
     wpMarkers.push(m);
   });
 }
+/* Road starts on the interactive map: a small badge in the color of the
+   section, draggable along the track. */
+let roadMarkers = [];
+function refreshRoadMarkers(){
+  roadMarkers.forEach(m => m.remove()); roadMarkers = [];
+  if (!editing || !track) return;
+  curRoads().forEach((r, i) => {
+    const el = document.createElement('div');
+    el.className = 'road-marker';
+    el.style.background = r.color || colorAt(r.d);
+    el.textContent = parseRoad(r.name).ref || (r.name ? r.name.slice(0, 8) : '▪');
+    el.title = (r.name || '(nothing shown)') + ` — km ${fmt(U.dist(r.d).v, 1)} — drag to move it`;
+    const m = new maplibregl.Marker({ element:el, draggable:true, anchor:'bottom' }).setLngLat([r.lon, r.lat]).addTo(map);
+    m.on('dragend', () => {
+      const p = m.getLngLat(), sn = snapToTrack(p.lng, p.lat);
+      r.d = sn.d; r.lon = sn.lon; r.lat = sn.lat;
+      curRoads().sort((a, b) => a.d - b.d);
+      lastDoneIdx = -1; renderRoadList(); refreshRoadMarkers(); renderPreview();
+      toast(`“${r.name || 'road'}” moved to km ${fmt(U.dist(r.d).v, 1)}`);
+    });
+    el.addEventListener('click', ev => {
+      ev.stopPropagation();
+      const li = $('#roadList').children[curRoads().indexOf(r)];
+      if (li){ li.scrollIntoView({ block:'nearest' }); li.querySelector('input[type=text]').focus(); }
+    });
+    roadMarkers.push(m);
+  });
+}
+
 /* Interactive map (“Map & photos” tab): the real map replaces the
-   composited preview; you can zoom, pan, place waypoints and photos. */
+   composited preview; you can zoom, pan, place waypoints, roads and photos. */
 function setEditing(on){
   if (!track && on){ toast('Load a GPX track first.', true); return; }
   editing=on;
@@ -3610,30 +3954,45 @@ function setEditing(on){
     if (map.getSource('done')) map.getSource('done').setData(doneFC(track.total));
     lastDoneIdx=-1;
   } else { renderPreview(); }
-  refreshMarkers(); refreshPhotoMarkers(); updateEditBadge();
+  refreshMarkers(); refreshRoadMarkers(); refreshPoiMarkers(); refreshPhotoMarkers(); updateEditBadge();
 }
 
 /* What a click on the map does: nothing (navigation), add a
    waypoint, or set a photo's position. */
-let clickMode = null;       // null | { type:'waypoint' } | { type:'photo', photo }
+let clickMode = null;       // null | {type:'waypoint'} | {type:'road'} | {type:'roadMove',road} | {type:'poi'} | {type:'poiMove',poi} | {type:'photo',photo}
 function setClickMode(m){
   clickMode = m;
-  const wp = !!(m && m.type === 'waypoint');
+  const wp = !!(m && m.type === 'waypoint'), rd = !!(m && m.type === 'road'), po = !!(m && m.type === 'poi');
   $('#editWp').classList.toggle('on', wp);
   $('#editWp').textContent = wp ? '✓ Finish placing' : '🖈 Place on map';
+  $('#roadMap').classList.toggle('on', rd);
+  $('#roadMap').textContent = rd ? '✓ Finish placing' : '🖈 On map';
+  $('#poiMap').classList.toggle('on', po);
+  $('#poiMap').textContent = po ? '✓ Finish placing' : '🖈 On map';
   map.getCanvas().style.cursor = m ? 'crosshair' : '';
   updateEditBadge(); renderPhotoStrip();
 }
 function updateEditBadge(){
   const m = clickMode;
   $('#editBadge').textContent =
-      !m ? 'Scroll: zoom · drag: pan · click a “?” photo to place it'
+      !m ? 'Scroll: zoom · drag: pan · drag a marker to move it · click a “?” photo to place it'
     : m.type === 'waypoint' ? 'Click the map to add a waypoint · drag the markers to adjust'
+    : m.type === 'road' ? 'Click the map where a road starts · drag the badges to adjust · Esc to finish'
+    : m.type === 'roadMove' ? `Click the map where “${m.road.name || 'this road'}” starts · Esc to cancel`
+    : m.type === 'poi' ? 'Click the map to add a sign · drag the signs to adjust · Esc to finish'
+    : m.type === 'poiMove' ? `Click the map to move “${m.poi.name || 'this sign'}” · Esc to cancel`
     : `Click the map to place “${m.photo.name}” · Esc to cancel`;
 }
 map.on('click', e=>{
   if (!editing || !track) return;
   if (clickMode && clickMode.type === 'waypoint') addWaypoint(e.lngLat.lng, e.lngLat.lat);
+  else if (clickMode && clickMode.type === 'road') addRoadAt(e.lngLat.lng, e.lngLat.lat);
+  else if (clickMode && clickMode.type === 'roadMove'){ moveRoadTo(clickMode.road, e.lngLat.lng, e.lngLat.lat); setClickMode(null); }
+  else if (clickMode && clickMode.type === 'poi') addPoiAt(e.lngLat.lng, e.lngLat.lat);
+  else if (clickMode && clickMode.type === 'poiMove'){
+    clickMode.poi.lon = e.lngLat.lng; clickMode.poi.lat = e.lngLat.lat;
+    renderPoiList(); refreshPoiMarkers(); setClickMode(null);
+  }
   else if (clickMode && clickMode.type === 'photo'){ placePhoto(clickMode.photo, e.lngLat.lng, e.lngLat.lat); setClickMode(null); }
 });
 
@@ -4451,12 +4810,12 @@ function refreshPhotos(){
   renderPhotoStrip(); refreshPhotoMarkers(); updatePhotoInfo();
   if (!exporting) renderPreview();
 }
-function placePhoto(p, lon, lat){
-  p.lat = lat; p.lon = lon; p.manual = true;
+function placePhoto(p, lon, lat, quiet){
+  p.lat = lat; p.lon = lon; p.manual = true; p.proposal = null;
   writePhotoMemo([p]);
   refreshPhotos();
   flashPhoto(p);
-  toast(`Position of “${p.name}” saved`);
+  if (!quiet) toast(`Position of “${p.name}” saved`);
 }
 
 /* ---- thumbnails and images for the video ---- */
@@ -4513,7 +4872,8 @@ function photoBitmap(p){
 }
 
 /* ---- thumbnail strip (Map & photos tab) ---- */
-let mediaFilter = 'all';
+let mediaFilter = 'all', mediaKind = 'all';      // status filter and photos / videos filter
+const mediaKinds = { all:() => true, photo:p => p.kind !== 'video', video:p => p.kind === 'video' };
 const mediaFilters = {
   all:      p => true,
   geo:      p => p.lat != null,
@@ -4872,6 +5232,7 @@ function moveInGroup(p, dir){
   refreshPhotos();
 }
 function renderPhotoStrip(){
+  updatePanelCounts();
   const list = $('#photoList');
   if (!list) return;
   const e = activeEntry();
@@ -4880,9 +5241,14 @@ function renderPhotoStrip(){
   $('#stripTitle').title = e ? e.gpxName : '';
   const near = photos.filter(p => { const l = photoLink(p); return l && l.near; }).length;
   $('#photoCount').textContent = photos.length ? `${near} / ${photos.length}` : '';
-  for (const b of $$('#photoStrip .filters button')){
+  // each row counts what the other row lets through
+  for (const b of $$('#photoStrip .filters:not(.kinds) button')){
     b.classList.toggle('on', b.dataset.f === mediaFilter);
-    b.querySelector('b').textContent = photos.filter(mediaFilters[b.dataset.f]).length;
+    b.querySelector('b').textContent = photos.filter(mediaKinds[mediaKind]).filter(mediaFilters[b.dataset.f]).length;
+  }
+  for (const b of $$('#photoStrip .kinds button')){
+    b.classList.toggle('on', b.dataset.k === mediaKind);
+    b.querySelector('b').textContent = photos.filter(mediaFilters[mediaFilter]).filter(mediaKinds[b.dataset.k]).length;
   }
   if (!photos.length){
     list.innerHTML = e && e.expectedMedia
@@ -4890,11 +5256,10 @@ function renderPhotoStrip(){
       : '<p class="hint" style="padding:8px">No media for this track. Load its folder: 📁 in the left panel, Track photos &amp; videos section.</p>';
     return;
   }
-  // first the active track's photos in route order, then off-track ones, then unplaced ones
-  const rank = p => { const l = photoLink(p); return !l ? 2e9 : l.near ? l.d : 1e9 + l.off; };
-  const groupOf = photoGroups().of;
-  const gi = p => groupOf.get(p) ? groupOf.get(p).i : 0;      // media of one stop: in the order they are shown
-  const sorted = [...photos].filter(mediaFilters[mediaFilter]).sort((a,b) => rank(a) - rank(b) || gi(a) - gi(b) || a.name.localeCompare(b.name));
+  // chronological order: date taken, then file name; media without a date last
+  const when = p => p.date ? p.date.getTime() : Infinity;
+  const sorted = [...photos].filter(mediaKinds[mediaKind]).filter(mediaFilters[mediaFilter])
+    .sort((a, b) => when(a) - when(b) || a.name.localeCompare(b.name, 'en', { numeric:true }));
   list.innerHTML = '';
   const props = photos.filter(p => p.proposal);
   if (props.length){
@@ -4907,9 +5272,11 @@ function renderPhotoStrip(){
   }
   if (!sorted.length){
     const msg = document.createElement('p'); msg.className = 'hint'; msg.style.padding = '8px';
-    msg.textContent = mediaFilter === 'geo' ? 'No geotagged media.' : 'All media are placed.';
+    const kind = mediaKind === 'photo' ? 'photo' : mediaKind === 'video' ? 'video' : 'media';
+    msg.textContent = mediaFilter === 'geo' ? `No geotagged ${kind}.` : mediaFilter === 'unplaced' ? `All ${kind} files are placed.` : `No ${kind} for this track.`;
     list.appendChild(msg);
   }
+  const groupOf = photoGroups().of;
   for (const p of sorted){
     const l = photoLink(p);
     const grp = groupOf.get(p) && groupOf.get(p).g.length > 1 ? groupOf.get(p) : null;
@@ -4955,13 +5322,7 @@ function renderPhotoStrip(){
       const others = l.passes.filter(x => Math.abs(x.d - l.d) > 1).map(x => 'km ' + fmt(U.dist(x.d).v, 1));
       sw.title = `Track passes here several times: selected pass km ${fmt(U.dist(l.d).v,1)}` +
                  (p.passD != null ? ' (chosen by hand)' : ' (from time order)') + ` — other(s): ${others.join(', ')}. Click to change.`;
-      sw.onclick = () => {
-        const ps = [...l.passes].sort((a, b) => a.d - b.d);
-        const i = ps.findIndex(x => Math.abs(x.d - l.d) < 1);
-        p.passD = ps[(i + 1) % ps.length].d;
-        writePhotoMemo([p]); refreshPhotos();
-        toast(`“${p.name}”: pass at km ${fmt(U.dist(p.passD).v, 1)}`);
-      };
+      sw.onclick = () => swapPass(p);
     }
     const ok = el.querySelector('.pin.ok'); if (ok) ok.onclick = () => acceptProposals([p]);
     const ko = el.querySelector('.pin.ko'); if (ko) ko.onclick = () => rejectProposals([p]);
@@ -4983,6 +5344,22 @@ function focusPhoto(p){
   showPhotoPopup(p);
   flashPhoto(p);
 }
+/* Out-and-back: move a medium to the next pass of the track through here.
+   Same action from the strip (⇄) and from the card on the map. */
+function passInfo(p){
+  const l = photoLink(p);
+  if (!l || !l.passes || l.passes.length < 2 || p.proposal) return null;
+  const ps = [...l.passes].sort((a, b) => a.d - b.d);
+  const i = Math.max(0, ps.findIndex(x => Math.abs(x.d - l.d) < 1));
+  return { l, ps, i, others:ps.filter((x, k) => k !== i).map(x => 'km ' + fmt(U.dist(x.d).v, 1)) };
+}
+function swapPass(p){
+  const info = passInfo(p); if (!info) return;
+  p.passD = info.ps[(info.i + 1) % info.ps.length].d;
+  writePhotoMemo([p]); refreshPhotos();
+  toast(`“${p.name}”: pass at km ${fmt(U.dist(p.passD).v, 1)}`);
+  if (photoPopup && photoPopup._photo === p) showPhotoPopup(p);
+}
 function showPhotoPopup(p){
   if (photoPopup) photoPopup.remove();
   const box = document.createElement('div'); box.className = 'photo-pop';
@@ -4990,25 +5367,52 @@ function showPhotoPopup(p){
   const cap = document.createElement('div');
   cap.textContent = p.name + (p.proposal ? ' — suggested: ' + p.proposal.detail : '');
   box.appendChild(cap);
+  const info = passInfo(p);
+  if (info){                                   // the track passes here more than once
+    const row = document.createElement('div'); row.className = 'pass';
+    const b = document.createElement('button'); b.textContent = '⇄';
+    b.title = `Selected pass km ${fmt(U.dist(info.l.d).v, 1)}` + (p.passD != null ? ' (chosen by hand)' : ' (from time order)') +
+              ` — other(s): ${info.others.join(', ')}. Click to change.`;
+    b.onclick = ev => { ev.stopPropagation(); swapPass(p); };
+    const t = document.createElement('span');
+    t.textContent = `km ${fmt(U.dist(info.l.d).v, 1)} · other: ${info.others.join(', ')}`;
+    row.append(b, t); box.appendChild(row);
+  }
   const pos = photoPos(p);
   photoPopup = new maplibregl.Popup({ offset:14, closeButton:true, maxWidth:'260px' }).setLngLat([pos.lon, pos.lat]).setDOMContent(box).addTo(map);
+  photoPopup._photo = p;
 }
 
 /* ---- spheres on the interactive map ---- */
 let photoMarkers = [];
 function refreshPhotoMarkers(){
   photoMarkers.forEach(m => m.remove()); photoMarkers = [];
-  if (photoPopup && !editing){ photoPopup.remove(); photoPopup = null; }
+  const shown = photos.filter(mediaKinds[mediaKind]).filter(mediaFilters[mediaFilter]);
+  if (photoPopup && (!editing || !shown.includes(photoPopup._photo))){ photoPopup.remove(); photoPopup = null; }
   if (!editing) return;
-  for (const p of photos){
+  // the map shows what the strip shows: same filters
+  for (const p of shown){
     const pos = photoPos(p);
     if (!pos) continue;
     const l = photoLink(p);
     const el = document.createElement('div');
     el.className = 'photo-marker' + (p.proposal ? ' prop' : p.manual ? ' man' : '') + (p.proposal || (l && l.near) ? '' : ' out') + (p.kind === 'video' ? ' vid' : '');
-    el.title = p.name + (p.proposal ? ' (suggested)' : '');
-    el.addEventListener('click', ev => { ev.stopPropagation(); showPhotoPopup(p); flashPhoto(p); });
-    photoMarkers.push(new maplibregl.Marker({ element:el }).setLngLat([pos.lon, pos.lat]).addTo(map));
+    el.title = p.name + (p.proposal ? ' (suggested)' : '') + ' — drag to move it';
+    let moved = false;
+    el.addEventListener('click', ev => {
+      ev.stopPropagation();
+      if (moved){ moved = false; return; }          // end of a drag, not a click
+      showPhotoPopup(p); flashPhoto(p);
+    });
+    const mk = new maplibregl.Marker({ element:el, draggable:true }).setLngLat([pos.lon, pos.lat]).addTo(map);
+    mk.on('dragstart', () => { moved = true; if (photoPopup){ photoPopup.remove(); photoPopup = null; } });
+    mk.on('dragend', () => {
+      const ll = mk.getLngLat();
+      placePhoto(p, ll.lng, ll.lat, true);           // the strip and the markers are rebuilt
+      const l = photoLink(p);
+      toast(`“${p.name}” moved${l ? (l.near ? ` · km ${fmt(U.dist(l.d).v, 1)}` : ` · off track, ${fmt(U.dist(l.off).v, 1)} ${U.dist(0).u} away`) : ''}`);
+    });
+    photoMarkers.push(mk);
   }
 }
 
@@ -5023,6 +5427,7 @@ function loadScript(src){
   });
 }
 function setExportUI(on, pct, label){
+  if (on){ const d = document.querySelector('.pan[data-pan="export"]'); if (d && !d.open) d.open = true; }   // progress must stay visible
   $('#export').disabled=on; $('#cancelExport').style.display=on?'':'none';
   $('#expBar').style.width=(pct||0)+'%';
   $('#expHint').textContent = label || 'Frame-by-frame rendering: each tile is awaited before capture. Export continues if you switch windows.';
@@ -6080,7 +6485,9 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && clickMode)
 /* ---- photos ---- */
 $('#openPhotos').onclick = pickTrackFolder;
 $('#photoUseGps').onclick = () => useGps(photos.filter(p => p.manual));
-$$('#photoStrip .filters button').forEach(b => b.onclick = () => { mediaFilter = b.dataset.f; renderPhotoStrip(); });
+const applyMediaFilter = () => { renderPhotoStrip(); refreshPhotoMarkers(); };
+$$('#photoStrip .filters:not(.kinds) button').forEach(b => b.onclick = () => { mediaFilter = b.dataset.f; applyMediaFilter(); });
+$$('#photoStrip .kinds button').forEach(b => b.onclick = () => { mediaKind = b.dataset.k; applyMediaFilter(); });
 $('#photoByTime').onclick = () => { if (!photos.length) toast('Load a photo folder first.', true); else proposePhotoPositions(); };
 $('#photoDirInput').addEventListener('change', e => {
   const files = [...e.target.files]; e.target.value = '';
@@ -6097,7 +6504,25 @@ $('#clearPhotos').onclick = () => {
   refreshPhotos(); renderTrackList();
   toast('Track media removed (hand-placed positions remain remembered).');
 };
+$('#wpToPoi').onclick = waypointsToPois;
+$('#poiHere').onclick = () => {
+  if (!track){ toast('Load a GPX track first.', true); return; }
+  const c = editing ? map.getCenter() : { lng:stateAt(track, frameAt(curT).d).lon, lat:stateAt(track, frameAt(curT).d).lat };
+  addPoiAt(c.lng, c.lat);
+};
+$('#poiMap').onclick = () => {
+  if (!track){ toast('Load a GPX track first.', true); return; }
+  if (clickMode && clickMode.type === 'poi'){ setClickMode(null); return; }
+  if (tab !== 'map') setTab('map');
+  setClickMode({ type:'poi' });
+};
 $('#roadHere').onclick = addRoadHere;
+$('#roadMap').onclick = () => {
+  if (!track){ toast('Load a GPX track first.', true); return; }
+  if (clickMode && clickMode.type === 'road'){ setClickMode(null); return; }
+  if (tab !== 'map') setTab('map');
+  setClickMode({ type:'road' });
+};
 $('#noteHere').onclick = addNoteHere;
 $('#noteGap').onclick = nextGap;
 $('#roadDetect').onclick = detectRoads;
@@ -6132,6 +6557,31 @@ $('#themeBtn').onclick = () => {
   applyTheme(theme);
 };
 matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => { if (theme === 'auto') applyTheme('auto'); });
+/* Collapsible bands: state remembered, and a counter on each summary. */
+const PANELS = 'gpxcine.panels';
+(() => {
+  let st = {}; try { st = JSON.parse(localStorage.getItem(PANELS) || '{}'); } catch(e){}
+  for (const d of $$('.pan')){
+    const k = d.dataset.pan;
+    if (typeof st[k] === 'boolean') d.open = st[k];
+    d.addEventListener('toggle', () => {
+      st[k] = d.open;
+      try { localStorage.setItem(PANELS, JSON.stringify(st)); } catch(e){}
+    });
+  }
+})();
+function updatePanelCounts(){
+  const e = activeEntry(), set = (k, v) => { const el = document.querySelector(`.cnt[data-cnt="${k}"]`); if (el) el.textContent = v || ''; };
+  set('track', tracks.length ? `${tracks.length} track${tracks.length > 1 ? 's' : ''}` : '');
+  set('wp', waypoints.length ? String(waypoints.length) : '');
+  set('roads', e && e.roads && e.roads.length ? String(e.roads.length) : '');
+  set('notes', e && e.notes ? String(e.notes.filter(noteHasText).length || '') : '');
+  set('pois', e && e.pois && e.pois.length ? String(e.pois.length) : '');
+  const nv = photos.filter(p => p.kind === 'video').length, np = photos.length - nv;
+  const na = e && e.music ? e.music.items.length : 0, nvo = e && e.voice ? e.voice.items.length : 0;
+  set('media', [np ? `📷 ${np}` : '', nv ? `🎬 ${nv}` : '', na ? `🎵 ${na}` : '', nvo ? `🎙 ${nvo}` : ''].filter(Boolean).join(' '));
+  set('export', track ? `${mmss(TL.total)} · ${$('#fps').value} fps` : '');
+}
 initMusicTab();
 if (document.fonts) document.fonts.load('700 40px Caveat').then(() => { if (!exporting) renderPreview(); }).catch(() => {});
 $('#openProject').onclick = openProjectFlow;

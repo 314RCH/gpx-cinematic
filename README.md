@@ -33,6 +33,14 @@ Tested on Chrome / Edge / Brave and Safari 17+ (MP4 export uses WebCodecs).
 3. `Space` (or ▶) to preview, the timeline to move through time.
 4. **Export MP4**: frame-by-frame rendering at 1920×1080.
 
+The left panel is a stack of collapsible bands — **Track & overlay**,
+**Map, camera & pacing**, **Waypoints**, **Roads**, **Notes**, **Track
+photos & videos**, **Video export** — so only what you are working on takes
+up room. Each band shows a count on the right (tracks, waypoints, roads,
+notes, 📷 🎬 🎵 🎙, video length and frame rate), and which bands are open is
+remembered by the browser. The export band opens by itself while a render
+is running, so the progress stays visible.
+
 ## How the animation unfolds
 
 | Phase | What happens |
@@ -110,13 +118,25 @@ avconvert --preset Preset1920x1080 --source IMG.mov --output IMG.mp4
 exiftool -overwrite_original -TagsFromFile IMG.mov -Keys:GPSCoordinates -Keys:CreationDate IMG.mp4
 ```
 
-The strip in the Map & photos tab has three filters: **All**,
-**Geotagged**, **Unplaced** (with counts).
+The strip in the Map & photos tab lists the media in **chronological
+order** (date taken; a file without a date goes last, sorted by name), and
+has two rows of filters that combine: by state — **All**, **Geotagged**,
+**Unplaced** — and by kind — **All**, **📷 Photos**, **🎬 Videos**. Each
+button shows how many files it would keep, given the other row (so
+“Unplaced” + “🎬 Videos” lists the clips still to place). **The map shows
+the same thing**: only the markers of the filtered media, which makes a
+crowded day much easier to work on. A card left open for a medium that the
+filter hides is closed.
 
 - **Blue sphere**: photo geotagged by its GPS. **Orange sphere**: location
   placed by hand. **“?”**: no location. Clicking the “?” thumbnail (or 📍 to
   move any photo) switches to placement mode: the next click on the map sets
   its location (Esc cancels).
+- **Moving a photo or a video already placed**: drag its marker on the map
+  (Map & photos tab) — it follows the pointer and is dropped where you let
+  go, then attached to the nearest point on the track. A click without
+  moving still opens its card. 📍 does the same in two steps, and ⇄ only
+  switches pass on an out-and-back.
 - A location placed by hand takes priority over GPS. For a photo that has
   both, **⌖** (on the thumbnail) reverts to GPS, and the
   **⌖ Restore GPS positions** button does it for all of them.
@@ -129,8 +149,10 @@ The strip in the Map & photos tab has three filters: **All**,
 - **Out-and-back, loops**: when the track passes the same place again, a
   photo is near several passes. The pass chosen is the one that respects the
   chronological order of the shots (a later photo is further along the
-  track), even if the GPX is not timestamped. The thumbnail’s **⇄** button
-  switches to the other pass; this choice is saved. For a waypoint, the km
+  track), even if the GPX is not timestamped. The **⇄** button switches to
+  the other pass — on the thumbnail in the strip, and on the card that opens
+  when you click a marker on the map, where it also shows the pass in use
+  and the other one. This choice is saved. For a waypoint, the km
   field in the list picks the pass.
 - **Detours** (a waterfall 2 km off the road…): an “off track” media item
   can be ticked by hand; it is shown when the marker passes the nearest point
@@ -170,8 +192,8 @@ be accepted (✓) or rejected (✗), or all at once.
 
 **Order inside a stop**: media shown at the same place form a group
 (“2 / 4” in the caption). In the media panel, each of them carries its rank
-with ▲ ▼ to move it earlier or later in the group; the panel lists them in
-that same order. Without a chosen order, a group follows distance, then
+with ▲ ▼ to move it earlier or later in the group (the strip itself stays
+in chronological order). Without a chosen order, a group follows distance, then
 date, then file name. The order is saved with the media (browser and
 project).
 
@@ -373,7 +395,9 @@ replay/
 - **Start** and **Finish** are named in the two fields at the top of the
   section: their markers are created at the ends of the track. If the GPX
   already contains a `<wpt>` at one end, its name is used.
-  Clearing a field removes the marker.
+  Clearing a field removes the marker. Their labels use the **Town** sign
+  style (yellow, black text and border), like a locality sign; the other
+  waypoints keep the dark label.
 - The GPX’s `<wpt>` tags are imported and snapped to the track.
 - **Place on map**: the map becomes interactive (zoom/pan), each click adds
   a waypoint snapped to the track; markers can be dragged.
@@ -383,19 +407,46 @@ replay/
 When the marker passes a waypoint, its name is shown in a banner and its
 marker lights up.
 
-### Section colors
+## Points of interest
 
-A waypoint’s color swatch sets the track color **from that waypoint
-onwards**, up to the next waypoint that defines another one. A faded swatch
-means “inherited color”: the previous section continues. The first section
-takes the general color (Overlay section), and the finish has no swatch
-since no section starts from it. ↺ reverts to the inherited color.
+Signs placed **anywhere** — a town, a road number, a shop, a summit, a
+waterfall — whether or not they sit on the track. Each one has its text and
+a **style**, picked from a list, after the road signs you see out there:
 
-The upcoming track (dotted) already takes the color of its sections. The
-current section’s color also applies to the position marker, the displayed
-distance, the elevation profile fill, the true-heading triangle on the
-compass rose and the minimap. It is saved
-in the `.json` project.
+| Style | Look | For |
+|---|---|---|
+| **Town** | yellow, black text | a village, a town |
+| **Road** | blue, white text | a road number |
+| **Service** | green, white text | a shop, fuel, a guesthouse |
+| **Viewpoint** | brown, white text | a viewpoint, a waterfall, a sight |
+| **Custom** | your two colors | anything else |
+
+Picking a style sets the two color swatches, which you can then change
+yourself (the style becomes “Custom”). The border always takes the text
+color. An emoji typed in the text shows on the sign (⛽, ☕, 🏛…).
+
+- **🖈 On map** (Points of interest band) switches to the 🗺 Map & photos tab
+  and arms placing: each click drops a sign there (Esc, or the button again,
+  to finish). **+ At map center** adds one without the map. On a row, **📍**
+  sets the place with one click, **▸** centers the map on the sign, and a
+  sign can be dragged on the map.
+- In the video, the signs of the active track are shown for the whole clip,
+  wherever the camera looks. They are drawn in screen space, so the text
+  stays upright and readable whatever the camera heading (tested at two
+  opposite headings), with a small post pointing at the exact spot.
+- **Two signs close together never cover each other**: a sign that would
+  overlap another is stacked above it and a stem, in its own color, links it
+  to its spot. The position marker is treated the same way, so a sign never
+  hides it (and stems are drawn under every sign).
+- They fade out like the rest of the overlay behind a photo, under the title
+  and on the end card. Signs of the other tracks are not drawn.
+
+**→ Turn into signs** (Waypoints band) moves every waypoint except the
+start and the finish into this list, keeping its name and its place, in a
+dark sign that looks like the waypoint labels. Useful when you would rather
+have names shown for the whole video than a banner as the marker goes by.
+
+Points of interest are saved in the project, per track.
 
 ## Roads
 
@@ -423,6 +474,36 @@ fades out as the new one appears. **Current road** checkbox in Overlay.
 
 Roads are specific to each track and saved in the project. If the GPX is
 updated, each road start is moved based on its location.
+
+Typing a new km in a row moves the view to the new spot right away: on the
+map it recenters there and **keeps your zoom, heading and tilt**; in the
+🎬 Video tab it moves the playhead to that road instead. Same when a road is
+placed with 📍.
+
+**On the map** (🗺 Map & photos tab): each road start is a small colored
+badge with its number. Drag a badge to move the road along the track;
+clicking it jumps to its row in the panel. **🖈 On map** in the Roads band
+switches to that tab and arms placing: each click on the map adds a road
+starting at the nearest point on the track (Esc, or the button again, to
+finish). On a row, **📍** sets that road's start with one click on the map.
+
+### Section colors
+
+A road's color swatch sets the track color **from that km onwards**, up to
+the next road that sets another one. A faded swatch means “inherited
+color”: the previous section continues; ↺ goes back to it. The first
+section takes the general color (Track & overlay band). A road with no name
+shows no badge, so it is also the way to change color without naming a
+road.
+
+The upcoming track (dotted) already takes the color of its sections. The
+current section's color also applies to the position marker, the displayed
+distance, the elevation profile fill, the true-heading triangle on the
+compass rose and the minimap. It is saved in the `.json` project.
+
+Colors used to be set on the waypoints; a project saved back then is
+converted when it is opened (each colored waypoint becomes a nameless road
+at the same km), so the video looks the same.
 
 ## Displayed figures
 
