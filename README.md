@@ -190,6 +190,29 @@ be accepted (✓) or rejected (✗), or all at once.
   caption below; the print keeps a minimum width so that a portrait photo has
   room for its caption (on two lines if needed).
 
+### Display modes (per medium)
+
+Each photo and video has a **display mode**, cycled with the button on its
+thumbnail in the Map & photos tab:
+
+| Mode | Icon | Behaviour |
+|---|---|---|
+| **Excluded** | ⊘ | Not shown anywhere in the video. |
+| **Carousel** | ▤ | Shown in a **filmstrip at the bottom** of the frame, scrolling
+continuously, synced with the marker. **No marker stop**, no added duration.
+Ideal for showing many photos without lengthening the video. |
+| **Spotlight** | ▶ | The marker **stops** and the medium is shown full-screen
+(Spotlight or Corner frame style, see above). |
+
+The carousel band is configurable in the **Track photos & videos** panel:
+band height, thumbnail width, lead/trail distances (how far before/after its
+track position a medium is visible), background opacity, and captions (date,
+km). Carousel media get a **green sphere** on the map (spotlight media keep
+the blue one). Videos in carousel mode show a thumbnail with a ▶ badge.
+
+Projects saved before this feature used a simple included/excluded checkbox;
+they are migrated automatically (included → Spotlight, excluded → Excluded).
+
 **Order inside a stop**: media shown at the same place form a group
 (“2 / 4” in the caption). In the media panel, each of them carries its rank
 with ▲ ▼ to move it earlier or later in the group (the strip itself stays
