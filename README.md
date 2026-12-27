@@ -242,6 +242,49 @@ turns on the same file: while one plays a segment, the other is already
 waiting, cued to the next one, which gives clean cuts and makes crossfades
 possible.
 
+## Carousel (film strip)
+
+A photo shown full screen costs time: the marker stops for it. Show three
+hundred and the video never ends. The carousel is the other half: a strip of
+thumbnails along the bottom that **costs nothing** — the marker never slows
+for it — so everything can go past while only the chosen ones get the full
+screen. Turn it on with **🎞 Carousel** in the Track photos & videos band.
+
+**It scrolls with the journey.** Each thumbnail reaches the centre of the
+screen, under the small notch, exactly when the marker reaches its spot on
+the track; the caption above it gives the date and the km. Between two
+photos the scroll follows a monotone cubic through those instants, so the
+speed changes smoothly instead of snapping at each one, and it never runs
+backwards. A photo also shown full screen is centred in the middle of its
+own stop, so it slides to the centre and then opens up.
+
+**Burst of photos at the same spot?** Asking the strip to put six thumbnails
+at the centre within a tenth of a second would mean scrolling at thousands
+of pixels a second. The strip is kept under a speed ceiling, set from the
+pace of the whole strip, and the burst parades past centred on the moment of
+the burst instead of flickering by. Everywhere else the timing is left
+exactly as it is.
+
+**Fixed height, free width.** Every thumbnail keeps its own shape — nothing
+is cropped, portraits stay narrow and panoramas stay wide. *Strip height*
+sets how tall they are (140 px by default, of a 1,080 px frame) and *Side
+size* how much smaller the ones away from the centre are. The stats, the
+elevation profile and the caption strips move up by just what the strip
+takes, and back down when it is off.
+
+**Choosing what goes in** is the **strip** box on each card in the 🗺 Map &
+photos tab, next to the **video** box — the two are independent. On track, a
+photo is in the strip unless you untick it; off track, only if you tick it.
+**All in the strip** and **None** apply to whatever the filters of that tab
+let through, so “every photo of the 13th” or “the videos only” is two
+clicks. The choice is saved with the project and remembered by the browser.
+
+Videos appear with a play badge, on their own poster frame. Thumbnails are
+decoded in a sliding window around the playhead and released behind it, so
+a folder of a thousand photos costs no more memory than a short one; they
+are preloaded ahead during playback, like the map tiles, and awaited frame
+by frame on export, so none is ever missing from the picture.
+
 ## Notes (travel journal)
 
 Your own words for the stretches without photos, drawn like a travel

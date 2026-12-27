@@ -245,6 +245,7 @@ body.tab-clips #clipEditor{display:flex}
 .ph .meta{padding:6px 8px;display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;font-size:11px;color:var(--muted)}
 .ph .nm{flex:1 1 100%;color:var(--txt);font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ph .meta label{display:flex;align-items:center;gap:4px;margin:0;font-size:11px;cursor:pointer}
+.ph .rlab{color:var(--accent)}
 .ph .meta input{accent-color:var(--accent);margin:0}
 .ph .km{margin-left:auto;font-variant-numeric:tabular-nums}
 .ph .pin{padding:1px 5px;font-size:11px;line-height:1.3}
@@ -521,6 +522,18 @@ body.tab-music #musicPanel{display:flex}
     <button id="photoByTime" style="width:100%;margin:2px 0 10px">🕒 Suggest positions from time</button>
     <label class="chk"><input type="checkbox" id="photoSlow" checked> Stop the marker during photos and videos</label>
     <label class="chk" style="margin-top:6px"><input type="checkbox" id="showPhotos" checked> Photos and videos in the video</label>
+
+    <label class="chk" style="margin-top:12px"><input type="checkbox" id="showReel"> 🎞 Carousel: a strip of the photos at the bottom</label>
+    <p class="hint" style="margin:6px 0 8px">Thumbnails scroll with the journey and each one reaches the centre when the marker reaches its spot. Costs no time: the marker never stops for them. Per photo, the <b>strip</b> box in the Map &amp; photos tab.</p>
+    <div class="row">
+      <label>Strip height (px)<input type="number" id="reelH" value="140" min="60" max="320" step="10"></label>
+      <label title="Height of the thumbnails other than the centred one, as a fraction of the strip height.">Side size<input type="number" id="reelFocus" value="0.8" min="0.4" max="1" step="0.05"></label>
+    </div>
+    <label class="chk" style="margin-top:6px"><input type="checkbox" id="reelDates" checked> Date and km above the centred photo</label>
+    <div class="row" style="margin-top:8px">
+      <button id="reelAll" title="Every media the filters of the Map &amp; photos tab let through">All in the strip</button>
+      <button id="reelNone" style="flex:0 0 90px">None</button>
+    </div>
   </section>
   </details>
 
@@ -1411,6 +1424,7 @@ function rebuildMotion(){
   rebuildWarp();            // before the camera: it samples the warped timeline
   computeCameraTrack();
   wpTimesDirty = true;
+  reelDirty = true;
 }
 function followCam(d, p){
   const s = stateAt(track, d);
@@ -1619,8 +1633,8 @@ async function renderFrame(t, wait){
   const f = frameAt(t);
   applyCam(f.cam);
   pushDone(f.d);
-  if (wait){ await waitIdle(); await syncVideos(f, true); }
-  else { map.triggerRepaint(); syncVideos(f, false); }
+  if (wait){ await waitIdle(); await syncVideos(f, true); const rj = reelPrefetch(t); if (rj) await rj; }
+  else { map.triggerRepaint(); syncVideos(f, false); reelPrefetch(t); }
   composite(f);
   return f;
 }
@@ -1701,9 +1715,10 @@ function drawHUD(f){
   const st  = stateAt(track, f.d);
 
   /* --- readability shading --- */
-  let g = ctx.createLinearGradient(0,H-360,0,H);
+  const lift = reelLift();                       // room taken by the carousel, 0 when it is off
+  let g = ctx.createLinearGradient(0,H-360-lift,0,H);
   g.addColorStop(0,'rgba(0,0,0,0)'); g.addColorStop(1,'rgba(0,0,0,0.62)');
-  ctx.fillStyle=g; ctx.fillRect(0,H-360,W,360);
+  ctx.fillStyle=g; ctx.fillRect(0,H-360-lift,W,360+lift);
   g = ctx.createLinearGradient(0,0,0,240);
   g.addColorStop(0,'rgba(0,0,0,0.48)'); g.addColorStop(1,'rgba(0,0,0,0)');
   ctx.fillStyle=g; ctx.fillRect(0,0,W,240);
@@ -1721,6 +1736,7 @@ function drawHUD(f){
   drawPhotoSpheres(f);
   drawBanner(f, acc);
   drawCaptionStrips(f);
+  drawReel(f);
   if (f.photoF > 0.01){                  // veil: everything fades behind the photo
     ctx.fillStyle = `rgba(4,6,10,${(0.55*f.photoF).toFixed(3)})`; ctx.fillRect(0, 0, W, H);
   }
@@ -1783,7 +1799,7 @@ function drawStats(f, st, acc){
   const a = f.hud * (1-f.endA);
   ctx.globalAlpha = a; ctx.textAlign='left';
   const cols = statCols(f, st);
-  const baseY = H - 78;
+  const baseY = H - 78 - reelLift();
   let x = M;
   cols.forEach((c,i)=>{
     ctx.font=FONT(600,15);
@@ -1812,7 +1828,7 @@ function drawStats(f, st, acc){
 
 /* ------------------------------------------------- elevation profile */
 function drawProfile(f, acc, alpha){
-  const pw=560, ph=132, px=W-M-pw, py=H-78-ph+8;
+  const pw=560, ph=132, px=W-M-pw, py=H-78-ph+8-reelLift();
   const S=track.samples, range=Math.max(30, track.maxEle-track.minEle);
   const yOf = e => py+ph - ((e-track.minEle)/range)*(ph-16) - 6;
   const xOf = d => px + (d/track.total)*pw;
@@ -2747,7 +2763,7 @@ function drawCaptionStrips(f){
     const lw = Math.max(0, ...lines.map(l => ctx.measureText(l).width));
     ctx.font = HAND(700, 54); const tw = title ? ctx.measureText(title).width : 0;
     const w = Math.max(tw, lw) + 96, h = (title ? 60 : 0) + lines.length*48 + 36;
-    const cx = W/2, by = H - 235, x = cx - w/2, y = by - h;
+    const cx = W/2, by = H - 235 - reelLift(), x = cx - w/2, y = by - h;
     ctx.save(); ctx.globalAlpha = a;
     ctx.translate(cx - (1 - k)*50, by - h/2); ctx.rotate(i % 2 ? 0.01 : -0.014); ctx.translate(-cx, -(by - h/2));
     paper(x, y, w, h, 101 + i*17, 7);
@@ -2905,6 +2921,7 @@ function renderPreview(){
     if (!map.areTilesLoaded() || mapIsBlank()) refreshPreviewSoon();
     if (mapIsBlank()) return;         // never overwrite the preview with a blank frame
   }
+  reelPrefetch(curT);
   composite(f);
 }
 function updateClock(f){
@@ -2971,6 +2988,7 @@ function laStep(){
     const te = TL.intro + e.t0 - 1;
     if (te >= t && te < t + 1/LA.K) mediaSource(e.photo);
   }
+  reelPrefetch(t);                     // and the carousel thumbnails of that moment
   LA.i++;
   // forget views already passed
   while (LA.frames.length > 1 && LA.frames[0].pending <= 0 && (LA.base + 1)/LA.K < curT - 1){ LA.frames.shift(); LA.base++; }
@@ -3368,7 +3386,8 @@ function mediaMetaForSave(t){
                                      lat:p.manual ? p.lat : null, lon:p.manual ? p.lon : null, include:p.include ?? null,
                                      pass:p.passD ?? null,
                                      segs: p.kind === 'video' ? SEGS_OUT(p) : null, xd: p.kind === 'video' ? (p.xd ?? null) : null,
-                                     ord: Number.isFinite(p.ord) ? p.ord : null }));
+                                     ord: Number.isFinite(p.ord) ? p.ord : null,
+                                     reel: p.reel ?? null, ar: Number.isFinite(p.ar) && p.arM ? Math.round(p.ar*1e4)/1e4 : null }));
   // a reloaded file replaces the old entry with the same name (even if its key
   // changed: edited file, modified date…) — no duplicates piling up
   const keys = new Set(loaded.map(m => m.key)), names = new Set(loaded.map(m => m.name));
@@ -4031,6 +4050,7 @@ function writePhotoMemo(entries){
   for (const e of entries) m[e.key] = { manual:!!e.manual, lat:e.manual ? e.lat : null, lon:e.manual ? e.lon : null, include:e.include ?? null,
                                          pass: e.passD ?? e.pass ?? null,
                                          segs: e.kind === 'video' ? SEGS_OUT(e) : (e.segs ?? null), xd: e.xd ?? null, ord: Number.isFinite(e.ord) ? e.ord : null,
+                                         reel: e.reel ?? null, ar: Number.isFinite(e.ar) && e.arM ? Math.round(e.ar*1e4)/1e4 : null,
                                          tin: e.tin ?? null, tout: e.tout ?? null };   // trim from an older project
   try { localStorage.setItem(PHOTO_MEMO, JSON.stringify(m)); } catch(e){}
 }
@@ -4043,6 +4063,8 @@ function applyPhotoMeta(p, m){
   else if (Number.isFinite(m.tin) || Number.isFinite(m.tout)) p.segs = [{ a:m.tin ?? 0, b:m.tout ?? 1e9 }];   // old in/out trim
   if (Number.isFinite(m.xd)) p.xd = m.xd;
   if (Number.isFinite(m.ord)) p.ord = m.ord;
+  if (typeof m.reel === 'boolean') p.reel = m.reel;
+  if (Number.isFinite(m.ar) && m.ar > 0.05 && m.ar < 20){ p.ar = m.ar; p.arM = true; }   // measured once, kept
 }
 function SEGS_OUT(p){ return (p.segs && p.segs.length ? p.segs.map(g => Array.isArray(g) ? g : [Math.round(g.a*1000)/1000, Math.round(Math.min(g.b, p.duration || g.b)*1000)/1000, g.tr || null]) : null); }
 
@@ -4124,6 +4146,283 @@ function includedPhotoLinks(){
   computePhotoLinks();
   if (!$('#showPhotos').checked) return [];
   return photos.filter(photoIncluded).map(p => ({ photo:p, d:photoLink(p).d })).sort((a,b) => a.d - b.d);
+}
+
+/* ---------------------------------------------------------------------------
+   CAROUSEL: a film strip of the photos along the bottom of the video.
+   Fixed height, each thumbnail keeping its own aspect ratio, so nothing is
+   ever cropped. The strip scrolls WITH the journey: a photo reaches the
+   centre of the screen exactly when the marker reaches its spot on the
+   track. Between two photos the scroll follows a monotone cubic through
+   those instants, so the speed varies smoothly instead of snapping at every
+   thumbnail, and it still lands on each one to the frame.
+   Showing a photo here costs no time: unlike “in the video”, it does not
+   stop the marker — hundreds of photos can go past while only the chosen
+   ones get the full screen.
+--------------------------------------------------------------------------- */
+var reelPlan = null, reelDirty = true;
+const REEL = { pad:18, gap:9, decodeH:320, measureH:64, cacheMax:180, radius:7 };
+const reelOn      = () => { const c = $('#showReel'); return !!(c && c.checked); };
+const reelHeight  = () => clamp(+$('#reelH').value || 140, 60, 320);
+const reelSide    = () => clamp(+$('#reelFocus').value || 0.8, 0.4, 1);
+/* Aspect ratio known WITHOUT decoding: from EXIF at load time (corrected for
+   orientation) or from the video's own size, refined by the thumbnail once
+   it is decoded, and remembered from then on. */
+function photoAR(p){
+  if (Number.isFinite(p.ar) && p.ar > 0.05 && p.ar < 20) return p.ar;
+  if (p.vw > 0 && p.vh > 0) return p.vw / p.vh;
+  return p.kind === 'video' ? 16/9 : 4/3;
+}
+/* In the strip: on track unless unticked; off track only if ticked — the
+   same rule as “in the video”, kept per media and saved. */
+const reelIncluded = p => { const l = photoLink(p); return !!(l && !p.bad && (l.near ? (p.reel ?? true) : p.reel === true)); };
+const reelCount = () => photos.filter(reelIncluded).length;
+
+/* Monotone cubic (Fritsch–Carlson): tangents that never overshoot, so the
+   strip can never scroll backwards between two photos. */
+function monoTangents(xs, ys){
+  const n = xs.length, m = new Array(n).fill(0);
+  if (n < 2) return m;
+  const d = [];
+  for (let i=0; i<n-1; i++) d.push((ys[i+1]-ys[i]) / (xs[i+1]-xs[i]));
+  m[0] = d[0]; m[n-1] = d[n-2];
+  for (let i=1; i<n-1; i++) m[i] = d[i-1]*d[i] <= 0 ? 0 : (d[i-1]+d[i])/2;
+  for (let i=0; i<n-1; i++){
+    if (d[i] === 0){ m[i] = m[i+1] = 0; continue; }
+    const a = m[i]/d[i], b = m[i+1]/d[i], s = a*a + b*b;
+    if (s > 9){ const k = 3/Math.sqrt(s); m[i] = k*a*d[i]; m[i+1] = k*b*d[i]; }
+  }
+  return m;
+}
+function rebuildReel(){
+  reelDirty = false; reelPlan = null;
+  if (!track || !reelOn()) return;
+  computePhotoLinks();
+  const when = p => p.date ? p.date.getTime() : Infinity;
+  const list = photos.filter(reelIncluded).map(p => ({ photo:p, d:photoLink(p).d }))
+    .sort((a, b) => a.d - b.d || when(a.photo) - when(b.photo) ||
+                    a.photo.name.localeCompare(b.photo.name, 'en', { numeric:true }));
+  if (!list.length) return;
+  const h = reelHeight();
+  // a photo also shown full screen is centred in the middle of its own stop
+  const inPlan = new Map(photoPlan.map(e => [e.photo, e]));
+  const want = [], cs = [];
+  let x = 0;
+  for (const it of list){
+    it.w = Math.max(40, Math.round(h * photoAR(it.photo)));
+    it.x = x; x += it.w + REEL.gap;
+    const e = inPlan.get(it.photo);
+    want.push(e ? TL.intro + (e.t0 + e.t1)/2 : roadTime(it.d));   // its own moment
+    cs.push(it.x + it.w/2);
+  }
+  const ts = spreadKnots(want, cs);
+  list.forEach((it, i) => it.t = ts[i]);
+  reelPlan = { items:list, h, total:Math.max(0, x - REEL.gap), ts, cs, m:monoTangents(ts, cs) };
+}
+/* Photos taken seconds apart at the same spot would ask the strip to fly
+   past at thousands of pixels a second. Each thumbnail is kept as near as
+   possible to its own moment, under a speed ceiling set from the pace of the
+   whole strip — least squares, so a burst parades past centred on the moment
+   of the burst instead of flickering by. (Isotonic regression, pool adjacent
+   violators: it leaves every knot alone where the ceiling does not bite.) */
+function spreadKnots(want, cs){
+  const n = want.length;
+  if (n < 2) return want.slice();
+  const span = Math.max(1, want[n-1] - want[0]);
+  const vMax = Math.max(420, (cs[n-1] - cs[0])/span * 1.8);     // px per second
+  const cum = [0];
+  for (let i=1; i<n; i++) cum.push(cum[i-1] + Math.max(0.02, (cs[i] - cs[i-1])/vMax));
+  const w = want.map((t, i) => t - cum[i]);                     // constraint becomes “non-decreasing”
+  const v = [], k = [];
+  for (let i=0; i<n; i++){
+    v.push(w[i]); k.push(1);
+    while (v.length > 1 && v[v.length-2] > v[v.length-1]){
+      const n2 = k.pop(), x2 = v.pop(), n1 = k.pop(), x1 = v.pop();
+      v.push((x1*n1 + x2*n2)/(n1+n2)); k.push(n1+n2);
+    }
+  }
+  const out = [];
+  for (let b=0; b<v.length; b++) for (let j=0; j<k[b]; j++) out.push(v[b] + cum[out.length]);
+  return out;
+}
+function reel(){ if (reelDirty) rebuildReel(); return reelPlan; }
+/* Room the strip takes at the bottom: the stats, the elevation profile and
+   the caption strips move up by this much, and by nothing when it is off. */
+function reelLift(){ const P = reel(); return P ? P.h + 2*REEL.pad : 0; }
+
+/* Position in the strip (px) that sits at the centre of the screen at time t. */
+function reelScroll(t){
+  const P = reelPlan, { ts, cs, m } = P, n = ts.length;
+  if (n === 1) return cs[0];
+  if (t <= ts[0])   return Math.max(cs[0]   - W*0.75, cs[0]   + m[0]  *(t - ts[0]));
+  if (t >= ts[n-1]) return Math.min(cs[n-1] + W*0.75, cs[n-1] + m[n-1]*(t - ts[n-1]));
+  let lo = 0, hi = n-1;
+  while (hi - lo > 1){ const k = (lo+hi) >> 1; if (ts[k] <= t) lo = k; else hi = k; }
+  const dt = ts[hi] - ts[lo], s = (t - ts[lo])/dt, s2 = s*s, s3 = s2*s;
+  return (2*s3 - 3*s2 + 1)*cs[lo] + (s3 - 2*s2 + s)*dt*m[lo]
+       + (-2*s3 + 3*s2)*cs[hi]   + (s3 - s2)*dt*m[hi];
+}
+
+/* ---- thumbnails: a small bitmap per photo, decoded in a sliding window ----
+   Never the 1600 px bitmap of photoBitmap(): with hundreds of photos that
+   would be gigabytes. Photos are decoded straight from the file (so EXIF
+   orientation is applied), videos from the poster probeVideo() already made. */
+const reelBmp = new Map(), reelPend = new Set();
+function reelRequest(p){
+  if (reelBmp.has(p) || reelPend.has(p) || p.bad) return null;
+  reelPend.add(p);
+  return (async () => {
+    let bmp = null, known = true;
+    try {
+      if (p.kind === 'video'){
+        if (!p.thumb) known = false;                 // poster not ready yet: try again later
+        else bmp = await createImageBitmap(await (await fetch(p.thumb)).blob(),
+                                           { resizeHeight:REEL.decodeH, resizeQuality:'medium' });
+      } else {
+        bmp = await createImageBitmap(p.file, { resizeHeight:REEL.decodeH, resizeQuality:'medium' });
+      }
+    } catch(e){ bmp = null; }
+    if (known) reelBmp.set(p, bmp);
+    if (bmp){
+      const ar = bmp.width / bmp.height;
+      if (Math.abs(ar - photoAR(p)) > 0.015 || !p.arM){
+        p.ar = ar; p.arM = true;
+        if (!exporting) reelDirty = true;            // the layout never shifts mid-export
+      }
+      if (!exporting && !playing) refreshPreviewSoon();
+    }
+    reelPend.delete(p);
+    return bmp;
+  })();
+}
+/* Thumbnails on screen at time t, plus a margin on each side. */
+function reelWindow(t){
+  const P = reel(); if (!P) return [];
+  const X = reelScroll(t), half = W/2 + 260;
+  return P.items.filter(it => it.x + it.w >= X - half && it.x <= X + half).map(it => it.photo);
+}
+function reelPrefetch(t){
+  const need = reelWindow(t);
+  if (!need.length) return null;
+  const jobs = [];
+  for (const p of need){ const j = reelRequest(p); if (j) jobs.push(j); }
+  if (reelBmp.size > REEL.cacheMax){               // free what is far behind
+    const keep = new Set(need);
+    for (const [p, b] of reelBmp){
+      if (reelBmp.size <= REEL.cacheMax) break;
+      if (keep.has(p)) continue;
+      if (b) b.close();
+      reelBmp.delete(p);
+    }
+  }
+  return jobs.length ? Promise.all(jobs) : null;
+}
+function reelDrop(list){
+  for (const p of list || []){ const b = reelBmp.get(p); if (b) b.close(); reelBmp.delete(p); }
+}
+/* Before an export: settle every aspect ratio, so the strip's layout is
+   final from the first frame. Decoded as small as possible and released at
+   once — only the ratio is kept (and saved, so this runs once per photo). */
+async function reelMeasure(onProgress){
+  const P = reel(); if (!P) return;
+  const todo = P.items.map(it => it.photo).filter(p => !p.arM && !p.bad && p.kind !== 'video');
+  for (let i=0; i<todo.length; i++){
+    const p = todo[i];
+    if (onProgress && onProgress(i, todo.length) === false) return;
+    if (i % 8 === 0) await uiYield();              // keep the progress bar alive
+    try {
+      const b = await createImageBitmap(p.file, { resizeHeight:REEL.measureH, resizeQuality:'pixelated' });
+      p.ar = b.width / b.height; p.arM = true; b.close();
+    } catch(e){ p.arM = true; }
+  }
+  if (todo.length){ writePhotoMemo(todo); rebuildReel(); }
+}
+
+function drawReel(f){
+  const P = reel(); if (!P) return;
+  const a = f.hud * (1 - f.titleA) * (1 - f.endA) * (1 - f.photoF);
+  if (a < 0.02) return;
+  const h = P.h, base = H - 12, top = base - h, cx = W/2;
+  const X = reelScroll(f.t), side = reelSide(), cur = colorAt(f.d);
+
+  // the thumbnail at the centre: the one whose middle is closest to the playhead
+  let foc = null, fd = Infinity;
+  for (const it of P.items){ const dd = Math.abs(it.x + it.w/2 - X); if (dd < fd){ fd = dd; foc = it; } }
+
+  ctx.save();
+  ctx.textAlign = 'left';
+  for (const it of P.items){
+    const sx = cx + (it.x - X);
+    if (sx + it.w < -60 || sx > W + 60) continue;
+    const focus = it === foc, k = focus ? 1 : side;
+    const w = it.w*k, hh = h*k, x = sx + (it.w - w)/2, y = base - hh;
+    // fades out towards the edges of the screen, so nothing is cut off hard
+    const fade = clamp(1 - (Math.abs(sx + it.w/2 - cx) - W*0.26)/(W*0.22), 0.1, 1);
+    ctx.globalAlpha = a * (focus ? 1 : 0.8) * fade;
+
+    if (focus) shadow(26, 0.6, 6);
+    ctx.fillStyle = 'rgba(9,12,17,0.9)'; rrect(x, y, w, hh, REEL.radius); ctx.fill();
+    if (focus) noShadow();
+
+    const bmp = reelBmp.get(it.photo);
+    if (bmp){
+      ctx.save(); rrect(x, y, w, hh, REEL.radius); ctx.clip();
+      ctx.drawImage(bmp, x, y, w, hh);
+      ctx.restore();
+    } else {                                        // not decoded yet
+      ctx.fillStyle = 'rgba(255,255,255,0.07)'; rrect(x+2, y+2, w-4, hh-4, REEL.radius-1); ctx.fill();
+    }
+    if (it.photo.kind === 'video'){                 // small play badge
+      const r = Math.max(9, hh*0.13), bx = x + w - r - 8, by = y + hh - r - 8;
+      ctx.fillStyle = 'rgba(0,0,0,0.62)'; ctx.beginPath(); ctx.arc(bx, by, r, 0, 7); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.beginPath();
+      ctx.moveTo(bx - r*0.3, by - r*0.42); ctx.lineTo(bx + r*0.48, by); ctx.lineTo(bx - r*0.3, by + r*0.42);
+      ctx.closePath(); ctx.fill();
+    }
+    const lw = focus ? 3 : 1.5;
+    ctx.strokeStyle = focus ? cur : 'rgba(255,255,255,0.24)'; ctx.lineWidth = lw;
+    rrect(x + lw/2, y + lw/2, w - lw, hh - lw, REEL.radius); ctx.stroke();
+  }
+
+  // playhead of the strip: a small notch at the exact centre of the screen,
+  // where each photo lands at its own moment
+  ctx.globalAlpha = a*0.85; ctx.fillStyle = cur;
+  ctx.beginPath(); ctx.moveTo(cx-7, top-8); ctx.lineTo(cx+7, top-8); ctx.lineTo(cx, top+1);
+  ctx.closePath(); ctx.fill();
+
+  // caption of the centred photo, above it (not above the screen centre, so
+  // it stays visibly attached to its own thumbnail)
+  const lab = foc && $('#reelDates').checked ? reelLabel(foc) : '';
+  if (lab){
+    ctx.globalAlpha = a*0.92; ctx.textAlign = 'center';
+    ctx.font = FONT(600, 21); shadow(12, 0.75, 2);
+    ctx.fillStyle = 'rgba(255,255,255,0.92)';
+    const lw = ctx.measureText(lab).width;
+    const lx = clamp(cx + (foc.x + foc.w/2 - X), M + lw/2, W - M - lw/2);
+    ctx.fillText(lab, lx, top - 20);
+    noShadow();
+  }
+  ctx.restore();
+  ctx.globalAlpha = 1; ctx.textAlign = 'left';
+}
+function reelLabel(it){
+  const p = it.photo;
+  if (p.caption) return p.caption;
+  const dd = U.dist(it.d);
+  const when = p.date ? p.date.toLocaleDateString('en-GB', { day:'numeric', month:'long' }) + ' · ' +
+                        p.date.toLocaleTimeString('en-GB', { hour:'2-digit', minute:'2-digit' }) : '';
+  return (when ? when + ' · ' : '') + `km ${fmt(dd.v,1)}`;
+}
+/* Put every media of the active track in the strip, or take them all out.
+   Follows the filters in force in the Map & photos tab, so a day or a kind
+   can be switched in one click. */
+function reelSetAll(on){
+  const sel = photos.filter(mediaKinds[mediaKind]).filter(mediaFilters[mediaFilter]).filter(p => !p.bad && photoLink(p));
+  for (const p of sel) p.reel = on;
+  writePhotoMemo(sel);
+  reelDirty = true;
+  refreshPhotos();
+  toast(`${sel.length} media ${on ? 'added to' : 'removed from'} the carousel.`);
 }
 
 /* Reads the useful metadata of an MP4/MOV video (position, date), reading
@@ -4274,6 +4573,8 @@ function releaseMedia(list){
     if (p.thumb && p.thumb.startsWith('blob:')) URL.revokeObjectURL(p.thumb);
     if (p.url) URL.revokeObjectURL(p.url);
   }
+  reelDrop(list);
+  reelDirty = true;
 }
 
 /* ---------------------------------------------------------------------------
@@ -4649,6 +4950,12 @@ async function loadPhotos(files, owner, quiet){
         if (typeof off === 'string' && /^[+-]\d\d:\d\d$/.test(off))
           p.tzMin = (off[0] === '-' ? -1 : 1) * (+off.slice(1,3)*60 + +off.slice(4,6));
         p.gpsUtc = gpsUtcOf(x);
+        // pixel size, corrected for orientation: lets the carousel lay the
+        // strip out without decoding a single image
+        const ow = x && (x.ExifImageWidth || x.ImageWidth), oh = x && (x.ExifImageHeight || x.ImageHeight);
+        const or = x && x.Orientation;
+        const turned = typeof or === 'number' ? or >= 5 && or <= 8 : typeof or === 'string' ? /rotate (90|270)/i.test(or) : false;
+        if (Number.isFinite(ow) && Number.isFinite(oh) && ow > 0 && oh > 0) p.ar = turned ? oh/ow : ow/oh;
       } catch(e){ unreadable++; console.warn('unreadable EXIF', f.name, e.message); }
     }
     applyPhotoMeta(p, metaFor(memo, owner, key, f.name));
@@ -5289,7 +5596,8 @@ function renderPhotoStrip(){
     const vid = p.kind === 'video' ? `<span class="vid">${isTrimmed(p) ? '✂' : '▶'} ${p.duration ? mmss(isTrimmed(p) ? clipLen(p) : p.duration) : ''}</span>` : '';
     el.innerHTML = `<div class="th${p.thumb || p.bad ? '' : ' wait'}">${p.thumb ? `<img alt="">` : '<img alt="" style="opacity:0">'}${icon}${vid}</div>
       <div class="meta"><span class="nm"></span>
-        <label><input type="checkbox"> video</label>
+        <label title="Shown full screen during the video; the marker stops for it"><input type="checkbox" class="inc"> video</label>
+        <label class="rlab"${reelOn() ? '' : ' style="display:none"'} title="Shown as a thumbnail in the carousel at the bottom; costs no time"><input type="checkbox" class="rl"> strip</label>
         <span class="km"></span>${grp ? `<span class="ord" title="Order shown during this stop (${grp.g.length} media here)"><b>${grp.i+1}/${grp.g.length}</b><button class="up"${grp.i ? '' : ' disabled'}>▲</button><button class="dn"${grp.i < grp.g.length-1 ? '' : ' disabled'}>▼</button></span>` : ''}${l && l.passes && l.passes.length > 1 && !p.proposal ? '<button class="pin swap" title="">⇄</button>' : ''}${p.proposal ? '<button class="pin ok" title="Accept the suggested position">✓</button><button class="pin ko" title="Reject the suggestion">✗</button>' : ''}${p.manual && p.exifGeo ? '<button class="pin gps" title="Revert to the photo’s GPS position">⌖</button>' : ''}<button class="pin" title="Place / move on the map">📍</button></div>`;
     if (p.thumb) el.querySelector('img').src = p.thumb;
     if (grp){
@@ -5306,11 +5614,15 @@ function renderPhotoStrip(){
       : p.include === true ? `km ${fmt(U.dist(l.d).v,1)} · detour ${fmt(U.dist(l.off).v, l.off < 10000 ? 1 : 0)} ${U.dist(l.off).u}`
       : `off track · ${fmt(U.dist(l.off).v, l.off < 10000 ? 1 : 0)} ${U.dist(l.off).u}`;
     if (p.bad) el.querySelector('.km').title = 'Unreadable by this browser: ' + (p.badReason || 'format not decoded');
-    const cb = el.querySelector('input');
+    const cb = el.querySelector('input.inc');
     cb.checked = photoIncluded(p);
     cb.disabled = !l || p.bad;
     if (l && !l.near) cb.parentElement.title = `Off track: tick to include it anyway; it will appear at km ${fmt(U.dist(l.d).v,1)} (nearest point on the track).`;
     cb.onchange = () => { p.include = cb.checked; writePhotoMemo([p]); refreshPhotos(); };
+    const rb = el.querySelector('input.rl');
+    rb.checked = reelIncluded(p);
+    rb.disabled = !l || p.bad;
+    rb.onchange = () => { p.reel = rb.checked; writePhotoMemo([p]); refreshPhotos(); };
     el.querySelector('.th').onclick = () => {
       if (photoPos(p)) focusPhoto(p);
       else setClickMode({ type:'photo', photo:p });
@@ -5489,6 +5801,15 @@ async function exportVideo(){
       }
       if (cancelFlag){ toast('Export canceled.'); return; }
     }
+    if (reel()){
+      // the strip's layout comes from the photos' aspect ratios: settle them
+      // all now, so it cannot shift between two frames
+      await reelMeasure((i, n) => {
+        setExportUI(true, i/n*100, `Measuring the carousel photos · ${i+1} / ${n}`);
+        return !cancelFlag;
+      });
+      if (cancelFlag){ toast('Export canceled.'); return; }
+    }
     // soundtrack: mixed offline first, encoded to AAC (or Opus) once the frames are done
     let sound = null, acodec = null;
     if (hasSound()){
@@ -5629,6 +5950,13 @@ async function exportRealtime(fps, bitrate, frames){
   const mimes=['video/mp4;codecs=avc1.640028','video/mp4','video/webm;codecs=vp9','video/webm'];
   const mime = mimes.find(m=>window.MediaRecorder && MediaRecorder.isTypeSupported(m));
   if (!mime){ toast('No video encoder available in this browser.', true); return; }
+  if (reel()){
+    // nothing can be awaited once a live capture is running: settle the
+    // strip's layout and warm its first thumbnails beforehand
+    await reelMeasure((i, n) => { setExportUI(true, i/n*100, `Measuring the carousel photos · ${i+1} / ${n}`); return !cancelFlag; });
+    if (cancelFlag){ toast('Export canceled.'); return; }
+    const w = reelPrefetch(0); if (w) await w;
+  }
   setExportUI(true, 0, 'Real-time capture (don’t switch tabs)…');
   const stream = view.captureStream(fps);
   // soundtrack: played live into the recording
@@ -5651,6 +5979,7 @@ async function exportRealtime(fps, bitrate, frames){
       const el=(performance.now()-t0)/1000;
       curT = Math.min(TL.total, el);
       renderPreview();
+      reelPrefetch(Math.min(TL.total, curT + 2.5));     // keep the strip a couple of seconds ahead
       setExportUI(true, curT/TL.total*100, `Capturing ${mmss(curT)} / ${mmss(TL.total)}`);
       if (cancelFlag || curT>=TL.total) return res();
       requestAnimationFrame(loop);
@@ -6394,6 +6723,7 @@ function syncLabels(){
 }
 const PERSIST = ['title','subtitle','accent','units','showProfile','showGain','showCompass','showMinimap','showRoad','trackWidth','prefetchExport',
                  'photoDur','photoMaxDist','photoSlow','showPhotos','photoStyle','photoClock','basemap','terrain','exag',
+                 'showReel','reelH','reelFocus','reelDates',
                  'zoom','pitch','anchor','ahead','smooth','inertia','maxrot','freedom',
                  'dur','intro','outro','pace','fps','bitrate'];
 function saveSettings(){
@@ -6451,6 +6781,9 @@ onChange(['showProfile','showCompass','showMinimap','showRoad','prefetchExport']
 onChange(['showGain'], () => { if (track) showTrackInfo(); });
 onChange(['trackWidth'], applyTrackWidth);
 onChange(['photoDur','photoMaxDist','photoSlow','showPhotos','photoStyle'], refreshPhotos);
+onChange(['showReel','reelH','reelFocus','reelDates'], () => { reelDirty = true; renderPhotoStrip(); });
+$('#reelAll').onclick  = () => reelSetAll(true);
+$('#reelNone').onclick = () => reelSetAll(false);
 onChange(['photoClock']);
 onChange(['accent'], ()=>{ refreshAccent(); renderWpList(); if (editing) refreshMarkers(); });
 onChange(['pitch','anchor']);
@@ -6579,7 +6912,8 @@ function updatePanelCounts(){
   set('pois', e && e.pois && e.pois.length ? String(e.pois.length) : '');
   const nv = photos.filter(p => p.kind === 'video').length, np = photos.length - nv;
   const na = e && e.music ? e.music.items.length : 0, nvo = e && e.voice ? e.voice.items.length : 0;
-  set('media', [np ? `📷 ${np}` : '', nv ? `🎬 ${nv}` : '', na ? `🎵 ${na}` : '', nvo ? `🎙 ${nvo}` : ''].filter(Boolean).join(' '));
+  const nr = reelOn() ? reelCount() : 0;
+  set('media', [np ? `📷 ${np}` : '', nv ? `🎬 ${nv}` : '', nr ? `🎞 ${nr}` : '', na ? `🎵 ${na}` : '', nvo ? `🎙 ${nvo}` : ''].filter(Boolean).join(' '));
   set('export', track ? `${mmss(TL.total)} · ${$('#fps').value} fps` : '');
 }
 initMusicTab();
