@@ -1748,7 +1748,6 @@ function drawHUD(f){
   drawMinimap(f);
   drawRoad(f);
   if (f.titleA > 0.01) drawTitle(f.titleA);
-  drawCarousel(f);                       // band first: stats draw on top of it
   if (f.hud > 0.01 && f.endA < 0.9) drawStats(f, st, cur);
   drawPhotoSpheres(f);
   drawBanner(f, acc);
@@ -1757,6 +1756,7 @@ function drawHUD(f){
     ctx.fillStyle = `rgba(4,6,10,${(0.55*f.photoF).toFixed(3)})`; ctx.fillRect(0, 0, W, H);
   }
   drawPhotoCards(f);
+  drawCarousel(f);
   drawStoryCards(f);
   if (f.endA > 0.01) drawEndCard(f, acc);
 
@@ -2824,7 +2824,7 @@ function drawCaptionStrips(f){
    exit left `trail` metres after. No marker stop, no added video duration.
    Settings are cached (CAROUSEL) and refreshed on change to avoid DOM queries
    in the render loop. Videos use their thumbnail (not the live <video>) for
-   performance. The band is drawn BEFORE the stats so HUD text stays readable.
+   performance.
 --------------------------------------------------------------------------- */
 const CAROUSEL = { on:true, barH:180, thumbW:200, lead:300, trail:300, showCap:true, bgAlpha:0.75 };
 function refreshCarouselSettings(){
