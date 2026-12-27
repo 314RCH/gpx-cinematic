@@ -455,10 +455,11 @@ replay/
   onto it.
 - **Default folder**: the browser cannot target a path
   (`/Users/…/replay`) on its own, but it remembers the last project folder
-  opened or saved. 📂 Open then starts in that folder, and a
-  **↻ Reopen “replay”** button reopens it in one click, without going through
-  the picker (Chrome just asks you to confirm access; choosing “Allow on
-  every visit” even avoids that confirmation).
+  opened or saved, and **reopens it when the page loads** (its last saved
+  state). If Chrome has not kept the access, click anywhere on the page and
+  confirm; choosing “Allow on every visit” avoids both from then on. A
+  **↻ Reopen “replay”** button does the same by hand, and 📂 Open starts in
+  that folder.
 - **Modified GPX files**: the `.gpx` files in the project folder
   (e.g. `replay/gpx/`) are authoritative. On opening, a track whose file has
   changed is updated: waypoints are moved onto the new track based on their

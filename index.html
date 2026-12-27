@@ -5050,8 +5050,8 @@ async function openProjectDir(dir){
 }
 /* Last project folder: a browser cannot target a path
    (“/Users/…/replay”) by itself, but it keeps the handle of the folder
-   it opened. The picker then opens inside it, and the ↻ button reopens it in
-   one click (a simple access confirmation, without going through the picker). */
+   it opened. The picker then opens inside it, the folder is reopened on page
+   load (autoReopen), and the ↻ button does it by hand. */
 const LAST_PROJECT = '__lastProject';
 async function rememberProjectDir(dir){ if (HAS_FSA){ await idb.set(LAST_PROJECT, dir); updateReopen(); } }
 async function updateReopen(){
@@ -5070,7 +5070,31 @@ async function reopenLastProject(){
     if (perm !== 'granted') perm = await h.requestPermission({ mode:'readwrite' });
     if (perm !== 'granted'){ toast('Folder access denied.', true); return; }
     await openProjectDir(h);
-  } catch(e){ toast(`“${h.name}” not found (moved or renamed?): use 📂 Open.`, true); }
+  } catch(e){ toast(`“${h.name}” not found (moved or renamed?): use 📂 Open.`, true); updateProjectInfo(); }
+}
+/* On page load, reopens the last project. If Chrome kept the access (“Allow on
+   every visit”) nothing is asked. Otherwise it only accepts to ask after a user
+   gesture: the first click outside the controls triggers its confirmation.
+   The connector's window (window.__gcBuild) opens its own project. */
+async function autoReopen(){
+  if (!HAS_FSA || window.__gcBuild !== undefined) return;
+  const h = await idb.get(LAST_PROJECT);
+  if (!h) return;
+  const perm = await h.queryPermission({ mode:'readwrite' }).catch(() => 'denied');
+  const idle = () => !tracks.length && !projectDir && !exporting;    // nothing opened in the meantime
+  if (perm === 'denied' || !idle()) return;
+  if (perm === 'granted') return reopenLastProject();
+  const b = $('#reopenProject');
+  b.classList.add('pri');
+  $('#projectInfo').textContent = `Click anywhere to reopen “${h.name}”`;
+  const onClick = e => {
+    const own = e.target.closest('button, input, select, textarea, label, summary, a');
+    if (own && own !== b && idle()) return;      // that control does its own job
+    document.removeEventListener('click', onClick, true);
+    b.classList.remove('pri');
+    if (!own && idle()){ updateProjectInfo(); reopenLastProject(); }
+  };
+  document.addEventListener('click', onClick, true);
 }
 async function openProjectFlow(){
   if (exporting) return;
@@ -7520,6 +7544,7 @@ restoreSettings();
 renderWpList();
 renderPreview();
 window.addEventListener('beforeunload', saveSettings);
+autoReopen();
 </script>
 </body>
 </html>
