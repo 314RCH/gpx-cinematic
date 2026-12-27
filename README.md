@@ -118,6 +118,10 @@ avconvert --preset Preset1920x1080 --source IMG.mov --output IMG.mp4
 exiftool -overwrite_original -TagsFromFile IMG.mov -Keys:GPSCoordinates -Keys:CreationDate IMG.mp4
 ```
 
+**Bigger photos**: drag the left edge of the media panel to widen it. The
+photos grow with it, shown whole and sharp. Each tab keeps its own width;
+double-click the edge to go back to the normal one.
+
 The strip in the Map & photos tab lists the media in **chronological
 order** (date taken; a file without a date goes last, sorted by name), and
 has two rows of filters that combine: by state — **All**, **Geotagged**,
@@ -161,7 +165,42 @@ filter hides is closed.
   **Max. distance** (200 m by default); otherwise it is marked “off track”.
   Each thumbnail’s **video** checkbox chooses which photos to show.
 
-### Placement by time (to be confirmed)
+### Placing and moving media while watching
+
+The media panel is also beside the preview, in the 🎬 Video tab (**📷 Media**
+shows or hides it), and a **lane above the scrub bar** shows every photo and
+video at its moment (dashed: estimated from time; faded: strip only).
+
+- **With the marker**, paused or during playback: click a card, then press
+  **P** when the marker reaches the spot (or **⤓ Here** on the card). The next
+  card is picked, so a series can be placed in a single playback.
+- **Along time**: drag a medium in the lane. The km is shown while you drag
+  and, when paused, the map follows. Clicking it goes there, like **▸**.
+- **By dropping**: drag a card onto the lane, onto the preview (nearest point
+  of the track) or onto the map of the 🗺 Map & photos tab (exact spot).
+- **⌘Z** undoes the last placements.
+
+Adding, moving or removing a stop keeps the playhead at the same km, so
+playback carries on from where it was.
+
+**Tick all**: the two boxes at the top of the panel tick or untick **video** or
+**strip** for everything the filters list — all the files, only the videos,
+only the unplaced… Files with no position at all are left out.
+
+### Placement by time
+
+A photo or a video **without a location** (often lost when converting or
+sharing it) is placed automatically from its time: from the GPX if the track is
+timestamped, otherwise between the geotagged photos, up to 3 h before the first
+or after the last. It behaves like any other — strip, stop, half screen — and
+shows “≈ km” in the video and in the panel, where the **Unplaced** filter lists
+it. ✓ on its thumbnail confirms the position, 📍 or dragging its marker corrects
+it; until then the estimate is not saved but worked out again each time. Media
+whose clock cannot be compared with the others (camera time against UTC) wait
+for **Clock − UTC (h)**.
+
+For what could not be estimated that way:
+
 
 **🕒 Suggest positions from time** computes a location for photos without
 GPS, without applying anything: they appear dotted, and each suggestion can
@@ -179,10 +218,19 @@ be accepted (✓) or rejected (✗), or all at once.
 
 ### Presentation in the video
 
-- **Spotlight** (default): the photo flies out of its sphere on the map up to
+- **Half screen** (default): the photo opens out of its thumbnail in the
+  carousel (or out of its sphere on the map if it is not in the strip) and
+  takes the **right half** of the frame. The map withdraws to the left half,
+  stepping back a little, with the marker in the middle of it and the figures
+  below; it stays sharp. The photo is shown whole: what its shape leaves free
+  is filled with a blurred copy of itself, and the caption sits under it.
+  Photos in the same group crossfade while the map holds still, then the last
+  one returns to the strip. Settings and projects saved with Spotlight before
+  this style existed switch to it when opened.
+- **Spotlight**: the photo flies out of its sphere on the map up to
   a large centered view; the map blurs and darkens behind it, the indicators
   fade out; the photo slowly zooms in (Ken Burns). The caption (date,
-  distance, video time, “2 / 4”) is placed **below** the image, on a dark
+  distance, video time) is placed **below** the image, on a dark
   plate: on one line under a wide image, on two centered lines under a narrow
   (portrait) image, never over the image. Photos in the same group follow
   one another with a crossfade, then the last one returns to its sphere.
@@ -191,13 +239,13 @@ be accepted (✓) or rejected (✗), or all at once.
   room for its caption (on two lines if needed).
 
 **Order inside a stop**: media shown at the same place form a group
-(“2 / 4” in the caption). In the media panel, each of them carries its rank
+(one stop, shown one after the other). In the media panel, each of them carries its rank
 with ▲ ▼ to move it earlier or later in the group (the strip itself stays
 in chronological order). Without a chosen order, a group follows distance, then
 date, then file name. The order is saved with the media (browser and
 project).
 
-In both cases, each selected photo has a sphere on the map at its location
+In all cases, each selected photo has a sphere on the map at its location
 and a dot on the minimap.
 
 **Marker stop**: when reaching a photo or video, the marker brakes firmly
@@ -244,19 +292,18 @@ possible.
 
 ## Carousel (film strip)
 
-A photo shown full screen costs time: the marker stops for it. Show three
-hundred and the video never ends. The carousel is the other half: a strip of
-thumbnails along the bottom that **costs nothing** — the marker never slows
-for it — so everything can go past while only the chosen ones get the full
-screen. Turn it on with **🎞 Carousel** in the Track photos & videos band.
+A photo that opens costs time: the marker stops for it. Show three hundred
+and the video never ends. The carousel is the other half: a vertical strip of
+thumbnails down the right side that **costs nothing** — the marker never
+slows for it — so everything can go past while only the chosen ones open. Turn it on with **🎞 Carousel** in the Track photos & videos band.
 
-**It scrolls with the journey.** Each thumbnail reaches the centre of the
-screen, under the small notch, exactly when the marker reaches its spot on
-the track; the caption above it gives the date and the km. Between two
+**It scrolls up with the journey.** Each thumbnail reaches mid-height, at the
+small notch on the right, exactly when the marker reaches its spot on the track; the
+caption beside it gives the date and the km. Between two
 photos the scroll follows a monotone cubic through those instants, so the
 speed changes smoothly instead of snapping at each one, and it never runs
-backwards. A photo also shown full screen is centred in the middle of its
-own stop, so it slides to the centre and then opens up.
+backwards. A photo whose **video** box is ticked too is centred in the middle
+of its own stop, so it slides to the middle and then opens up.
 
 **Burst of photos at the same spot?** Asking the strip to put six thumbnails
 at the centre within a tenth of a second would mean scrolling at thousands
@@ -265,12 +312,11 @@ pace of the whole strip, and the burst parades past centred on the moment of
 the burst instead of flickering by. Everywhere else the timing is left
 exactly as it is.
 
-**Fixed height, free width.** Every thumbnail keeps its own shape — nothing
-is cropped, portraits stay narrow and panoramas stay wide. *Strip height*
-sets how tall they are (140 px by default, of a 1,080 px frame) and *Side
-size* how much smaller the ones away from the centre are. The stats, the
-elevation profile and the caption strips move up by just what the strip
-takes, and back down when it is off.
+**Fixed width, free height.** Every thumbnail keeps its own shape — nothing
+is cropped, portraits stay tall and panoramas stay flat. *Strip width* sets
+how wide they are (200 px by default, of a 1,920 px frame) and *Side size*
+how much smaller the ones away from the middle are. The elevation profile
+narrows by just what the strip takes, and widens again when it is off.
 
 **Choosing what goes in** is the **strip** box on each card in the 🗺 Map &
 photos tab, next to the **video** box — the two are independent. On track, a
@@ -279,7 +325,8 @@ photo is in the strip unless you untick it; off track, only if you tick it.
 let through, so “every photo of the 13th” or “the videos only” is two
 clicks. The choice is saved with the project and remembered by the browser.
 
-Videos appear with a play badge, on their own poster frame. Thumbnails are
+Videos carry a small film logo, on their own poster frame. The line under the
+buttons says what is in the strip, and why the rest is not. Thumbnails are
 decoded in a sliding window around the playhead and released behind it, so
 a folder of a thousand photos costs no more memory than a short one; they
 are preloaded ahead during playback, like the map tiles, and awaited frame
