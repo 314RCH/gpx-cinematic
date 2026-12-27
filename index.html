@@ -1748,6 +1748,7 @@ function drawHUD(f){
   drawMinimap(f);
   drawRoad(f);
   if (f.titleA > 0.01) drawTitle(f.titleA);
+  drawCarousel(f);                       // band first: stats draw on top of it
   if (f.hud > 0.01 && f.endA < 0.9) drawStats(f, st, cur);
   drawPhotoSpheres(f);
   drawBanner(f, acc);
@@ -1756,7 +1757,6 @@ function drawHUD(f){
     ctx.fillStyle = `rgba(4,6,10,${(0.55*f.photoF).toFixed(3)})`; ctx.fillRect(0, 0, W, H);
   }
   drawPhotoCards(f);
-  drawCarousel(f);
   drawStoryCards(f);
   if (f.endA > 0.01) drawEndCard(f, acc);
 
@@ -2396,7 +2396,6 @@ function drawPhotoSphere(x, y, r, hot){
   ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 1.5; ctx.stroke();
 }
 const photosActive = f => photoPlan.length && f.phase !== 'intro' && $('#showPhotos').checked;
-const carouselActive = f => carouselPlan.length && f.phase !== 'intro' && f.phase !== 'outro' && $('#showPhotos').checked && $('#carouselOn').checked;
 const featureStyle = () => $('#photoStyle').value !== 'frame';
 const FEATURE_FADE = 0.55;
 const CARD_FADE = 0.6;          // story card: fade in / out around its reading time
@@ -2441,9 +2440,8 @@ function drawPhotoSpheres(f){
     }
   }
   // carousel media (green spheres, smaller)
-  if (carouselActive(f)){
-    const lead = Math.max(50, +$('#carouselLead').value || 300);
-    const trail = Math.max(50, +$('#carouselTrail').value || 300);
+  if (carouselPlan.length && CAROUSEL.on && $('#showPhotos').checked && f.phase !== 'intro' && f.phase !== 'outro'){
+    const { lead, trail } = CAROUSEL;
     for (const e of carouselPlan){
       const rel = e.d - f.d;
       if (rel < -trail || rel > lead) continue;   // not yet visible / already passed
@@ -2824,20 +2822,28 @@ function drawCaptionStrips(f){
    mode. Photos enter from the right when the marker is `lead` metres before
    their track position, scroll left proportionally to distance travelled, and
    exit left `trail` metres after. No marker stop, no added video duration.
+   Settings are cached (CAROUSEL) and refreshed on change to avoid DOM queries
+   in the render loop. Videos use their thumbnail (not the live <video>) for
+   performance. The band is drawn BEFORE the stats so HUD text stays readable.
 --------------------------------------------------------------------------- */
+const CAROUSEL = { on:true, barH:180, thumbW:200, lead:300, trail:300, showCap:true, bgAlpha:0.75 };
+function refreshCarouselSettings(){
+  CAROUSEL.on      = $('#carouselOn').checked;
+  CAROUSEL.barH    = Math.max(80,  +$('#carouselH').value    || 180);
+  CAROUSEL.thumbW  = Math.max(80,  +$('#carouselW').value    || 200);
+  CAROUSEL.lead    = Math.max(50,  +$('#carouselLead').value || 300);
+  CAROUSEL.trail   = Math.max(50,  +$('#carouselTrail').value || 300);
+  CAROUSEL.showCap = $('#carouselCap').checked;
+  CAROUSEL.bgAlpha = clamp(+$('#carouselBg').value || 0.75, 0, 1);
+}
+
 function drawCarousel(f){
-  if (!carouselActive(f)) return;
+  if (!carouselPlan.length || f.phase === 'intro' || f.phase === 'outro') return;
+  if (!$('#showPhotos').checked || !CAROUSEL.on) return;
   const fadeOut = 1 - f.endA;
   if (fadeOut < 0.01) return;
 
-  const barH    = Math.max(80,  +$('#carouselH').value    || 180);   // band height px
-  const thumbW  = Math.max(80,  +$('#carouselW').value    || 200);   // thumbnail width px
-  const lead    = Math.max(50,  +$('#carouselLead').value || 300);   // metres before
-  const trail   = Math.max(50,  +$('#carouselTrail').value || 300);  // metres after
-  const showCap = $('#carouselCap').checked;
-  const bgAlpha = clamp(+$('#carouselBg').value || 0.75, 0, 1);
-  const gap     = 12;                                                 // gap between thumbs
-
+  const { barH, thumbW, lead, trail, showCap, bgAlpha } = CAROUSEL;
   const barY = H - barH - 8;   // 8px above the progress bar
 
   // semi-transparent background band
@@ -2849,45 +2855,53 @@ function drawCarousel(f){
   ctx.fill();
   ctx.globalAlpha = 1;
 
-  // visible media: those within [-trail, +lead] of current distance
+  // visible media: those within [-trail, +lead] of current distance.
+  // x mapping: rel=+lead → off-screen right, rel=0 → screen centre,
+  // rel=-trail → off-screen left. Photos flow right → left as marker advances.
+  const span = lead + trail;
   const visible = [];
   for (const e of carouselPlan){
     const rel = e.d - f.d;   // >0: ahead of marker, <0: behind
     if (rel < -trail || rel > lead) continue;
-    // x position: rel=lead → right edge, rel=-trail → left edge (off-screen)
-    const x = W - ((rel + trail) / (lead + trail)) * (W + thumbW);
-    if (x < -thumbW - gap || x > W + gap) continue;
-    visible.push({ e, x, rel });
+    const x = W + thumbW - ((lead - rel) / span) * (W + 2 * thumbW);
+    if (x < -thumbW || x > W + thumbW) continue;
+    visible.push({ e, x });
   }
   if (!visible.length) return;
 
-  // sort by x so overlapping items stack correctly (leftmost on top)
-  visible.sort((a, b) => a.x - b.x);
+  // sort left-to-right so leftmost draws last (on top)
+  visible.sort((a, b) => b.x - a.x);
 
-  const capH = showCap ? 36 : 0;
-  const thumbH = barH - capH - 16;   // 8px padding top and bottom
+  const capH = showCap ? 34 : 0;
+  const thumbH = barH - capH - 12;
+  const drawn = [];   // occupied x-ranges, to avoid caption overlap
 
-  for (let i = 0; i < visible.length; i++){
-    const { e, x } = visible[i];
+  for (const { e, x } of visible){
     const p = e.photo;
-    const src = mediaSource(p, null);
-    if (!src) continue;   // decoding started, shown when ready
 
-    // stagger vertically to avoid overlap when media are close together
-    const stackIdx = i % 3;
-    const yOff = stackIdx * 8;
+    // Use thumbnail for both photos and videos: no live <video> decoding
+    // in the render loop (which caused severe frame drops).
+    let img = null, iw = 0, ih = 0, isVideo = p.kind === 'video';
+    if (isVideo){
+      if (!p.thumb) continue;
+      if (!p.thumbImg) p.thumbImg = new Image();
+      if (p.thumbImg._thumbSrc !== p.thumb){ p.thumbImg._thumbSrc = p.thumb; p.thumbImg.src = p.thumb; }
+      if (!p.thumbImg.complete || !p.thumbImg.naturalWidth) continue;
+      img = p.thumbImg; iw = p.thumbImg.naturalWidth; ih = p.thumbImg.naturalHeight;
+    } else {
+      if (!p.bmp){ photoBitmap(p); continue; }
+      img = p.bmp; iw = p.bmp.width; ih = p.bmp.height;
+    }
 
-    const iw = thumbW;
-    const ih = Math.round(thumbW * src.h / src.w);
-    const k = Math.min(iw / src.w, thumbH / src.h);
-    const dw = Math.round(src.w * k), dh = Math.round(src.h * k);
+    const k = Math.min(thumbW / iw, thumbH / ih);
+    const dw = Math.round(iw * k), dh = Math.round(ih * k);
     const dx = Math.round(x - dw / 2);
-    const dy = Math.round(barY + 8 + (thumbH - dh) / 2 + yOff);
+    const dy = Math.round(barY + 6 + (thumbH - dh) / 2);
 
-    // fade in from right, fade out to left
+    // fade in on the right edge, fade out on the left edge
     const edgeFade = Math.min(
-      clamp((x + thumbW) / (thumbW * 0.5), 0, 1),   // entering from right
-      clamp((W - x) / (thumbW * 0.5), 0, 1)          // exiting to left
+      clamp((W + thumbW - x) / (thumbW * 0.6), 0, 1),   // entering from right
+      clamp((x + thumbW) / (thumbW * 0.6), 0, 1)         // exiting to left
     );
     const alpha = edgeFade * fadeOut;
     if (alpha < 0.01) continue;
@@ -2900,11 +2914,11 @@ function drawCarousel(f){
     if (ctx.roundRect) ctx.roundRect(dx, dy, dw, dh, 8);
     else ctx.rect(dx, dy, dw, dh);
     ctx.clip();
-    ctx.drawImage(src.img, dx, dy, dw, dh);
+    ctx.drawImage(img, dx, dy, dw, dh);
     ctx.restore();
 
     // video badge
-    if (src.video){
+    if (isVideo){
       ctx.fillStyle = 'rgba(0,0,0,0.6)';
       ctx.beginPath();
       if (ctx.roundRect) ctx.roundRect(dx + dw - 34, dy + 6, 28, 22, 4);
@@ -2914,16 +2928,22 @@ function drawCarousel(f){
       ctx.fillText('▶', dx + dw - 20, dy + 22);
     }
 
-    // caption below thumbnail
+    // caption below thumbnail — only if it doesn't overlap a previously
+    // drawn caption (avoids the "3× the title" effect when media cluster)
     if (showCap){
-      const dd = U.dist(e.d);
-      const dt = p.date;
-      const cap = dt
-        ? dt.toLocaleDateString('en-GB', { day:'numeric', month:'short' }) + ' · km ' + fmt(dd.v, 1)
-        : 'km ' + fmt(dd.v, 1);
-      ctx.fillStyle = 'rgba(255,255,255,0.85)';
-      ctx.font = FONT(500, 15); ctx.textAlign = 'center';
-      ctx.fillText(cap, dx + dw / 2, dy + dh + 20);
+      const cx0 = dx, cx1 = dx + dw;
+      const overlaps = drawn.some(r => cx0 < r.x1 + 8 && cx1 > r.x0 - 8);
+      if (!overlaps){
+        drawn.push({ x0:cx0, x1:cx1 });
+        const dd = U.dist(e.d);
+        const dt = p.date;
+        const cap = dt
+          ? dt.toLocaleDateString('en-GB', { day:'numeric', month:'short' }) + ' · km ' + fmt(dd.v, 1)
+          : 'km ' + fmt(dd.v, 1);
+        ctx.fillStyle = 'rgba(255,255,255,0.85)';
+        ctx.font = FONT(500, 15); ctx.textAlign = 'center';
+        ctx.fillText(cap, dx + dw / 2, barY + barH - 10);
+      }
     }
   }
 
@@ -6675,7 +6695,7 @@ onChange(['showGain'], () => { if (track) showTrackInfo(); });
 onChange(['trackWidth'], applyTrackWidth);
 onChange(['photoDur','photoMaxDist','photoSlow','showPhotos','photoStyle'], refreshPhotos);
 onChange(['photoClock']);
-onChange(['carouselOn','carouselH','carouselW','carouselLead','carouselTrail','carouselBg','carouselCap'], refreshPhotos);
+onChange(['carouselOn','carouselH','carouselW','carouselLead','carouselTrail','carouselBg','carouselCap'], () => { refreshCarouselSettings(); refreshPhotos(); });
 onChange(['accent'], ()=>{ refreshAccent(); renderWpList(); if (editing) refreshMarkers(); });
 onChange(['pitch','anchor']);
 onChange(['zoom'], computeCameraTrackSafe);          // the freedom radius depends on the zoom
@@ -6838,6 +6858,7 @@ new ResizeObserver(layout).observe(wrap);
 layout();
 
 restoreSettings();
+refreshCarouselSettings();
 renderWpList();
 renderPreview();
 window.addEventListener('beforeunload', saveSettings);
