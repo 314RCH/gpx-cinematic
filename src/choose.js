@@ -3,7 +3,7 @@
 /*  CHOOSE TAB: SORT, CROP AND CUT                                          */
 /* ======================================================================== */
 /* Everything about the choice of the media in one place: the stops of the
-   video as rows of cards to drag, what only goes by in the strip, what is
+   video as rows of cards to drag, what comes after the film (BestOf), what only goes by in the strip, what is
    left out, and “To sort” (other folders, no position yet), which stays at
    the top while the stops scroll. Beside it, the medium itself: crop frame,
    or cutting bar where the picture and the sound follow the mouse. */
@@ -62,11 +62,13 @@ const ChooseTab = (() => {
   /* ---- where a medium stands ---- */
   function place(p){
     if (p.bad) return 'out';
+    if (isBest(p)) return 'best';
     if (photoIncluded(p)) return 'keep';
     if (reelIncluded(p)) return 'strip';
     const l = photoLink(p);
     return (p.include == null && p.reel == null) || (!l && (p.include || p.reel)) ? 'sort' : 'out';
   }
+  const inVideo = p => ['keep', 'best'].includes(place(p));
   const inPlace = w => photos.filter(p => place(p) === w).sort(byTime);
   /* “To sort” can list the photos only, or the videos only. */
   const KINDS = [['photo', 'Photos'], ['video', 'Videos']], listed = { photo:true, video:true };
@@ -98,7 +100,7 @@ const ChooseTab = (() => {
   }
   function decide(p, what, stay){
     if (!p) return;
-    const L = chosen(p).filter(x => !x.bad && place(x) !== what), lost = what === 'out' ? [] : L.filter(x => !photoLink(x)), go = L.filter(x => !lost.includes(x));
+    const L = chosen(p).filter(x => !x.bad && place(x) !== what), lost = what === 'out' || what === 'best' ? [] : L.filter(x => !photoLink(x)), go = L.filter(x => !lost.includes(x));
     const next = stay ? null : after(chosen(p));
     if (lost.length) toast(lost.length === 1 ? tr`This file has no position: drag it into a stop or onto the map.` : tr`${lost.length} files have no position: they stay to sort. Drag them into a stop or onto the map.`, true);
     if (go.length){
@@ -109,6 +111,8 @@ const ChooseTab = (() => {
     if (next && cur === p) show(next); else render();
   }
   function put(p, what){
+    if (what === 'best'){ p.include = p.reel = false; p.best = true; p.ord = null; return; }
+    if (p.best){ p.best = p.ord = null; }
     const near = photoLink(p)?.near && !waits(p);
     p.include = what === 'keep';
     p.reel = what === 'out' ? false : what === 'strip' ? (near ? null : true) : p.reel === false ? null : p.reel;
@@ -117,10 +121,11 @@ const ChooseTab = (() => {
   }
   /* Every photo, or every video, in one go. Those without a position stay where they are, unless left out. */
   function decideAll(kind, what){
-    const all = photos.filter(p => !p.bad && (p.kind === 'video') === (kind === 'video')), L = all.filter(p => (what === 'out' || photoLink(p)) && place(p) !== what);
-    const no = what === 'out' ? 0 : all.filter(p => !photoLink(p)).length;
+    const anywhere = what === 'out' || what === 'best';
+    const all = photos.filter(p => !p.bad && (p.kind === 'video') === (kind === 'video')), L = all.filter(p => (anywhere || photoLink(p)) && place(p) !== what);
+    const no = anywhere ? 0 : all.filter(p => !photoLink(p)).length;
     if (L.length) change(L, () => L.forEach(p => put(p, what)));
-    toast((what === 'keep' ? tr`${L.length} added to the video.` : what === 'strip' ? tr`${L.length} now only in the strip.` : tr`${L.length} left out.`) + (no ? ' ' + tr`${no} without a position: not changed.` : '') + ' ' + tr`Undo brings them back.`);
+    toast((what === 'keep' ? tr`${L.length} added to the video.` : what === 'strip' ? tr`${L.length} now only in the strip.` : what === 'best' ? tr`${L.length} now in the BestOf.` : tr`${L.length} left out.`) + (no ? ' ' + tr`${no} without a position: not changed.` : '') + ' ' + tr`Undo brings them back.`);
   }
   function keepWaiting(){
     const all = inPlace('sort'), L = all.filter(p => photoLink(p)), no = all.length - L.length;
@@ -140,26 +145,34 @@ const ChooseTab = (() => {
         const d = photoLink(before || rest[rest.length-1]).d, s = stateAt(track, d);
         Object.assign(p, { lat:s.lat, lon:s.lon, manual:true, passD:d, est:null, proposal:null });
       }
-      p.include = true; if (p.reel === false || waits(p)) p.reel = waits(p) ? true : null;
+      p.include = true; p.best = null; if (p.reel === false || waits(p)) p.reel = waits(p) ? true : null;
       rest.splice(at, 0, p); rest.forEach((x, i) => { x.ord = i; });
     });
     show(p);
   }
+  /* Into the BestOf, in front of a given card or at the end; its order is then the one shown. */
+  function intoBest(p, before){
+    if (p.bad || p === before) return;
+    const rest = bestList().filter(x => x !== p); rest.splice(before ? rest.indexOf(before) : rest.length, 0, p);
+    change([p, ...rest], () => { if (place(p) !== 'best') put(p, 'best'); rest.forEach((x, i) => { x.ord = i; }); });
+    show(p);
+  }
   function drop(p, to, before){
-    const several = chosen(p); if (several.length > 1 && (Array.isArray(to) || to.d != null)){ marks.clear(); for (const x of several) drop(x, to, before); return; }
+    const several = chosen(p); if (several.length > 1 && (Array.isArray(to) || to === 'best' || to.d != null)){ marks.clear(); for (const x of several) drop(x, to, before); return; }
     if (Array.isArray(to)) return intoStop(p, to, before);
+    if (to === 'best') return intoBest(p, before);
     if (to.d != null){                                        // a named place without a stop yet
       if (p.bad) return;
       const s = stateAt(track, to.d);
       change([p], () => {
-        Object.assign(p, { lat:s.lat, lon:s.lon, manual:true, passD:to.d, est:null, proposal:null, ord:null, include:true });
+        Object.assign(p, { lat:s.lat, lon:s.lon, manual:true, passD:to.d, est:null, proposal:null, ord:null, include:true, best:null });
         if (p.reel === false || waits(p)) p.reel = waits(p) ? true : null;
       });
       return show(p);
     }
     if (to !== 'sort'){ decide(p, to, true); return show(p); }
     if (photoLink(p)?.near && !waits(p)){ toast(tr('Already on the track: choose a stop, the strip or “Left out”.'), true); return; }
-    change(several, () => several.forEach(x => { if (!photoLink(x)?.near || waits(x)) x.include = x.reel = x.ord = null; }));
+    change(several, () => several.forEach(x => { if (!photoLink(x)?.near || waits(x)) x.include = x.reel = x.ord = x.best = null; }));
   }
 
   /* ---- cropped picture in a box: whole (contain) or filling it (cover) ---- */
@@ -195,10 +208,10 @@ const ChooseTab = (() => {
     return b;
   }
   function zone(list, to){
-    const z = mk('div', { className:'zz' }); z.append(...list.map(p => card(p, Array.isArray(to))));
+    const z = mk('div', { className:'zz' }); z.append(...list.map(p => card(p, Array.isArray(to) || to === 'best')));
     z.ondragover = ev => {
       if (!drag) return; ev.preventDefault(); z.classList.add('hot');
-      const c = ev.target.closest('.cc'); $$('#chList .over').forEach(x => x !== c && x.classList.remove('over')); if (c && Array.isArray(to)) c.classList.add('over');
+      const c = ev.target.closest('.cc'); $$('#chList .over').forEach(x => x !== c && x.classList.remove('over')); if (c && (Array.isArray(to) || to === 'best')) c.classList.add('over');
     };
     z.ondragleave = ev => { if (!z.contains(ev.relatedTarget)) z.classList.remove('hot'); };
     z.ondrop = ev => {
@@ -270,6 +283,15 @@ const ChooseTab = (() => {
     const more = s.names.slice(1).map(n => ' · ' + n).join('');
     return mk('h3', {}, mk('b', { textContent:tr`Stop ${s.n}` }), i, mk('span', { textContent:more ? `${more}, ${km}` : km }), mk('i', { textContent:fmtS(s.g.reduce((a, p) => a + mediaDur(p), 0)) }));
   }
+  /* The BestOf: its title is written here, as the name of a stop. */
+  function bestHead(L){
+    const e = activeEntry(), i = mk('input', { type:'text', className:'chName', value:e?.bestTitle || '', placeholder:'BestOf', title:tr`Title shown before these photos and videos, after the end of the film`, spellcheck:false });
+    i.dataset.key = '*best' + activeId; i.setAttribute('aria-label', tr`Title of the BestOf`);
+    const size = () => { i.size = Math.max(8, (i.value || i.placeholder).length); }; size(); i.oninput = size;
+    i.onchange = () => { if (!e) return; e.bestTitle = i.value.trim(); refreshPhotos(); };
+    i.onkeydown = ev => { if (ev.key === 'Enter') i.blur(); else if (ev.key === 'Escape'){ i.value = e?.bestTitle || ''; i.blur(); } };
+    return mk('h3', {}, mk('b', { textContent:'★' }), i, mk('span', { textContent:tr`after the film` }), mk('i', { textContent:L.length ? fmtS(bestLength(L)) : '' }));
+  }
   /* The number of the stop in front of its place, in the Places & roads tab. */
   let badgesT = 0;
   function badges(){ clearTimeout(badgesT); badgesT = setTimeout(putBadges, 0); }
@@ -313,7 +335,9 @@ const ChooseTab = (() => {
       for (const q of empty) rows.push({ d:q.d, el:() => mk('section', { className:'chPlace' }, head('', `${q.name}, ${km(q.d)}`, tr('no stop')), zone([], { d:q.d })) });
       box.append(...rows.sort((a, b) => a.d - b.d).map(x => x.el()));
     }
+    const best = bestList();
     if (photos.length) box.append(
+      mk('section', { className:'chBest' }, bestHead(best), zone(best, 'best')),
       mk('section', { className:'chStrip' }, head('', reelOn() ? tr('Only in the strip') : tr('Only in the strip (the carousel is off)'), String(strip.length)), zone(strip, 'strip')),
       mk('section', { className:'chOut' }, head('', tr('Left out, never shown'), String(out.length)), zone(out, 'out')));
     if (typed){                                               // a name being typed stays under the fingers
@@ -322,7 +346,7 @@ const ChooseTab = (() => {
     }
     box.style.scrollPaddingTop = ($('#chSort')?.offsetHeight || 0) + 8 + 'px';
     box.scrollTop = y;
-    const at = photoPlan.reduce((s, e) => s + e.t1 - e.t0, 0);
+    const at = shownMedia().reduce((s, e) => s + e.t1 - e.t0, 0);
     $('#chInfo').textContent = track ? tr`Video ${mmss(TL.total)}, ${mmss(at)} of it on photos and videos` : '';
     const wait = extraWaiting(); $('#chAgain').hidden = !wait; $('#chAgain').textContent = wait ? tr`↻ Reload “${wait.name}”` : '';
     if (!cur && photos.length) return show(groups[0]?.[0] || sort[0] || photos[0]);
@@ -330,7 +354,7 @@ const ChooseTab = (() => {
   }
 
   /* ---- sorting the day: everything in the order of time, one after the other ---- */
-  const FILTERS = [['sort', 'To decide'], ['keep', 'Kept'], ['strip', 'Strip only'], ['out', 'Left out'], ['all', 'All']];
+  const FILTERS = [['sort', 'To decide'], ['keep', 'Kept'], ['strip', 'Strip only'], ['best', 'BestOf'], ['out', 'Left out'], ['all', 'All']];
   const fits = (p, w) => w === 'all' || (w === 'sort' ? undecided(p) || place(p) === 'sort' : place(p) === w && !undecided(p));
   const who = p => p.extra || '';
   function sortList(w = filter){ return photos.filter(p => !p.bad && listed[kindOf(p)] && !hidden.has(who(p)) && fits(p, w)).sort(byTime); }
@@ -356,7 +380,7 @@ const ChooseTab = (() => {
     const job = activeEntry()?.extraJob;
     box.replaceChildren(mk('section', { id:'chDay' }, tabs, by, z, mk('p', { className:'hint', textContent:
       job ? tr`Reading the other photos of this day…` : !photos.length ? tr`No photos or videos for this day yet: “Folder & positions”, above.`
-      : L.length ? tr`Shift-click: several at once. ← → to move, G keep, B strip only, E leave out.` : filter === 'sort' ? tr`Everything is sorted for this day ✔` : tr`Nothing here.` })));
+      : L.length ? tr`Shift-click: several at once. ← → to move, G keep, B strip only, F BestOf, E leave out.` : filter === 'sort' ? tr`Everything is sorted for this day ✔` : tr`Nothing here.` })));
     z.scrollTop = y;
     const n = photos.filter(p => !p.bad), done = n.filter(p => !undecided(p)).length;
     $('#chInfo').textContent = track ? tr`${done} of ${n.length} decided` + ` · ` + tr`video ${mmss(TL.total)}` : '';
@@ -455,14 +479,14 @@ const ChooseTab = (() => {
     if (p.bad){ box.append(row(note(p.name))); return; }
     const key = (b, c) => { b.append(mk('kbd', { textContent:c })); return b; }, many = chosen(p).length;
     const choice = row(key(btn(tr`Keep`, () => decide(p, 'keep'), tr('Key G'), w === 'keep'), 'G'), key(btn(tr`Strip only`, () => decide(p, 'strip'), tr('Key B'), w === 'strip'), 'B'),
-                   key(btn(tr`Leave out`, () => decide(p, 'out'), tr('Key E'), w === 'out'), 'E'), note(many > 1 ? tr`${many} selected: the choice applies to all of them` : `${hour(p)}, ${kmOf(p)}${p.extra ? ` · ${p.extra}` : ''}`));
+                   key(btn(tr`BestOf`, () => decide(p, 'best'), tr`Key F: shown after the end of the film`, w === 'best'), 'F'), key(btn(tr`Leave out`, () => decide(p, 'out'), tr('Key E'), w === 'out'), 'E'), note(many > 1 ? tr`${many} selected: the choice applies to all of them` : `${hour(p)}, ${kmOf(p)}${p.extra ? ` · ${p.extra}` : ''}`));
     choice.classList.add('choice'); box.append(choice);
     const cr = cropping ? [btn(tr('Done'), () => crop(false), tr('Esc'), true), note(tr('Pull the corners of the yellow frame, or move it.'))]
                         : [btn(p.crop ? tr('Change the crop') : tr('Crop'), () => crop(true))];
     if (p.crop) cr.push(btn(tr('Remove the crop'), () => { cropping = false; setCrop(p, null); }));
-    if (!cropping) cr.push(...position(p));
-    if (w !== 'keep'){ box.append(row(...(w === 'strip' ? cr : position(p)))); return; }
-    const cap = mk('input', { type:'text', className:'cap', placeholder:tr('Caption (otherwise date and km)'), value:p.caption || '' });
+    if (!cropping) cr.push(...(w === 'best' ? [btn(tr('▸ In the video'), () => { setTab('video'); gotoMedia(p); }, tr('Go to this moment in the Preview tab'))] : position(p)));
+    if (w !== 'keep' && w !== 'best'){ box.append(row(...(w === 'strip' ? cr : position(p)))); return; }
+    const cap = mk('input', { type:'text', className:'cap', placeholder:w === 'best' ? tr`Caption (otherwise date and time)` : tr('Caption (otherwise date and km)'), value:p.caption || '' });
     cap.setAttribute('aria-label', tr('Caption'));
     cap.onchange = () => change([p], () => { p.caption = cap.value.trim() || null; });
     if (p.kind !== 'video'){
@@ -520,7 +544,7 @@ const ChooseTab = (() => {
   }
   const here = () => hover ? hover.t : vid()?.currentTime || 0;
   function edge(side){
-    if (!cur || cur.kind !== 'video' || place(cur) !== 'keep' || !cur.duration) return;
+    if (!cur || cur.kind !== 'video' || !inVideo(cur) || !cur.duration) return;
     const t = here(); if (hover) hover.back = t;
     segs(S => {
       const s = S[k], lo = k ? S[k-1].b : 0, hi = S[k+1] ? S[k+1].a : cur.duration;
@@ -536,7 +560,7 @@ const ChooseTab = (() => {
     S.push({ a:t, b, tr:'fade' }); S.sort((x, y) => x.a - y.a); k = S.findIndex(g => g.a === t);
   });
   const delSeg = () => { if (cur && isTrimmed(cur)) segs(S => { S.splice(k, 1); if (S[k] && S[k].tr === 'cut') S[k].tr = 'fade'; k = Math.max(0, k - (S[k] ? 0 : 1)); }); };
-  const split = () => { if (cur && cur.kind === 'video' && place(cur) === 'keep') segs(S => {
+  const split = () => { if (cur && cur.kind === 'video' && inVideo(cur)) segs(S => {
     const t = here(), i = segAt(S, t);
     if (i < 0) return tr`This picture is not inside an extract.`;
     if (t - S[i].a < CLIP_MIN || S[i].b - t < CLIP_MIN) return tr`Too close to the edge of the extract to split it.`;
@@ -726,9 +750,10 @@ const ChooseTab = (() => {
       if (e.code === 'ArrowLeft' || e.code === 'ArrowRight'){
         stop(); const C = [...$$('#chList .cc')].map(c => c.dataset.key), n = C[C.indexOf(cur.key) + (e.code === 'ArrowRight' ? 1 : -1)], p = photos.find(x => x.key === n); if (p){ if (e.shiftKey){ marks.add(cur); marks.add(p); } show(p, e.shiftKey); }
       }
-      else if (e.repeat && 'gbeiosmt'.includes(key)) stop();
+      else if (e.repeat && 'gbfeiosmt'.includes(key)) stop();
       else if (key === 'g'){ stop(); decide(cur, 'keep'); }
       else if (key === 'b'){ stop(); decide(cur, 'strip'); }
+      else if (key === 'f'){ stop(); decide(cur, 'best'); }
       else if (key === 'e'){ stop(); decide(cur, 'out'); }
       else if (key === 'i'){ stop(); edge('a'); }
       else if (key === 'o'){ stop(); edge('b'); }

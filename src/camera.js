@@ -3,6 +3,7 @@
 /*  TIMELINE & CAMERA                                                       */
 /* ======================================================================== */
 let track = null, waypoints = [], overviewCam = null;
+let bestPlan = [], bestLen = 0;   // media shown after the film, and how long that lasts (see bestof.js)
 let warp = null;          // timeline warped by the photo stops (see rebuildWarp)
 const TL = {
   get intro(){ return Math.max(0, +$('#intro').value || 0); },
@@ -11,7 +12,8 @@ const TL = {
   get outro(){ return Math.max(0, +$('#outro').value || 0); },
   get hold(){ return Math.min(1.4, this.intro*0.32); },
   get tail(){ return Math.min(1.8, this.outro*0.34); },
-  get total(){ return this.intro + this.travel + this.outro; }
+  get film(){ return this.intro + this.travel + this.outro; },          // up to the end card
+  get total(){ return this.film + bestLen; }                            // with the BestOf that may follow it
 };
 function invalidateOverview(){ overviewCam = null; }
 
@@ -374,7 +376,7 @@ function rebuildMotion(){
   voiceVer++;
   if (playing) laReset(curT);
   computeHeadings(track);
-  rebuildWarp();            // before the camera: it samples the warped timeline
+  rebuildWarp(); planBest();   // before the camera: it samples the warped timeline
   computeCameraTrack();
   wpTimesDirty = true;
   reelDirty = laneDirty = true;
@@ -404,6 +406,8 @@ function mixCam(A, B, t){
 function frameAt(t){
   const I=TL.intro, TR=TL.travel, O=TL.outro;
   t = clamp(t, 0, TL.total);
+  const at = t, best = bestLen && t > TL.film ? t - TL.film : null;      // seconds into the BestOf: the film waits on its last picture
+  if (best != null) t = TL.film;
   const ov = getOverview();
   let phase, cam, d, travelP, hud=1, titleA=0, endA=0;
 
@@ -433,5 +437,5 @@ function frameAt(t){
     cam.padding.right = split * W/2;
     cam.zoom -= SPLIT_ZOOM * split;
   }
-  return {t, phase, cam, d, travelP, hud, titleA, endA, split};
+  return {t:at, phase, cam, d, travelP, hud, titleA, endA, split, best};
 }

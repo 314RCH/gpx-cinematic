@@ -130,6 +130,7 @@ function buildEntry(text, filename, saved){
     e.title     = saved.title ?? (g.name || '');
     e.subtitle  = saved.subtitle == null || isDefaultSubtitle(saved.subtitle, tk) ? defaultSubtitle(tk) : saved.subtitle;
     e.endSubtitle = saved.endSubtitle ?? '';
+    e.bestTitle = String(saved.bestTitle ?? '');
     e.dur       = +saved.dur || defaultDur(tk);
     e.startName = modernName(saved.startName ?? 'Start');
     e.endName   = modernName(saved.endName ?? 'Finish');
@@ -199,7 +200,7 @@ function clearActive(){
   setPlaying(false);
   pauseAllVideos();
   if (activeEntry()) absorbSettings();
-  activeId = null; fillSettings(null); track = null; waypoints = []; photos = []; warp = null; photoPlan = []; photoLinkCache = new Map();
+  activeId = null; fillSettings(null); track = null; waypoints = []; photos = []; warp = null; photoPlan = []; planBest(); photoLinkCache = new Map();
   renderPhotoStrip(); updatePhotoInfo();
   $('#title').value = ''; $('#subtitle').value = ''; $('#endSubtitle').value = '';
   pushRoute();
@@ -224,7 +225,7 @@ function removeTrack(id){
 }
 /* Per-track fields are copied into its entry on every edit. */
 const TRACK_FIELDS = ['title', 'subtitle', 'endSubtitle', 'dur', 'startName', 'endName'];
-const TRACK_OPTIONS = ['wait', 'own'];                  // kept by the entry alone, not by a field of the panel
+const TRACK_OPTIONS = ['wait', 'own', 'bestTitle'];                  // kept by the entry alone, not by a field of the panel
 function fillTrackFields(e){
   for (const k of TRACK_FIELDS) $('#' + k).value = e[k] ?? '';
 }

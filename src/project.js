@@ -174,7 +174,7 @@ function buildProjectData(){
     active: Math.max(0, tracks.findIndex(t => t.id === activeId)),
     tracks: tracks.map(t => ({
       gpx:{ filename:t.gpxName, content:t.gpxText },
-      title:t.title, subtitle:t.subtitle, endSubtitle:t.endSubtitle || '', dur:t.dur, startName:t.startName, endName:t.endName,
+      title:t.title, subtitle:t.subtitle, endSubtitle:t.endSubtitle || '', bestTitle:t.bestTitle || undefined, dur:t.dur, startName:t.startName, endName:t.endName,
       waypoints: t.waypoints.map(w=>({ name:w.name, d:Math.round(w.d*100)/100, kind:w.kind||null, color:w.color||null,
                                        lat:Math.round(w.lat*1e7)/1e7, lon:Math.round(w.lon*1e7)/1e7 })),
       roads: (t.roads || []).map(r=>({ name:r.name, color:r.color || null, d:Math.round(r.d*100)/100, lat:Math.round(r.lat*1e7)/1e7, lon:Math.round(r.lon*1e7)/1e7 })),

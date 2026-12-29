@@ -183,6 +183,7 @@ body.tab-places #play,body.tab-places #mute{display:none}
 #mediaLane .m{position:absolute;top:2px;width:38px;height:28px;margin-left:-19px;border-radius:4px;background:var(--thumb) center/cover;border:1.5px solid var(--muted);box-sizing:border-box;cursor:grab;user-select:none}
 #mediaLane .m.est{border-style:dashed}
 #mediaLane .m.off{opacity:.5}
+#mediaLane .m.best{border-color:#e0a03a;cursor:pointer}
 #mediaLane .m.v::after{content:'▶';position:absolute;right:2px;bottom:1px;font-size:8px;color:#fff;text-shadow:0 0 3px #000}
 #mediaLane .m:hover{z-index:5}
 #mediaLane .m.sel{z-index:6;border-color:var(--accent);box-shadow:0 0 0 2px #ffd23f70}
@@ -263,8 +264,8 @@ body.tab-choose #chooser{display:grid}
 #chooser.sorting #chSide{grid-template-rows:minmax(0,1fr) auto}#chooser.sorting #chSide:not(.big) #chMap{display:none}#chooser.sorting #chSide.big{grid-template-rows:auto minmax(0,1fr)}
 #chooser.sorting #chList{padding:0;overflow:hidden}#chDay{display:flex;flex-direction:column;gap:9px;height:100%;padding:10px 12px!important}#chDay .zz{flex:1;min-height:0;overflow:auto;align-content:flex-start;padding:4px}#chDay .zz:empty::after{content:none}#chDay .hint{margin:0}
 #chDay .chKinds{margin:0;flex-wrap:wrap;gap:6px 14px}.chFilt{display:flex;flex-wrap:wrap;gap:5px}#chooser .chFilt button{padding:4px 8px}
-.cc.is-strip::after,.cc.is-out::after,.cc.is-keep::after{position:absolute;left:4px;top:4px;padding:0 5px;border-radius:4px;background:#000b;color:#fff;font:700 13px/16px system-ui}
-.cc.is-keep::after{content:'✓';color:#7ee2a0}.cc.is-strip::after{content:'▤'}.cc.is-out::after{content:'✕';color:#ff9b9b}.cc.is-out img{opacity:.35;filter:grayscale(1)}
+.cc.is-best::after,.cc.is-strip::after,.cc.is-out::after,.cc.is-keep::after{position:absolute;left:4px;top:4px;padding:0 5px;border-radius:4px;background:#000b;color:#fff;font:700 13px/16px system-ui}
+.cc.is-keep::after{content:'✓';color:#7ee2a0}.cc.is-strip::after{content:'▤'}.cc.is-best::after{content:'★';color:#ffd23f}.cc.is-out::after{content:'✕';color:#ff9b9b}.cc.is-out img{opacity:.35;filter:grayscale(1)}
 #chBar{background-size:100% 100%!important}
 #chMap{position:relative;display:flex;min-height:0;overflow:hidden;border-top:1px solid var(--line)}
 #chMap #viewport{border-radius:0;box-shadow:none}

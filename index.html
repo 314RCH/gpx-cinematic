@@ -95,8 +95,8 @@ addEventListener('error', e => {
         <button id="chOptBtn" title="Folder of the track’s photos, and how they are placed along it">📁 Folder &amp; positions</button>
         <select id="chBulk" title="Applies to every photo or video of this day, already sorted or not; Undo brings everything back">
           <option value="">Every one of the day…</option>
-          <optgroup label="Photos"><option value="photo keep">Keep all the photos</option><option value="photo strip">Strip only, all the photos</option><option value="photo out">Leave out all the photos</option></optgroup>
-          <optgroup label="Videos"><option value="video keep">Keep all the videos</option><option value="video strip">Strip only, all the videos</option><option value="video out">Leave out all the videos</option></optgroup>
+          <optgroup label="Photos"><option value="photo keep">Keep all the photos</option><option value="photo strip">Strip only, all the photos</option><option value="photo best">All the photos in the BestOf</option><option value="photo out">Leave out all the photos</option></optgroup>
+          <optgroup label="Videos"><option value="video keep">Keep all the videos</option><option value="video strip">Strip only, all the videos</option><option value="video best">All the videos in the BestOf</option><option value="video out">Leave out all the videos</option></optgroup>
         </select>
         <div id="chOpts" hidden>
           <button id="openPhotos">📁 Active track folder</button>
@@ -466,6 +466,7 @@ if (!window.maplibregl){
 <script defer src="src/draw-signs.js"></script>
 <script defer src="src/draw-media.js"></script>
 <script defer src="src/draw-notes.js"></script>
+<script defer src="src/bestof.js"></script>
 <script defer src="src/playback.js"></script>
 <script defer src="src/tracks.js"></script>
 <script defer src="src/days.js"></script>

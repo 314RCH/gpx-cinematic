@@ -67,7 +67,7 @@ const Share = (() => {
     try {
       computePhotoLinks();
       const strip = 'showReel' in own ? own.showReel : common.showReel;
-      for (const p of photos) if (photoIncluded(p) || strip && reelIncluded(p)){
+      for (const p of photos) if (isBest(p)) out.set(p, {}); else if (photoIncluded(p) || strip && reelIncluded(p)){
         const l = photoLink(p);
         out.set(p, p.est ? { manual:true, lat:p.lat, lon:p.lon, pass:l.d } : p.passD == null && l.passes.length > 1 ? { pass:l.d } : {});
       }
@@ -100,7 +100,7 @@ const Share = (() => {
       const t = data.tracks[i], day = free(dayFolder(e)), miss = n => lost.push(`${dayName(e)} · ${n}`), film = light ? filmOf(e) : null;
       t.gpx = { filename:day + '.gpx', content:t.gpx.content };
       files.push({ path:`gpx/${day}.gpx`, file:new File([t.gpx.content], day + '.gpx') });
-      const here = e.media.filter(p => !film || film.has(p)), gone = t.media.slice(e.media.length).filter(m => !film || m.include || m.reel);
+      const here = e.media.filter(p => !film || film.has(p)), gone = t.media.slice(e.media.length).filter(m => !film || m.include || m.reel || m.best);
       gone.forEach(m => miss((m.extra ? m.extra + '/' : '') + m.name));
       if (film) t.media = [...e.media.map((p, k) => film.has(p) ? { ...t.media[k], ...film.get(p) } : null).filter(Boolean), ...gone];
       t.mediaFolder = folder('photos', day, here.filter(p => !p.extra));

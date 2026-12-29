@@ -298,7 +298,7 @@ function drawMusicTimeline(rebuild){
     cv.width = Math.round(Wc*dpr); cv.height = Math.round(Hc*dpr); rebuild = true;
   }
   const T = TL.total, m = curMusic();
-  const sig = [T, TL.intro, TL.outro, photoPlan.length, notePlan.map(e => e.t0).join(), bandPlan.map(e => e.t0 + ':' + e.t1).join(), Wc, m && m.vol, m && m.xfade, m && m.endFade, m && m.loop, m && m.extend,
+  const sig = [T, TL.intro, TL.outro, photoPlan.length, bestPlan.map(e => e.photo.key + e.t0).join(), notePlan.map(e => e.t0).join(), bandPlan.map(e => e.t0 + ':' + e.t1).join(), Wc, m && m.vol, m && m.xfade, m && m.endFade, m && m.loop, m && m.extend,
                m && m.items.map(i => [i.name, i.on, i.vol, i.fin, i.fout, !!i.peaks, i.dur, i.ext && i.ext.key]).join(), musicSel,
                voiceVer, voiceSel, curVoice() && curVoice().items.map(i => !!i.peaks).join(), warp && warp.extra,
                document.documentElement.dataset.theme].join('|');
@@ -316,14 +316,15 @@ function drawMusicTimeline(rebuild){
     // video lane
     const vy = 30, vh = 50;
     const phase = (a, b, c) => { g.fillStyle = c; g.fillRect(X(a), vy, X(b) - X(a), vh); };
-    phase(0, TL.intro, '#5a6a8655'); phase(TL.intro, TL.intro + TL.travel, ACCENT() + '44'); phase(TL.intro + TL.travel, T, '#5a6a8655');
+    phase(0, TL.intro, '#5a6a8655'); phase(TL.intro, TL.intro + TL.travel, ACCENT() + '44'); phase(TL.intro + TL.travel, TL.film, '#5a6a8655'); phase(TL.film, T, '#e0a03a55');
     g.fillStyle = txt; g.font = '600 13px system-ui'; g.fillText(tr('VIDEO'), X(0) + 4, vy + 12);
+    if (bestLen) g.fillText(tr`BestOf`, X(TL.film) + 4, vy + 12);
     for (const w of wpTimes()){
       if (!Number.isFinite(w.tReach)) continue;
       g.fillStyle = colorAt(w.d); g.fillRect(X(w.tReach) - 1, vy, 2, vh);
       g.fillStyle = muted; g.font = '13px system-ui'; g.fillText(w.name, X(w.tReach) + 3, vy + vh - 4);
     }
-    for (const e of photoPlan){
+    for (const e of shownMedia()){
       const a = X(TL.intro + e.t0), b = X(TL.intro + e.t1), p = e.photo;
       g.fillStyle = p.kind === 'video' ? '#c878e0aa' : '#7fd3ffaa'; g.fillRect(a, vy + 16, Math.max(2, b - a), vh - 30);
       if (p.thumb && b - a > 16){

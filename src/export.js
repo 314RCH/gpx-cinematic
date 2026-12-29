@@ -171,7 +171,7 @@ async function exportVideo({ file, part = null } = {}){
       setExportUI(true, 0, tr('Preparing the minimap…'));
       await buildMinimap();
     }
-    const clips = [...new Set(photoPlan.filter(e => TL.intro + e.t1 > from - 1 && TL.intro + e.t0 < to + 1).map(e => e.photo).filter(p => p.kind === 'video'))];
+    const clips = [...new Set(shownMedia().filter(e => TL.intro + e.t1 > from - 1 && TL.intro + e.t0 < to + 1).map(e => e.photo).filter(p => p.kind === 'video'))];
     for (let i=0; i<clips.length && !cancelFlag; i++){
       setExportUI(true, i/clips.length*100, tr`Preparing videos · ${i+1} / ${clips.length}`);
       await photoBitmap(clips[i]);
@@ -284,6 +284,7 @@ function wantedTileUrls(){
 }
 async function prefetchTiles(onProgress, from = 0, to = TL.total){
   if (!track) return { tiles:0, failed:0 };
+  to = Math.max(from, Math.min(to, TL.film));          // no map in the BestOf
   const K = 4, n = Math.ceil((to - from)*K);
   const seen = new Set();
   let settled = 0, failed = 0;
@@ -297,7 +298,7 @@ async function prefetchTiles(onProgress, from = 0, to = TL.total){
       seen.add(key);
       fetchTile(key).then(b => { settled++; got += b.byteLength; }, () => { settled++; failed++; });
     }
-    onProgress && onProgress(i/n, seen.size, settled);
+    onProgress && onProgress(i/(n || 1), seen.size, settled);
     // don't let the queue swell: the camera waits for the network if needed
     if (tileQueue.length > 250) while (tileQueue.length > 120 && !cancelFlag) await delay(40);
     else await nextTask();

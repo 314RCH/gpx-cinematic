@@ -138,7 +138,7 @@ document.addEventListener('keydown', e=>{
 /* ---- the shortcuts, the same everywhere ---- */
 const KEYS = () => [
   [tr`Everywhere`, [['⌘S', tr`Save`], ['⌘Z / ⇧⌘Z', tr`Undo / redo`], ['1 … 9', tr`Go to a tab, in their order`], [tr('Page ↑ / Page ↓'), tr`Previous day / next day`], ['?', tr`This list`], [tr('Esc'), tr`Close, or stop what is in progress`]]],
-  [tr`Photos & videos`, [['G', tr`Keep`], ['B', tr`Strip only`], ['E', tr`Leave out`], ['← / →', tr`Previous / next (with ⇧: select several)`], [tr('⇧ click, ⌘ click'), tr`Select several`], ['T', tr`Sort the day / stops of the video`]]],
+  [tr`Photos & videos`, [['G', tr`Keep`], ['B', tr`Strip only`], ['F', tr`BestOf`], ['E', tr`Leave out`], ['← / →', tr`Previous / next (with ⇧: select several)`], [tr('⇧ click, ⌘ click'), tr`Select several`], ['T', tr`Sort the day / stops of the video`]]],
   [tr`Cutting a video`, [[tr`Space`, tr`Play / pause`], ['I / O', tr`Start here / end here`], ['S', tr`Split here`], [tr`Delete`, tr`Remove the extract`], ['M', tr`Play the edit`], [', / .', tr`0.1 s back / forward`]]],
   [tr`Preview`, [[tr`Space`, tr`Play / pause`], ['← / →', tr`1 s back / forward`], ['P', tr`Place the picked photo where the marker is`]]],
 ];

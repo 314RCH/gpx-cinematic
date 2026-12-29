@@ -27,12 +27,13 @@ const MEDIA_CHOICES = {
   segs:{ clip:true, ok:v => Array.isArray(v) && v.length > 0, write:(v, p) => SEGS_OUT(p),
          read:v => v.map(([a, b, tr]) => ({ a:+a || 0, b:+b || 1e9, tr:tr || 'fade' })) },
   xd:{ clip:true, ok:isNum },                          // length of the transitions
-  ord:{ ok:isNum },                                    // rank inside a stop
+  ord:{ ok:isNum },                                    // rank inside a stop, or in the BestOf
   reel:{ ok:isBool },                                  // in the strip
   crop:{ ok:v => Array.isArray(v) && v.length === 4 && v.every(isNum) && v[2] > 0 && v[3] > 0 },
   dur:{ ok:isNum },
   cap:{ prop:'caption', ok:v => !!v, read:String },
   vol:{ ok:isNum, added:true },
+  best:{ ok:isBool, added:true },                      // shown after the film (bestof.js)
 };
 /* The choices of a loaded media item, or of a saved entry, as they are saved. */
 function mediaChoices(p){
