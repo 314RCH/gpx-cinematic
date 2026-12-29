@@ -1,4 +1,6 @@
 /* Sorting, undo, days, settings per day, several exports. */
+import fs from 'node:fs';
+
 export default ({ test, equal, ok, sleep }) => {
   const opened = async page => { await page.run(async () => { await T.trip(); await T.open(); await T.settled(); T.day('galibier'); await T.until(() => photos.length === 3); }); };
 
@@ -64,5 +66,53 @@ export default ({ test, equal, ok, sleep }) => {
       return [did.length, new Set(did).size, marked, tracks.filter(t => t.exported.sig !== daySigs().get(t)).length, queue];
     }), [2, 2, 2, 1, null]);
     equal(await page.run(async () => { let n = 0; exportVideo = async () => { n++; return 'canceled'; }; document.querySelector('#expAll').click(); T.answer = true; await exportDays(); return n; }), 1, 'cancel stops the series');
+  });
+
+  test('two days really become two MP4 files, in the language of the project', async page => {
+    await opened(page);
+    equal(await page.run(async () => {
+      if (!('VideoEncoder' in window)) return 'none';
+      for (const [k, v] of Object.entries({ intro: 0, outro: 0, fps: 30 })) document.querySelector('#' + k).value = v; for (const k of ['showMinimap', 'prefetchExport', 'terrain', 'showPhotos']) document.querySelector('#' + k).checked = false;
+      absorbSettings(); for (const e of tracks) e.dur = 1; fillTrackFields(activeEntry()); rebuildMotion(); waitIdle = async () => {}; mapIsBlank = () => false;
+      const dir = await T.dir('films'); showDirectoryPicker = async () => dir; setTab('export'); document.querySelector('#expAll').click(); await exportDays();
+      const out = []; for await (const [n, h] of dir) { const b = await (await h.getFile()).arrayBuffer(); out.push(n.endsWith('.mp4') && b.byteLength > 3000 && new TextDecoder('latin1').decode(b.slice(4, 8)) === 'ftyp'); }
+      return [out, tracks.filter(e => e.exported).length, exporting];
+    }), [[true, true], 2, false]);
+  });
+
+  test('exporting a part of a day does not mark the day as exported', async page => {
+    await opened(page);
+    equal(await page.run(async () => { const seen = []; exportVideo = async o => { seen.push(o.part && Math.round(o.part.b), !!o.file); return 'done'; };
+      setPart('b', 5); await exportDay(); seen.push(!!activeEntry().exported); setPart('b', null); await exportDay(); seen.push(!!activeEntry().exported); return seen; }), [5, false, false, null, false, true]);
+  });
+
+  test('the interface speaks French or English, without touching the project', async page => {
+    await opened(page);
+    equal(await page.run(async () => {
+      const tab = () => document.querySelector('[data-tab=choose]').textContent, out = [uiLang, tab()], same = () => JSON.stringify({ ...buildProjectData(), savedAt: 0 }), before = same();
+      setTab('config'); const s = document.querySelector('#uiLang'); s.value = 'fr'; s.dispatchEvent(new Event('change'));
+      out.push(tab(), document.querySelector('#wOpen').textContent, same() === before, document.documentElement.lang, localStorage.getItem('gpxcine.lang'), fmt(1.5, 1));
+      s.value = 'en'; s.dispatchEvent(new Event('change')); out.push(tab(), document.querySelector('#wOpen').textContent); return out;
+    }), ['en', '📷 Photos & videos', '📷 Photos et vidéos', '📂 Ouvrir le dossier du projet', true, 'fr', 'fr', '1,5', '📷 Photos & videos', '📂 Open the project folder']);
+  });
+
+  test('the language of the video follows the project, and what was typed stays', async page => {
+    await opened(page);
+    equal(await page.run(async () => {
+      const lang = l => { const s = document.querySelector('#videoLang'); s.value = l; s.dispatchEvent(new Event('input', { bubbles: true })); }, e = () => activeEntry();
+      const out = [], see = () => out.push([e().startName, e().endName, /,\d km/.test(e().subtitle), V('SPEED'), vWind('WNW'), uiLang].join(' ')); see();
+      document.querySelector('#endName').value = 'Col'; document.querySelector('#endName').dispatchEvent(new Event('input', { bubbles: true }));
+      lang('fr'); see(); await saveProjectFlow(); out.push((await T.file()).settings.videoLang); lang('en'); see(); lang('fr'); await saveProjectFlow(); await T.open(); T.day('galibier'); see();
+      const old = await T.file(); delete old.settings.videoLang; openProject(old, true); T.day('galibier'); see(); return out;
+    }), ['Start Col du Galibier 2642 m false SPEED WNW en', 'Départ Col true VITESSE ONO en', 'fr', 'Start Col false SPEED WNW en', 'Départ Col true VITESSE ONO en', 'Start Col false SPEED WNW en']);
+    equal(await page.run(() => ['fr', 'en'].map(l => vDate(new Date(2026, 7, 1), { day: 'numeric', month: 'long' }, l))), ['1er août', '1 August']);
+  });
+
+  test('every text of the interface has its French', async page => {
+    const src = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8'), keys = new Set();
+    for (const m of src.matchAll(/\btr\('((?:[^'\\]|\\.)*)'\)/g)) keys.add(m[1]);
+    for (const m of src.matchAll(/\btr`([^`$]*)`/g)) keys.add(m[1]);
+    ok(keys.size > 300, 'texts not found in the code');
+    equal(await page.run(`(() => { const keys = ${JSON.stringify([...keys])}; const F = I18N.fr, T = new Set(Object.keys(F).map(k => k.trim())); return [...keys.filter(k => /[a-z]{2}/i.test(k) && !T.has(k.trim())), ...Ui.missing('fr')].filter(k => !/^(GPX Cinematic|km . m|mi . ft|Français|English|1080p|4K)$/.test(k)); })()`), []);
   });
 };

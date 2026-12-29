@@ -204,6 +204,9 @@ body.tab-track #transport{display:none}
 #transport{display:flex;align-items:center;gap:12px;flex:0 0 auto}
 #transport button{width:38px;height:34px;display:grid;place-items:center;padding:0;font-size:13px}
 #tl{flex:1;min-width:0;display:flex;flex-direction:column;gap:7px}
+#partBar{position:relative;height:5px;margin:-2px 8px;border-radius:3px;background:var(--panel2);overflow:hidden}
+#partBar i{position:absolute;top:0;bottom:0;background:var(--accent);opacity:.75}
+#partRow button{flex:0 0 auto;padding:7px 8px;margin-bottom:9px}
 #scrub{width:100%;margin:0;accent-color:var(--accent);height:4px}
 #mediaLane{position:relative;height:32px;margin:0 8px;border-radius:6px;background:var(--panel2);touch-action:none}
 #mediaLane:empty{display:none}
@@ -756,6 +759,13 @@ body.tab-text #textCol{display:flex}
         <option value="28">28 Mb/s</option>
       </select></label>
     </div>
+    <div class="row" id="partRow" style="align-items:flex-end">
+      <label title="Moment of the film where the export starts, for example 1:30. Empty: from the start.">From<input type="text" id="partA" placeholder="0:00" autocomplete="off"></label>
+      <button id="partAHere" title="Start the export at the moment shown on the timeline">⤓ Here</button>
+      <label title="Moment of the film where the export stops, for example 2:15. Empty: to the end.">To<input type="text" id="partB" placeholder="end" autocomplete="off"></label>
+      <button id="partBHere" title="Stop the export at the moment shown on the timeline">⤓ Here</button>
+    </div>
+    <p class="hint" style="margin:6px 0 10px"><span id="partInfo"></span> <button id="partAll" style="padding:1px 7px;margin-left:4px" hidden>Whole film</button></p>
     <label class="chk" style="margin:2px 0 8px"><input type="checkbox" id="prefetchExport" checked> Preload tiles before export</label>
     <div class="row" style="margin-top:4px">
       <button id="prefetch">⚡ Preload tiles</button>
@@ -783,6 +793,7 @@ body.tab-text #textCol{display:flex}
     <button id="rewind" title="Back to start">⏮</button>
     <div id="tl">
       <div id="mediaLane" title="Photos and videos at their moment: click one to go there, drag it to move it"></div>
+      <div id="partBar" title="Part of the film that will be exported" hidden><i></i></div>
       <input type="range" id="scrub" min="0" max="1000" value="0" step="1">
     </div>
     <div id="phase">—</div>
@@ -917,7 +928,7 @@ const Ui = (() => {
     }
   }
   read(document.body); apply();
-  return { apply };
+  return { apply, missing:l => L.map(x => x.en.trim()).filter(k => I18N[l][k] == null) };      // for the tests
 })();
 /* ---- what the video says ---- */
 const VIDEO = {
@@ -3975,9 +3986,9 @@ function renderQueue(){
 const videoName = e => { const d = dayDate(e), t = slugify(e.title || e.gpxName.replace(/\.gpx$/i, '')), k = d ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` : ''; return `${[k, dateKey(t) ? '' : t].filter(Boolean).join('-')}-${W}x${H}.mp4`; };
 /* exportVideo() tells how it ended; the day then keeps the date of its video. */
 async function exportDay(file){
-  const e = activeEntry(); if (!e) return exportVideo();
-  const r = await exportVideo(file ? { file } : undefined) || (cancelFlag ? 'canceled' : 'done');
-  if (r === 'done'){ rememberDayInfo(); e.exported = { at:new Date().toISOString(), sig:daySigs().get(e) || '' }; renderTrackList(); }
+  const e = activeEntry(), part = file ? null : exportPart(); if (!e) return exportVideo();
+  const r = await exportVideo(file ? { file } : { part }) || (cancelFlag ? 'canceled' : 'done');
+  if (r === 'done' && !part){ rememberDayInfo(); e.exported = { at:new Date().toISOString(), sig:daySigs().get(e) || '' }; renderTrackList(); }
   return r;
 }
 async function exportDays(){
@@ -7382,21 +7393,65 @@ async function exportSize(k){
     lastDoneIdx = -1;
   }
 }
+/* ---- exporting only a part of the film ----
+   Kept with the track while the page is open, not in the project: a forgotten
+   choice must not cut a later film short. b null: to the end. */
+const parseMoment = v => {                              // 83, 1:23, 1:23.5, 1:02:03; null: empty, NaN: not a time
+  v = v.trim().replace(',', '.'); if (!v) return null;
+  return /^\d+(:\d{1,2}){0,2}(\.\d+)?$/.test(v) ? v.split(':').reduce((t, x) => t*60 + +x, 0) : NaN;
+};
+const PART_MIN = 0.2, fmtMoment = t => fmtT(t).replace(/[.,]0$/, '');
+function exportPart(){
+  const p = activeEntry()?.part; if (!p || !track) return null;
+  const a = clamp(p.a, 0, TL.total), b = Math.min(p.b ?? TL.total, TL.total);
+  return b - a < PART_MIN || (a === 0 && b === TL.total) ? null : { a, b };
+}
+/* side: 'a' or 'b'; t null: that end of the film. The other side gives way. */
+function setPart(side, t){
+  const e = activeEntry(); if (!e || exporting) return;
+  const p = { a:0, b:null, ...e.part };
+  if (side === 'a'){ p.a = clamp(t ?? 0, 0, TL.total - PART_MIN); if (p.b !== null && p.b - p.a < PART_MIN) p.b = null; }
+  else { p.b = t === null || t >= TL.total ? null : Math.max(t, PART_MIN); if (p.b !== null && p.b - p.a < PART_MIN) p.a = 0; }
+  e.part = p.a === 0 && p.b === null ? null : p;
+  updatePart();
+}
+function updatePart(){
+  const p = exportPart(), show = (id, v) => { const el = $(id); if (document.activeElement !== el && el.value !== v) el.value = v; };
+  show('#partA', p && p.a > 0 ? fmtMoment(p.a) : ''); show('#partB', p && p.b < TL.total ? fmtMoment(p.b) : '');
+  $('#partAll').hidden = $('#partBar').hidden = !p;
+  $('#partInfo').textContent = p ? tr`Only ${fmtMoment(p.a)} → ${fmtMoment(p.b)} is exported (${fmtS(p.b - p.a)}).` : tr('The whole film is exported.');
+  $('#export').textContent = p ? tr('Export this part') : tr('Export MP4');
+  if (p) Object.assign($('#partBar i').style, { left:p.a/TL.total*100 + '%', width:(p.b - p.a)/TL.total*100 + '%' });
+}
+for (const [side, id] of [['a', '#partA'], ['b', '#partB']]){
+  $(id).addEventListener('change', e => {
+    const t = parseMoment(e.target.value); e.target.blur();
+    if (Number.isNaN(t)){ toast(tr('Write a moment of the film like 1:30.'), true); updatePart(); }
+    else setPart(side, t);
+  });
+  $(id + 'Here').onclick = () => setPart(side, curT);
+}
+$('#partAll').onclick = () => { const e = activeEntry(); if (e && !exporting){ e.part = null; updatePart(); } };
+
 /* Exports the active track. file: handle of the MP4 to write (asked for when
-   missing). Returns 'done', 'canceled' or 'failed'. */
-async function exportVideo({ file } = {}){
+   missing); part: { a, b } in seconds of the film, or null for all of it.
+   Returns 'done', 'canceled' or 'failed'. */
+async function exportVideo({ file, part = null } = {}){
   if (!track) { toast(tr('Load a GPX track.'), true); return 'failed'; }
   if (exporting) return 'failed';
   setTab('export');                                    // its progress and its Cancel button
   setPlaying(false);
   cancelFlag=false; exporting=true;
   const fps=+$('#fps').value, k = +$('#outSize').value === 2 ? 2 : 1, bitrate=(+$('#bitrate').value)*1e6*(k > 1 ? 2.5 : 1);
-  const frames=Math.round(TL.total*fps), name = `${slug()}-${W*k}x${H*k}.mp4`;
+  // a part starts on a frame of the whole film: the pictures are the same ones
+  const first = part ? Math.round(part.a*fps) : 0, from = first/fps, to = part ? part.b : TL.total;
+  const frames=Math.max(1, Math.round(to*fps) - first);
+  const at = t => fmtMoment(t).replace(':', 'm').replace(/[.,]/, '_') + 's', name = `${slug()}-${part ? `${at(part.a)}-${at(part.b)}-` : ''}${W*k}x${H*k}.mp4`;
   let letGo = () => {}, sink = null, encoder = null, aenc = null, done = false;
   const canceled = () => { toast(tr('Export canceled.')); return 'canceled'; };
 
   try {
-    if (!('VideoEncoder' in window)) { await exportRealtime(fps, bitrate, frames); return cancelFlag ? 'canceled' : 'done'; }
+    if (!('VideoEncoder' in window)) { await exportRealtime(fps, bitrate, from, to, name); return cancelFlag ? 'canceled' : 'done'; }
     const candidates = k > 1 ? ['avc1.640034','avc1.640033','avc1.4d0033'] : fps>30
       ? ['avc1.64002A','avc1.640028','avc1.4d002A','avc1.42002A']
       : ['avc1.640028','avc1.4d0028','avc1.420028'];
@@ -7406,7 +7461,7 @@ async function exportVideo({ file } = {}){
       try { if ((await VideoEncoder.isConfigSupported(cfg)).supported){ codec=c; break; } } catch(e){}
     }
     if (!codec && k > 1) throw new Error(tr('this browser cannot make 4K videos. Choose 1080p.'));
-    if (!codec) { toast(tr('H.264 not supported here — falling back to WebM capture.'), true); await exportRealtime(fps,bitrate,frames); return cancelFlag ? 'canceled' : 'done'; }
+    if (!codec) { toast(tr('H.264 not supported here — falling back to WebM capture.'), true); await exportRealtime(fps, bitrate, from, to, name); return cancelFlag ? 'canceled' : 'done'; }
     if (file === undefined) file = await askFilmFile(name);       // right after the click: the browser requires it
     if (file === false) return canceled();
     letGo = await Exp.hold();
@@ -7417,14 +7472,14 @@ async function exportVideo({ file } = {}){
 
     if ($('#prefetchExport').checked){
       await prefetchTiles((p, total, got) => setExportUI(true, (0.3*p + 0.7*(total ? got/total : 0))*100,
-        tr`Preloading tiles · ${fmt(got,0)} / ${fmt(total,0)}`));
+        tr`Preloading tiles · ${fmt(got,0)} / ${fmt(total,0)}`), from, to);
       if (cancelFlag) return canceled();
     }
     if ($('#showMinimap').checked && !mini){
       setExportUI(true, 0, tr('Preparing the minimap…'));
       await buildMinimap();
     }
-    const clips = [...new Set(photoPlan.map(e => e.photo).filter(p => p.kind === 'video'))];
+    const clips = [...new Set(photoPlan.filter(e => TL.intro + e.t1 > from - 1 && TL.intro + e.t0 < to + 1).map(e => e.photo).filter(p => p.kind === 'video'))];
     for (let i=0; i<clips.length && !cancelFlag; i++){
       setExportUI(true, i/clips.length*100, tr`Preparing videos · ${i+1} / ${clips.length}`);
       await photoBitmap(clips[i]);
@@ -7445,7 +7500,7 @@ async function exportVideo({ file } = {}){
       setExportUI(true, 0, tr('Mixing the soundtrack…'));
       acodec = await audioCodecFor(48000);
       if (!acodec) toast(tr('This browser cannot encode audio: the MP4 will be silent.'), true);
-      else sound = await renderSoundtrack(48000);
+      else sound = await renderSoundtrack(48000, from, from + frames/fps);
       if (cancelFlag) return canceled();
     }
     setExportUI(true, 0, tr('Preparing the render…'));
@@ -7474,8 +7529,8 @@ async function exportVideo({ file } = {}){
     for (let i=0;i<frames;i++){
       if (cancelFlag || encError) break;
       if (Exp.lost) throw new Error(tr('the graphics card was reset. Start the export again.'));
-      curT = i/fps;
-      if (feedSound) feedSound(curT + 1);
+      curT = (first + i)/fps;
+      if (feedSound) feedSound(i/fps + 1);
       await renderFrame(curT, true);
       const frame = new VideoFrame(view, {timestamp: Math.round(i*1e6/fps), duration: Math.round(1e6/fps)});
       encoder.encode(frame, {keyFrame: i % (fps*2) === 0});
@@ -7514,7 +7569,7 @@ async function exportVideo({ file } = {}){
     if (file && !done) try { if ((await file.getFile()).size === 0) await file.remove(); } catch(x){}     // the empty file made by the file picker
     letGo(); still.ok = false; closePhotos(photos);
     if (Exp.sized){ await exportSize(1).catch(() => {}); map.setPixelRatio(undefined); Exp.sized = false; }
-    exporting=false; setExportUI(false, 0); curT=0; renderPreview();
+    exporting=false; setExportUI(false, 0); curT=from; renderPreview();
   }
 }
 
@@ -7535,14 +7590,14 @@ function wantedTileUrls(){
   }
   return urls;
 }
-async function prefetchTiles(onProgress){
+async function prefetchTiles(onProgress, from = 0, to = TL.total){
   if (!track) return { tiles:0, failed:0 };
-  const K = 4, n = Math.ceil(TL.total*K);
+  const K = 4, n = Math.ceil((to - from)*K);
   const seen = new Set();
   let settled = 0, failed = 0;
   let got = 0;                                         // beyond the size of the cache, the first tiles would be thrown away
   for (let i=0; i<=n && !cancelFlag && got < TILE_CACHE_MAX*0.85; i++){
-    const f = frameAt(Math.min(TL.total, i/K));
+    const f = frameAt(Math.min(to, from + i/K));
     applyCam(f.cam); map.redraw();
     for (const u of wantedTileUrls()){
       const key = u.replace(/^cache:\/\//, 'https://');
@@ -7566,10 +7621,10 @@ async function runPrefetch(){
   setTab('export');
   setPlaying(false);
   cancelFlag = false; exporting = true;                 // locks the preview during the pass
-  const t0 = performance.now();
+  const t0 = performance.now(), part = exportPart();
   try {
     const r = await prefetchTiles((p, total, got) =>
-      setExportUI(true, (0.3*p + 0.7*(total ? got/total : 0))*100, tr`Preloading · ${fmt(got,0)} / ${fmt(total,0)} tiles`));
+      setExportUI(true, (0.3*p + 0.7*(total ? got/total : 0))*100, tr`Preloading · ${fmt(got,0)} / ${fmt(total,0)} tiles`), part?.a, part?.b);
     if ($('#showMinimap').checked && !mini) await buildMinimap();
     toast(cancelFlag ? tr('Preloading interrupted.')
                      : tr`${fmt(r.tiles,0)} tiles ready in ${Math.round((performance.now()-t0)/1000)} s`);
@@ -7586,7 +7641,7 @@ function updateCacheInfo(){
 }
 
 /* Real-time fallback (browsers without WebCodecs) */
-async function exportRealtime(fps, bitrate, frames){
+async function exportRealtime(fps, bitrate, from, to, name){
   const mimes=['video/mp4;codecs=avc1.640028','video/mp4','video/webm;codecs=vp9','video/webm'];
   const mime = mimes.find(m=>window.MediaRecorder && MediaRecorder.isTypeSupported(m));
   if (!mime){ toast(tr('No video encoder available in this browser.'), true); return; }
@@ -7595,7 +7650,7 @@ async function exportRealtime(fps, bitrate, frames){
     // strip's layout and warm its first thumbnails beforehand
     await reelMeasure((i, n) => { setExportUI(true, i/n*100, tr`Measuring the carousel photos · ${i+1} / ${n}`); return !cancelFlag; });
     if (cancelFlag){ toast(tr('Export canceled.')); return; }
-    const w = reelPrefetch(0); if (w) await w;
+    const w = reelPrefetch(from); if (w) await w;
   }
   setExportUI(true, 0, tr('Real-time capture (don’t switch tabs)…'));
   const stream = view.captureStream(fps);
@@ -7612,16 +7667,16 @@ async function exportRealtime(fps, bitrate, frames){
   rec.ondataavailable = e => e.data.size && chunks.push(e.data);
   const done = new Promise(r => rec.onstop = r);
   rec.start(500);
-  const anodes = actx ? scheduleMusic(actx, adest, curMusic(), 0, actx.currentTime) : [];
+  const anodes = actx ? scheduleMusic(actx, adest, curMusic(), from, actx.currentTime) : [];
   const t0=performance.now();
   await new Promise(res=>{
     const loop=()=>{
       const el=(performance.now()-t0)/1000;
-      curT = Math.min(TL.total, el);
+      curT = Math.min(to, from + el);
       renderPreview();
       reelPrefetch(Math.min(TL.total, curT + 2.5));     // keep the strip a couple of seconds ahead
-      setExportUI(true, curT/TL.total*100, tr`Capturing ${mmss(curT)} / ${mmss(TL.total)}`);
-      if (cancelFlag || curT>=TL.total) return res();
+      setExportUI(true, (curT - from)/(to - from)*100, tr`Capturing ${mmss(curT - from)} / ${mmss(to - from)}`);
+      if (cancelFlag || curT>=to) return res();
       requestAnimationFrame(loop);
     };
     loop();
@@ -7630,7 +7685,7 @@ async function exportRealtime(fps, bitrate, frames){
   rec.stop(); await done;
   if (cancelFlag){ toast(tr('Export canceled.')); return; }
   const ext = mime.startsWith('video/mp4') ? 'mp4' : 'webm';
-  download(new Blob(chunks,{type:mime}), `${slug()}-${W}x${H}.${ext}`);
+  download(new Blob(chunks,{type:mime}), name.replace(/-\d+x\d+\.mp4$/, `-${W}x${H}.${ext}`));
   toast(ext==='mp4' ? tr('MP4 exported ✔') : tr('WebM exported (MP4 unavailable in this browser).'));
 }
 </script>
@@ -7934,10 +7989,10 @@ async function decodeClipSound(p){
 }
 /* One file after the other: they are big. Returns whether anything new can be heard. */
 let clipJob = Promise.resolve();
-function decodeClipSounds(){
+function decodeClipSounds(from = 0, to = Infinity){
   return clipJob = clipJob.then(async () => {
     let any = false;
-    for (const e of clipsWithSound()) if (!cancelFlag || !exporting) any = await decodeClipSound(e.photo) || any;
+    for (const e of clipsWithSound()) if (TL.intro + e.t1 > from && TL.intro + e.t0 < to) if (!cancelFlag || !exporting) any = await decodeClipSound(e.photo) || any;
     return any;
   }).catch(() => false);
 }
@@ -8388,12 +8443,15 @@ function setMuted(v){
 }
 
 /* ---- export: the whole soundtrack, rendered offline ---- */
-async function renderSoundtrack(sampleRate = 48000){
+async function renderSoundtrack(sampleRate = 48000, from = 0, to = TL.total){
   const m = curMusic();
   if (!hasSound()) return null;
-  await ensureMusicDecoded(m); await decodeClipSounds();
-  const off = new OfflineAudioContext(2, Math.ceil(TL.total*sampleRate), sampleRate);
-  scheduleMusic(off, off.destination, m, 0, 0);
+  await ensureMusicDecoded(m); await decodeClipSounds(from, to);
+  const off = new OfflineAudioContext(2, Math.ceil((to - from)*sampleRate), sampleRate), out = off.createGain(), edge = 0.01;
+  out.connect(off.destination);                         // cut in the middle of a sound: a very short fade, no click
+  if (from > 0){ out.gain.setValueAtTime(0, 0); out.gain.linearRampToValueAtTime(1, edge); }
+  if (to < TL.total - 0.05){ out.gain.setValueAtTime(1, Math.max(edge, to - from - edge)); out.gain.linearRampToValueAtTime(0, to - from); }
+  scheduleMusic(off, out, m, from, 0);
   return limit(await off.startRendering());
 }
 /* Music, voice and clips added up can exceed full scale, which crackles. The
@@ -9997,7 +10055,8 @@ function updatePanelCounts(){
   const na = e && e.music ? e.music.items.length : 0, nvo = e && e.voice ? e.voice.items.length : 0;
   const nr = reelOn() ? reelCount() : 0;
   set('media', [np ? `📷 ${np}` : '', nv ? `🎬 ${nv}` : '', nr ? `🎞 ${nr}` : '', na ? `🎵 ${na}` : '', nvo ? `🎙 ${nvo}` : ''].filter(Boolean).join(' '));
-  set('export', track ? tr`${mmss(TL.total)} · ${$('#fps').value} fps` : '');
+  updatePart(); const part = exportPart();
+  set('export', track ? tr`${mmss(part ? part.b - part.a : TL.total)} · ${$('#fps').value} fps` : '');
 }
 initMusicTab();
 TextTab.init();
