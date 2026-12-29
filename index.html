@@ -3651,7 +3651,6 @@ async function loadFiles(files, dirName){
   } else if (added.length) toast(`${added.length} tracks loaded`);
   else toast('These tracks are already loaded.');
 }
-const loadGPX = file => loadFiles([file]);
 
 /* Drop: files and folders (recursive walk). Entries must be
    read during the event, before any await. */
@@ -4148,7 +4147,6 @@ async function detectRoads(){
     // spatial index of segments, in meters around the track center
     const lat0 = (tk.bounds[0][1] + tk.bounds[1][1])/2, kx = 111320*Math.cos(lat0*D2R), ky = 110540;
     const P = (lat, lon) => [lon*kx, lat*ky], CELL = 60, grid = new Map();
-    const cellKey = (x, y) => Math.floor(x/CELL) + ',' + Math.floor(y/CELL);
     for (const w of ways){
       const t = w.tags || {}, ref = (t.ref || '').split(';')[0].trim(), name = (t.name || '').trim();
       if (!ref && !name) { w.key = ''; } else w.key = ref || name;
@@ -4951,7 +4949,7 @@ async function readVideoMeta(file){
   return out;
 }
 
-const PHOTO_RE = /\.(jpe?g|png|webp|heic|heif)$/i, VIDEO_RE = /\.(mp4|mov|m4v|webm)$/i;
+const VIDEO_RE = /\.(mp4|mov|m4v|webm)$/i;
 const MEDIA_RE = /\.(jpe?g|png|webp|heic|heif|mp4|mov|m4v|webm)$/i;
 
 /* A clip's <video> element: duration, dimensions, thumbnail. It is then used
@@ -5939,7 +5937,7 @@ function renderClipList(){
   const vids = clipVideos();
   box.innerHTML = '';
   if (!vids.length){
-    box.innerHTML = `<div class="empty">No videos for “${escapeHtml(activeEntry()?.title || 'this track')}”.<br>Load the track’s media folder in the Track photos &amp; videos panel.</div>`;
+    box.innerHTML = `<div class="empty">No videos for “${escapeHtml(activeEntry()?.title || 'this track')}”.<br>Load the track’s folder in 📷 Photos &amp; videos, 📁 Folder &amp; positions.</div>`;
     return;
   }
   for (const p of vids){
@@ -7307,6 +7305,15 @@ async function exportRealtime(fps, bitrate, frames){
    that copy is put back by itself if the file is still the one it was made
    from; otherwise (saved meanwhile by another window, say) the user chooses.
    The connector's window works on its own: nothing here is active in it. */
+/* A problem nobody expected is at least shown; the details are in the console. */
+{ let last = 0;
+  const seen = e => {
+    if (!e || e.name === 'AbortError' || e.name === 'NotAllowedError' || Date.now() - last < 10000) return;
+    last = Date.now(); toast(`Unexpected problem: ${String(e.message || e).slice(0, 140)}. If something looks wrong, save the project and reload the page.`, true);
+  };
+  addEventListener('error', e => seen(e.error));
+  addEventListener('unhandledrejection', e => seen(e.reason)); }
+
 const Keep = (() => {
   const off = window.__gcBuild !== undefined, DRAFT = 'draft:', GPX = 'gpx:', OTHER = ':other';
   let cleanSig = null;                                  // the project as it is in its file; null: differs, or no file
