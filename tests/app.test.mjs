@@ -90,7 +90,7 @@ export default ({ test, equal, ok, sleep, ROOT }) => {
       return [P.tracks.length, Object.keys(P.settings).length > 30, curNotes().length, curRoads().length, curPois().length, waypoints.length - n, Keep.dirty()]; }), [1, true, 1, 1, 1, 1, false]);
   }, { at: '/connector/' });
   test('serve.py gives the app and nothing else', async () => {
-    const port = 20000 + process.pid % 30000, py = spawn('python3', [path.join(ROOT, 'serve.py'), String(port)], { stdio: 'ignore' });
+    const port = 20000 + process.pid % 10000, py = spawn('python3', [path.join(ROOT, 'serve.py'), String(port)], { stdio: 'ignore' });
     const get = (p, headers = {}, method = 'GET') => new Promise((res, rej) => { const q = http.request({ host: '127.0.0.1', port, path: p, method, headers: { Host: `localhost:${port}`, ...headers } }, r => { r.resume(); res(r.statusCode); }); q.on('error', rej); q.end(); });
     try {
       for (let i = 0; i < 50; i++) { try { await get('/'); break; } catch { await sleep(100); } }
@@ -102,7 +102,7 @@ export default ({ test, equal, ok, sleep, ROOT }) => {
 
   test('photos kept elsewhere are read piece by piece, not copied on opening', async p => {
     // a copy of the app beside a folder of photos of the day, each made 3 MB heavier
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gpxcine-served-')), day = path.join(dir, 'other', 'galibier'), port = 50000 + process.pid % 9000; let py;
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gpxcine-served-')), day = path.join(dir, 'other', 'galibier'), port = 11000 + process.pid % 9000; let py;
     try {
       fs.mkdirSync(day, { recursive: true }); fs.mkdirSync(path.join(dir, 'app'));
       for (const f of ['index.html', 'lib', 'src', 'serve.py']) if (fs.existsSync(path.join(ROOT, f))) fs.cpSync(path.join(ROOT, f), path.join(dir, 'app', f), { recursive: true });
