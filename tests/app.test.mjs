@@ -35,6 +35,27 @@ export default ({ test, equal, ok, sleep, ROOT }) => {
       const s = new TextDecoder('latin1').decode(await out.b.arrayBuffer()); return [out.n.endsWith('.mp4') || out.n.endsWith('.webm'), out.b.size > 5000, s.includes('vide') || s.includes('matroska') || s.includes('webm'), exporting, /mp4a|Opus|A_OPUS/.test(s)]; });
     equal(r, [true, true, true, false, true]);
   });
+  test('export writes to the chosen file, and a canceled one leaves nothing', async p => {
+    const r = await p.run(async () => {
+      if (!('VideoEncoder' in window)) return 'none';
+      await loadFiles([new File([await T.sample('telegraphe.gpx')], 't.gpx')]);
+      for (const [k, v] of Object.entries({ dur: 20, intro: 0, outro: 0, fps: 30 })) document.querySelector('#' + k).value = v; for (const k of ['showMinimap', 'prefetchExport', 'terrain']) document.querySelector('#' + k).checked = false;
+      rememberTrackFields(); rebuildMotion(); TL.total = 0.5; waitIdle = async () => true; mapIsBlank = () => false; Exp.ratio = 1;
+      const d = await navigator.storage.getDirectory(), size = async n => { try { return (await (await d.getFileHandle(n)).getFile()).size; } catch (e) { return -1; } };
+      const a = await exportVideo({ file: await d.getFileHandle('a.mp4', { create: true }) }), sa = await size('a.mp4');
+      const job = exportVideo({ file: await d.getFileHandle('b.mp4', { create: true }) }); while (!exporting || !Exp.pct) await delay(5); cancelFlag = true;
+      const b = await job; return [a, sa > 5000, b, await size('b.mp4'), exporting, view.width, map.getCenterClampedToGround()]; });
+    if (r !== 'none') equal(r, ['done', true, 'canceled', -1, false, 1920, true]);
+  });
+  test('peaks of the mix are brought under full scale, quiet sound is untouched', async p => {
+    equal(await p.run(() => { const b = new AudioBuffer({ length: 48000, numberOfChannels: 2, sampleRate: 48000 }), x = b.getChannelData(0); for (let i = 0; i < 48000; i++) x[i] = (i > 20000 && i < 24000 ? 1.8 : 0.3) * Math.sin(i / 8);
+      const q = x[1000]; limit(b); let m = 0; for (const v of x) m = Math.max(m, Math.abs(v)); return [m <= 0.961, m > 0.9, x[1000] === q]; }), [true, true, true]);
+  });
+  test('soft terrain in the far north only', async p => {
+    equal(await p.run(async () => { const gpx = lat => new File([`<gpx><trk><trkseg>${[0, 1, 2, 3].map(i => `<trkpt lat="${lat + i / 100}" lon="-17"><ele>5</ele></trkpt>`).join('')}</trkseg></trk></gpx>`], lat + '.gpx');
+      const z = () => map.getSource('terrainDEM').serialize().maxzoom, out = []; while (!map.getSource('terrainDEM')) await delay(50);
+      await loadFiles([gpx(66)]); activate(tracks.at(-1).id); out.push(z()); await loadFiles([gpx(45)]); activate(tracks.at(-1).id); out.push(z()); return out; }), [10, 14]);
+  });
   test('without the libraries, the page explains itself', async p => {
     ok((await p.run(() => document.body.textContent)).includes('cannot start'), 'no message');
   }, { at: '/nolib/', errors: true });
