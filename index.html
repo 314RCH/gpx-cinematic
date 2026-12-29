@@ -3995,7 +3995,7 @@ function daySigs(){
   const data = buildProjectData(), set = data.settings, look = id => PER_DAY().includes(id) || ['units', 'videoLang'].includes(id);
   return new Map(tracks.map((e, i) => {
     const { gpx, media, mediaFolder, info, exported, own, wait, voice, script, ...t } = data.tracks[i];
-    const m = media.map(x => [x.name, x.extra, x.lat, x.lon, x.include, x.pass, x.segs, x.xd, x.ord, x.reel, x.crop, x.dur, x.cap]).filter(x => x.slice(2).some(v => v != null)).map(x => JSON.stringify(x)).sort();
+    const m = media.map(choiceSig).filter(Boolean).sort();
     const s = {}; for (const id of Object.keys(set).filter(look)) s[id] = own && id in own ? own[id] : set[id];
     return [e, fnv(JSON.stringify([gpx.content.length, t, m, s, voice, (e.voice && e.voice.items.length)]))];
   }));
@@ -4259,13 +4259,7 @@ function setScope(id, day){
    Without this, re-saving a project without reloading every folder
    erased the hand-placed positions of the tracks not reloaded. */
 function mediaMetaForSave(t){
-  const loaded = t.media.map(p => ({ key:p.key, name:p.name, kind:p.kind, manual:p.manual,
-                                     lat:p.manual ? p.lat : null, lon:p.manual ? p.lon : null, include:p.include ?? null,
-                                     pass:p.passD ?? null,
-                                     segs: p.kind === 'video' ? SEGS_OUT(p) : null, xd: p.kind === 'video' ? (p.xd ?? null) : null,
-                                     ord: Number.isFinite(p.ord) ? p.ord : null,
-                                     reel: p.reel ?? null, ar: Number.isFinite(p.ar) && p.arM ? Math.round(p.ar*1e4)/1e4 : null,
-                                     crop: p.crop ?? null, dur: p.dur ?? null, vol: p.vol ?? null, cap: p.caption ?? null, extra: p.extra ?? null, shot: shotOf(p) }));
+  const loaded = t.media.map(p => ({ key:p.key, name:p.name, kind:p.kind, ...mediaChoices(p), extra:p.extra ?? null }));
   // a reloaded file replaces the old entry with the same name (even if its key
   // changed: edited file, modified date…) — no duplicates piling up
   const keys = new Set(loaded.map(m => m.key)), names = new Map();
@@ -4960,31 +4954,55 @@ const photoKey = f => `${f.name}|${f.size}|${f.lastModified}`;
 /* When it was shot, by the camera's own clock: tells apart two files of the same name. */
 const shotOf = p => p.shot ?? p.wall ?? p.utc ?? null;
 const sameShot = (a, b) => a == null || b == null || a === b;
+/* What the user decides about a photo or a video, besides its position: the one
+   list used by the browser's memory, the project, the safety copy, the mark
+   “changed since its export” and undo. A new choice is added here and nowhere
+   else. `prop`: its name on the loaded media, when it is not the saved one;
+   `ok`: a valid value; `write`, `read`: to and from the file; `clip`: videos
+   only; `added`: came after the first exports were marked (see choiceSig). */
+const isNum = Number.isFinite, isBool = v => typeof v === 'boolean';
+const MEDIA_CHOICES = {
+  include:{ ok:isBool },                               // opens in the video
+  pass:{ prop:'passD', ok:isNum },                     // which pass of the track
+  segs:{ clip:true, ok:v => Array.isArray(v) && v.length > 0, write:(v, p) => SEGS_OUT(p),
+         read:v => v.map(([a, b, tr]) => ({ a:+a || 0, b:+b || 1e9, tr:tr || 'fade' })) },
+  xd:{ clip:true, ok:isNum },                          // length of the transitions
+  ord:{ ok:isNum },                                    // rank inside a stop
+  reel:{ ok:isBool },                                  // in the strip
+  crop:{ ok:v => Array.isArray(v) && v.length === 4 && v.every(isNum) && v[2] > 0 && v[3] > 0 },
+  dur:{ ok:isNum },
+  cap:{ prop:'caption', ok:v => !!v, read:String },
+  vol:{ ok:isNum, added:true },
+};
+/* The choices of a loaded media item, or of a saved entry, as they are saved. */
+function mediaChoices(p){
+  const o = { manual:!!p.manual, lat:p.manual ? p.lat : null, lon:p.manual ? p.lon : null };
+  for (const k in MEDIA_CHOICES){
+    const c = MEDIA_CHOICES[k], v = p[c.prop || k] ?? p[k] ?? null;
+    o[k] = v === null || (c.clip && p.kind === 'photo') ? null : c.write ? c.write(v, p) : v;
+  }
+  o.ar = isNum(p.ar) && (p.arM || p.arM === undefined && !p.file) ? Math.round(p.ar*1e4)/1e4 : null;
+  o.shot = shotOf(p);
+  return o;
+}
+/* Saved choices in one line, '' if there is none: to compare two states. */
+function choiceSig(m){
+  const v = [m.manual ? m.lat : null, m.manual ? m.lon : null], more = {};
+  for (const k in MEDIA_CHOICES) if (!MEDIA_CHOICES[k].added) v.push(m[k] ?? null); else if (m[k] != null) more[k] = m[k];
+  if (Object.keys(more).length) v.push(more);
+  return v.some(x => x !== null) ? JSON.stringify([m.name, m.extra, ...v]) : '';
+}
 function readPhotoMemo(){ try { return JSON.parse(localStorage.getItem(PHOTO_MEMO) || '{}'); } catch(e){ return {}; } }
 function writePhotoMemo(entries){
   const m = readPhotoMemo();
-  for (const e of entries) m[e.key] = { manual:!!e.manual, lat:e.manual ? e.lat : null, lon:e.manual ? e.lon : null, include:e.include ?? null,
-                                         pass: e.passD ?? e.pass ?? null,
-                                         segs: e.kind === 'video' ? SEGS_OUT(e) : (e.segs ?? null), xd: e.xd ?? null, ord: Number.isFinite(e.ord) ? e.ord : null,
-                                         reel: e.reel ?? null, ar: Number.isFinite(e.ar) && e.arM ? Math.round(e.ar*1e4)/1e4 : null,
-                                         crop: e.crop ?? null, dur: e.dur ?? null, vol: e.vol ?? null, cap: e.caption ?? e.cap ?? null, shot: shotOf(e),
-                                         tin: e.tin ?? null, tout: e.tout ?? null };   // trim from an older project
+  for (const e of entries) m[e.key] = { ...mediaChoices(e), tin:e.tin ?? null, tout:e.tout ?? null };   // trim from an older project
   try { localStorage.setItem(PHOTO_MEMO, JSON.stringify(m)); } catch(e){}
 }
 function applyPhotoMeta(p, m){
   if (!m) return;
   if (m.manual && Number.isFinite(m.lat) && Number.isFinite(m.lon)){ p.lat = m.lat; p.lon = m.lon; p.manual = true; }
-  if (typeof m.include === 'boolean') p.include = m.include;
-  if (Number.isFinite(m.pass)) p.passD = m.pass;
-  if (Array.isArray(m.segs) && m.segs.length) p.segs = m.segs.map(([a, b, tr]) => ({ a:+a || 0, b:+b || 1e9, tr:tr || 'fade' }));
-  else if (Number.isFinite(m.tin) || Number.isFinite(m.tout)) p.segs = [{ a:m.tin ?? 0, b:m.tout ?? 1e9 }];   // old in/out trim
-  if (Number.isFinite(m.xd)) p.xd = m.xd;
-  if (Number.isFinite(m.ord)) p.ord = m.ord;
-  if (typeof m.reel === 'boolean') p.reel = m.reel;
-  if (Array.isArray(m.crop) && m.crop.length === 4 && m.crop.every(Number.isFinite) && m.crop[2] > 0 && m.crop[3] > 0) p.crop = m.crop;
-  if (Number.isFinite(m.dur)) p.dur = m.dur;
-  if (Number.isFinite(m.vol)) p.vol = m.vol;
-  if (m.cap) p.caption = String(m.cap);
+  for (const k in MEDIA_CHOICES){ const c = MEDIA_CHOICES[k]; if (c.ok(m[k])) p[c.prop || k] = c.read ? c.read(m[k]) : m[k]; }
+  if (!p.segs && (Number.isFinite(m.tin) || Number.isFinite(m.tout))) p.segs = [{ a:m.tin ?? 0, b:m.tout ?? 1e9 }];   // old in/out trim
   if (Number.isFinite(m.ar) && m.ar > 0.05 && m.ar < 20){ p.ar = m.ar; p.arM = true; }   // measured once, kept
 }
 function SEGS_OUT(p){ return (p.segs && p.segs.length ? p.segs.map(g => Array.isArray(g) ? g : [Math.round(g.a*1000)/1000, Math.round(Math.min(g.b, p.duration || g.b)*1000)/1000, g.tr || null]) : null); }
@@ -7852,7 +7870,6 @@ const Keep = (() => {
 
   /* What the user decided, and nothing else: files found again or not, measured
      proportions and the active track are no change. */
-  const chosen = m => [m.manual ? [m.lat, m.lon] : null, m.include, m.pass, m.segs, m.xd, m.ord, m.reel, m.crop, m.dur, m.cap].map(x => x ?? null);
   const hashes = new Map();                             // GPX text → short name, worked out once
   function gpxId(g){
     let h = hashes.get(g.content);
@@ -7864,7 +7881,7 @@ const Keep = (() => {
     const { savedAt, active, name, removed, tracks:ts, settings, ...rest } = data, { title, subtitle, dur, ...set } = settings;   // those three belong to the track
     return JSON.stringify([rest, set, ts.map(t => { const { gpx, media, mediaFolder, music, voice, script, info, ...o } = t;
       return [gpxId(gpx), o, plain(music), plain(voice), script && script.items.map(({ path, ...p }) => p),
-              media.map(m => [m.name, m.extra || '', chosen(m)]).filter(x => x[2].some(v => v !== null)).map(x => JSON.stringify(x)).sort()]; })]);
+              media.map(m => choiceSig({ ...m, extra:m.extra || '' })).filter(Boolean).sort()]; })]);
   }
   const sigNow = () => signature(buildProjectData());
   const dirty = () => !off && tracks.length > 0 && sigNow() !== cleanSig;
@@ -9750,7 +9767,7 @@ const renderTextPanel = TextTab.render;
    generated voice is not undone, and a restored track finds its files again.
    A text being typed is left to the undo of its own field. */
 const Undo = (() => {
-  const MAX = 200, media = ['include','reel','ord','manual','passD','proposal','crop','segs','xd','dur','vol','caption'];
+  const MAX = 200, media = ['manual', 'proposal', ...Object.keys(MEDIA_CHOICES).map(k => MEDIA_CHOICES[k].prop || k)];
   const pick = (o, keys) => { const r = {}; for (const k of keys) r[k] = o[k] ?? null; return r; };
   /* The lists of a track: where they are, what is kept of an item. `files`: new
      items come from a loaded file, not from a decision. */

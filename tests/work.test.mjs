@@ -100,4 +100,22 @@ export default ({ test, equal, ok }) => {
     await saved(p);
     equal(await p.run(async () => { T.note('x'); T.answer = false; const f = new File([JSON.stringify(await T.file())], 'x.json'); await loadFiles([f]); const a = [curNotes().length, !!projectDir, T.asked.length]; await T.open(); return [...a, curNotes().length, T.asked.length]; }), [1, true, 1, 1, 2]);
   });
+
+  test('each choice about a photo or a clip is noticed, saved, restored and undone', async p => {
+    await p.run(async () => { await T.trip(); await T.open(); T.day('galibier'); await saveProjectFlow(); });
+    equal(await p.run(async () => {
+      const give = { include: false, pass: 1234, segs: [{ a: 1, b: 2, tr: 'fade' }], xd: 0.5, ord: 0, reel: false, crop: [10, 10, 50, 50], dur: 7, cap: 'Hello', vol: 0 }, bad = [];
+      const x = () => photos[0], show = v => JSON.stringify(v);
+      for (const k in MEDIA_CHOICES) {
+        if (!(k in give)) { bad.push(k + ': no value in this test'); continue; }
+        const c = MEDIA_CHOICES[k], prop = c.prop || k; x().kind = c.clip ? 'video' : 'photo'; Keep.clean(); Undo.reset();
+        const sig = daySigs().get(activeEntry()), before = x()[prop] ?? null; x()[prop] = give[k];
+        if (!Keep.dirty()) bad.push(k + ': not noticed'); if (daySigs().get(activeEntry()) === sig) bad.push(k + ': day not marked as changed');
+        const project = buildProjectData().tracks[tracks.indexOf(activeEntry())].media.find(m => m.key === x().key); writePhotoMemo([x()]);
+        for (const from of [project, readPhotoMemo()[x().key]]) { const q = {}; applyPhotoMeta(q, JSON.parse(show(from))); if (show(q[prop]) !== show(give[k])) bad.push(k + ': read back as ' + show(q[prop])); }
+        Undo.check(); Undo.undo(); if (show(x()[prop] ?? null) !== show(before)) bad.push(k + ': not undone');
+        x()[prop] = before; x().kind = 'photo';
+      }
+      return bad; }), []);
+  });
 };
