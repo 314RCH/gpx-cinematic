@@ -594,7 +594,9 @@ replay/
 - **Removing a track** (×): asks first; a removed track is not picked up again
   from the folder. To have it back, drop its GPX file onto the page.
 - **Missing sound file**: its settings and its place are kept until the file is
-  back, or until **Forget it** is clicked in the 🎵 Soundtrack tab.
+  back, or until **Forget it** is clicked under the list of songs or of comments.
+  After a clean-up of the folder, **Remove all … from the project** does it for
+  the whole day at once.
 - Contents: GPX tracks, titles, subtitles, durations, waypoints (name,
   exact location, color), start/finish, settings, active track, and for each
   media item its hand-placed location, its inclusion choice and, for a video,

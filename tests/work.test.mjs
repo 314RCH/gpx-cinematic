@@ -90,6 +90,16 @@ export default ({ test, equal, ok }) => {
       return [seen, listed, curMusic().items.map(i => i.name + i.vol), curVoice().items.map(i => [i.name, i.d, i.vol])]; }), [true, 2, ['3.wav1', '1.wav0.3', '2.wav1'], [['a.wav', null, 1], ['b.wav', 2000, .5]]]);
   });
 
+  test('sounds deleted on purpose leave the project in one click', async p => {
+    equal(await p.run(async () => {
+      const d = await T.trip(), put = async (k, ns) => { const m = await (await d.getDirectoryHandle(k, { create: true })).getDirectoryHandle('galibier', { create: true }); for (const n of ns) await T.put(m, n, T.wav()); return m; };
+      await put('music', ['1.wav']); const v = await put('audio', ['a.wav', 'b.wav']); await T.open(); T.day('galibier'); await saveProjectFlow();
+      await v.removeEntry('a.wav'); await v.removeEntry('b.wav'); await T.open(); T.day('galibier'); setTab('text'); await delay(100); const empty = document.querySelectorAll('#vList .mnote').length; await (await d.getDirectoryHandle('audio')).removeEntry('galibier'); await T.open(); T.day('galibier'); setTab('text'); await delay(100);
+      const names = async () => (await T.file()).tracks.find(t => t.gpx.filename === 'galibier.gpx').voice.items.length, info = () => document.querySelector('#voiceInfo').textContent, out = [empty, info().includes('without their file'), Keep.dirty()];
+      T.answer = false; document.querySelector('#vList .forgetAll').click(); out.push(curVoice().saved.length); T.answer = true; document.querySelector('#vList .forgetAll').click();
+      out.push(curVoice().saved.length, Keep.dirty(), document.querySelectorAll('#vList .mnote').length); await saveProjectFlow(); await T.open(); T.day('galibier'); return [...out, await names(), info(), curMusic().items.length]; }), [3, true, false, 2, 0, true, 0, 0, 'No voice comments yet.', 1]);
+  });
+
   test('a removed track stays out, until added again', async p => {
     await saved(p);
     equal(await p.run(async () => { T.answer = false; const t = tracks.find(t => t.gpxName.startsWith('tele')); removeTrack(t.id); const kept = tracks.length; T.answer = true; removeTrack(t.id); await saveProjectFlow(); await T.open(); const after = tracks.length;
