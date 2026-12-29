@@ -31,7 +31,7 @@ export default ({ test, equal, ok, sleep, ROOT }) => {
       for (const [k, v] of Object.entries({ dur: 20, intro: 0, outro: 0, fps: 30 })) document.querySelector('#' + k).value = v; for (const k of ['showMinimap', 'prefetchExport', 'terrain']) document.querySelector('#' + k).checked = false;
       rememberTrackFields(); rebuildMotion(); TL.total = 0.5; waitIdle = async () => {}; mapIsBlank = () => false;    // the map is not what is tested here
       await loadMusic(activeEntry(), [new File([T.wav(3)], 'm.wav')], null, 'm');
-      let out = null; const real = download; download = (b, n) => { out = { b, n }; }; await exportVideo(); download = real; if (!out) return document.querySelector('#toast').textContent;
+      let out = null; const real = download; download = (b, n) => { out = { b, n }; }; await exportVideo({ file: null }); download = real; if (!out) return document.querySelector('#toast').textContent;
       const s = new TextDecoder('latin1').decode(await out.b.arrayBuffer()); return [out.n.endsWith('.mp4') || out.n.endsWith('.webm'), out.b.size > 5000, s.includes('vide') || s.includes('matroska') || s.includes('webm'), exporting, /mp4a|Opus|A_OPUS/.test(s)]; });
     equal(r, [true, true, true, false, true]);
   });

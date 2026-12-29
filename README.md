@@ -760,6 +760,10 @@ frame-by-frame export is identical to the preview.
 - **Pace**: constant speed, or following the GPX timestamps
   (stops are then visible).
 - **3D terrain**: elevation from Terrarium tiles (Mapzen/AWS).
+- **Terrain detail**: *Auto* uses soft relief north of 60°N (Iceland, Norway…)
+  and fine relief elsewhere. In the far north the fine tiles mix two surveys
+  about 65 m apart, which made the ground and the camera jump. *Fine* and
+  *Soft* force one or the other.
 
 ## Export
 
