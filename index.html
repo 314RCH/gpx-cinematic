@@ -198,6 +198,8 @@ body.tab-places #play,body.tab-places #mute{display:none}
 #mediaLane .lab{position:absolute;bottom:42px;transform:translateX(-50%);z-index:20;background:#1a2130f0;color:#fff;font-size:12px;padding:4px 9px;border-radius:6px;white-space:nowrap;pointer-events:none}
 #clock{font-variant-numeric:tabular-nums;font-size:12px;color:var(--muted);min-width:96px;text-align:right}
 #phase{font-size:11px;color:var(--muted);min-width:64px;text-transform:uppercase;letter-spacing:.06em}
+#undoBtns{display:inline-flex;gap:4px}
+#undoBtns button{padding:6px 10px;font-size:15px;line-height:1}
 #tabs{display:flex;flex-wrap:wrap;gap:6px;flex:0 0 auto}
 .tab{padding:7px 14px;border-radius:8px 8px 8px 8px;font-size:12.5px;color:var(--muted)}
 .tab.on{background:var(--sel);border-color:var(--selLine);color:var(--txt)}
@@ -444,6 +446,7 @@ body.tab-text #textCol{display:flex}
   <h1>GPX Cinematic</h1>
   <button id="openProject" title="Choose the project folder: the .gpxcine.json file and the photo/video folders are found automatically">📂 Open</button>
   <button id="saveProject" title="Save the project (⌘S)">💾 Save</button>
+  <span id="undoBtns"><button id="undoBtn" title="Undo (⌘Z)" disabled>↶</button><button id="redoBtn" title="Redo (⇧⌘Z)" disabled>↷</button></span>
   <button id="reopenProject"></button>
   <p id="projectInfo">No project open</p>
   <input type="file" id="projectFile" accept=".json,.gpx,application/json" multiple hidden>
@@ -483,7 +486,6 @@ body.tab-text #textCol{display:flex}
           <optgroup label="Photos"><option value="photo keep">Keep all the photos</option><option value="photo strip">Strip only, all the photos</option><option value="photo out">Leave out all the photos</option></optgroup>
           <optgroup label="Videos"><option value="video keep">Keep all the videos</option><option value="video strip">Strip only, all the videos</option><option value="video out">Leave out all the videos</option></optgroup>
         </select>
-        <button id="chUndo" title="⌘Z">Undo</button>
         <div id="chOpts" hidden>
           <button id="openPhotos">📁 Active track folder</button>
           <button id="clearPhotos">Remove</button>
@@ -840,6 +842,15 @@ function bearingDeg(a, b){
 function lerpAngle(a, b, t){
   let d = ((b-a+540)%360)-180;
   return (a + d*t + 360)%360;
+}
+/* Texts of the interface: English in the code, translated by the table I18N.
+   tr`…${x}…` or tr('…'); without a translation, the English text is shown. */
+const I18N = { fr:{} };
+let uiLang = 'en';
+function tr(s, ...v){
+  const key = typeof s === 'string' ? s : s.reduce((a, x, i) => a + `{${i-1}}` + x);
+  const t = (I18N[uiLang] || {})[key] ?? key;
+  return v.length ? t.replace(/\{(\d)\}/g, (m, i) => v[i] ?? '') : t;
 }
 const fmt = (n,d=0) => new Intl.NumberFormat('en-GB',{minimumFractionDigits:d,maximumFractionDigits:d}).format(n);
 function mmss(s){ s=Math.max(0,s); const m=Math.floor(s/60); return m+':'+String(Math.floor(s%60)).padStart(2,'0'); }
@@ -3533,10 +3544,7 @@ function activate(id){
   setPlaying(false);
   pauseAllVideos();
   activeId = id; track = e.track; waypoints = e.waypoints; photos = e.media;
-  $('#title').value = e.title;         $('#subtitle').value = e.subtitle;
-  $('#endSubtitle').value = e.endSubtitle || '';
-  $('#dur').value = e.dur;
-  $('#startName').value = e.startName; $('#endName').value = e.endName;
+  fillTrackFields(e);
   syncLabels(); rebuildMotion();
   lastDoneIdx=-1; invalidateOverview(); curT=0;
   mini = null; scheduleMinimap();
@@ -3569,7 +3577,7 @@ function removeTrack(id){
   if (i < 0) return;
   const gone = tracks[i];
   if (!confirm(`Remove “${gone.title || gone.gpxName}” from the project? Its places, notes and choices go with it. Your files stay on the computer.`)) return;
-  pauseAllVideos();
+  pauseAllVideos();                                    // its files stay in memory: Undo can bring it back
   tracks.splice(i, 1);
   Keep.trackRemoved(gone);
   if (id !== activeId){ pushRoute(); renderTrackList(); renderPreview(); return; }
@@ -3577,6 +3585,10 @@ function removeTrack(id){
   else clearActive();
 }
 /* Per-track fields are copied into its entry on every edit. */
+const TRACK_FIELDS = ['title', 'subtitle', 'endSubtitle', 'dur', 'startName', 'endName'];
+function fillTrackFields(e){
+  for (const k of TRACK_FIELDS) $('#' + k).value = e[k] ?? '';
+}
 function rememberTrackFields(){
   const e = activeEntry(); if (!e) return;
   e.title = $('#title').value;          e.subtitle = $('#subtitle').value;
@@ -5656,14 +5668,12 @@ function proposePhotoPositions(){
 }
 function acceptProposals(list){
   list = list.filter(p => p.proposal);
-  if (tab === 'choose') ChooseTab.remember(list);
   for (const p of list){ p.lat = p.proposal.lat; p.lon = p.proposal.lon; p.manual = true; p.proposal = null; p.est = null; }
   writePhotoMemo(list);
   refreshPhotos();
   toast(`${list.length} position(s) accepted`);
 }
 function rejectProposals(list){
-  if (tab === 'choose') ChooseTab.remember(list);
   list.forEach(p => { p.proposal = null; });
   renderPhotoStrip(); refreshPhotoMarkers();
 }
@@ -5671,7 +5681,6 @@ function rejectProposals(list){
 /* Revert to the GPS position of a photo that had been placed by hand. */
 function useGps(list){
   list = list.filter(p => p.exifGeo);
-  if (tab === 'choose') ChooseTab.remember(list);
   for (const p of list){ p.lat = p.exifLat; p.lon = p.exifLon; p.manual = false; }
   writePhotoMemo(list);
   refreshPhotos();
@@ -5723,19 +5732,6 @@ function refreshPhotos(){
    `picked`: the medium that key P places; after each one the next in the
    list is picked, so a whole series is placed in a single playback. */
 var picked = null, dragMedia = null, laneDirty = true, laneDrag = null;
-const placeUndo = [];
-function rememberPlace(p){
-  placeUndo.push({ p, lat:p.lat, lon:p.lon, manual:p.manual, est:p.est, passD:p.passD ?? null, proposal:p.proposal });
-  if (placeUndo.length > 50) placeUndo.shift();
-}
-function undoPlace(){
-  let u; do u = placeUndo.pop(); while (u && !photos.includes(u.p));
-  if (!u){ toast('Nothing to undo.'); return; }
-  const p = u.p;
-  Object.assign(p, { lat:u.est ? null : u.lat, lon:u.est ? null : u.lon, est:null, manual:u.manual, passD:u.passD, proposal:u.proposal });
-  writePhotoMemo([p]); refreshPhotos(); flashPhoto(p);
-  toast(`“${p.name}” is back where it was`);
-}
 function pickMedia(p){
   picked = p;
   for (const el of $$('#mediaLane .m')) el.classList.toggle('sel', !!p && el.dataset.key === p.key);
@@ -5842,7 +5838,6 @@ function setupMediaDrop(){
 }
 
 function placePhoto(p, lon, lat, quiet, d){
-  if (tab === 'choose') ChooseTab.remember([p]); else if (p.lat !== lat || p.lon !== lon) rememberPlace(p);
   if (d != null) p.passD = d;
   else if (p.passD != null && !trackPasses(track, lon, lat, Math.max(1, +$('#photoMaxDist').value || 200)).some(x => Math.abs(x.d - p.passD) < 500)) p.passD = null;   // moved away: that pass no longer applies
   p.lat = lat; p.lon = lon; p.manual = true; p.proposal = null; p.est = null;
@@ -6300,7 +6295,6 @@ const ClipSound = (() => {
 
 const ChooseTab = (() => {
   let cur = null, k = 0, cropping = false, drag = null, until = null, hover = null, aim = null, armed = true;
-  const hist = [];
   const mk = (t, o = {}, ...kids) => { const e = Object.assign(document.createElement(t), o); e.append(...kids); return e; };
   const btn = (t, f, title = '', on = false) => mk('button', { textContent:t, title, className:on ? 'on' : '', onclick:ev => { ev.currentTarget.blur(); f(); } });
   const vid = () => $('#chStage video');
@@ -6340,27 +6334,11 @@ const ChooseTab = (() => {
     return h;
   }
 
-  /* ---- changes, all undoable ---- */
-  const FIELDS = ['include','reel','ord','manual','passD','proposal','crop','segs','xd','dur','caption'];
-  const snap = p => { const s = { p, est:!!p.est, lat:p.est ? null : p.lat, lon:p.est ? null : p.lon }; for (const f of FIELDS) s[f] = p[f] ?? null; return structuredClone({ ...s, p:null }); };
+  /* ---- changes ---- */
   function change(list, fn){
-    remember(list); fn(); commit(list);
+    fn(); commit(list);
   }
-  const remember = list => { hist.push(list.map(p => [p, snap(p)])); if (hist.length > 100) hist.shift(); };
   function commit(list){ writePhotoMemo(list); reelDirty = true; refreshPhotos(); }
-  function undo(){
-    let h; do h = hist.pop(); while (h && !(h.undo ? h.entry === activeEntry() : h.every(([p]) => photos.includes(p))));
-    if (!h){ toast('Nothing to undo.'); return; }
-    if (h.undo){ h.undo(); return; }
-    for (const [p, s] of h){
-      const crop = JSON.stringify(p.crop ?? null) !== JSON.stringify(s.crop);
-      for (const f of FIELDS) p[f] = s[f];
-      p.lat = s.lat; p.lon = s.lon; p.est = null;
-      if (crop) cropChanged(p);
-    }
-    commit(h.map(x => x[0]));
-  }
-
   /* ---- sorting ---- */
   function decide(p, what){
     if (!p || p.bad || place(p) === what) return;
@@ -6496,22 +6474,18 @@ const ChooseTab = (() => {
     const q = s.places[0]?.q, e = activeEntry();
     if (!e || v === (q?.name || '')) return;
     if (!v){ toast('To remove a place, delete it in the 📍 Places & roads tab.'); placesChanged(); return; }
-    const h = [], after = placesMoved;
-    const others = q ? stops.filter(x => x !== s && x.places.some(y => y.q === q)) : [], added = [];
+    const others = q ? stops.filter(x => x !== s && x.places.some(y => y.q === q)) : [];
     e.pois = e.pois || [];
-    const sign = (x, name, like) => { const c = like?.bg ? like : POI_TYPES.viewpoint, p = { lon:x.at.lon, lat:x.at.lat, name, type:like?.type || 'viewpoint', bg:c.bg, fg:c.fg }; e.pois.push(p); added.push(p); };
-    const drop = () => { for (const p of added){ const i = e.pois.indexOf(p); if (i >= 0) e.pois.splice(i, 1); } };
+    const sign = (x, name, like) => { const c = like?.bg ? like : POI_TYPES.viewpoint; e.pois.push({ lon:x.at.lon, lat:x.at.lat, name, type:like?.type || 'viewpoint', bg:c.bg, fg:c.fg }); };
     if (q && !s.borrows && (!others.length || s.places[0].m < OWN)){
-      const w = q.src, old = w.name, set = n => { w.name = n; if (w.kind){ endpointInput(w.kind).value = n; rememberTrackFields(); } };
+      const w = q.src, set = n => { w.name = n; if (w.kind){ endpointInput(w.kind).value = n; rememberTrackFields(); } };
       for (const x of others) sign(x, q.name, w);
-      h.undo = () => { drop(); set(old); after(); }; set(v); after();
+      set(v); placesMoved();
       if (others.length) toast(`Stop ${others.map(x => x.n).join(', ')} keeps the name “${q.name}”, with its own sign.`);
     } else {
       sign(s, v);
-      h.undo = () => { drop(); after(); };
-      after(); toast(`“${v}” added to the places: its sign also shows on the map of the video.`);
+      placesMoved(); toast(`“${v}” added to the places: its sign also shows on the map of the video.`);
     }
-    h.entry = e; hist.push(h); if (hist.length > 100) hist.shift();
   }
   function stopHead(s, stops, km){
     const i = mk('input', { type:'text', className:'chName', value:s.names[0] || '', placeholder:'Name this stop', title:'Name of this stop: it is also a place of the Places & roads tab', spellcheck:false });
@@ -6570,7 +6544,6 @@ const ChooseTab = (() => {
     box.scrollTop = y;
     const at = photoPlan.reduce((s, e) => s + e.t1 - e.t0, 0);
     $('#chInfo').textContent = track ? `Video ${mmss(TL.total)}, ${mmss(at)} of it on photos and videos` : '';
-    $('#chUndo').disabled = !hist.length;
     const wait = extraWaiting(); $('#chAgain').hidden = !wait; $('#chAgain').textContent = wait ? `↻ Reload “${wait.name}”` : '';
     if (!cur && photos.length) return show(groups[0]?.[0] || sort[0] || photos[0]);
     controls(); drawStops(groups); markCur(false);
@@ -6829,7 +6802,6 @@ const ChooseTab = (() => {
   function thumb(p){ const im = document.querySelector(`#chList .cc[data-key="${CSS.escape(p.key)}"] img`); if (im && p.thumb) im.src = p.thumb; }
 
   function init(){
-    $('#chUndo').onclick = undo;
     $('#chBulk').onchange = e => { const [kind, what] = e.target.value.split(' '); e.target.value = ''; e.target.blur(); if (what) decideAll(kind, what); };
     $('#chOptBtn').onclick = () => { $('#chOpts').hidden = !$('#chOpts').hidden; $('#chOptBtn').classList.toggle('on', !$('#chOpts').hidden); };
     $('#chAdd').onclick = addSource;
@@ -6851,8 +6823,7 @@ const ChooseTab = (() => {
       if (tab !== 'choose' || exporting) return;
       const el = document.activeElement, key = e.key.toLowerCase(), stop = () => { e.preventDefault(); e.stopImmediatePropagation(); };
       if (/^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName) && !(el.type === 'checkbox' && e.code !== 'Space')){ if (key === 's' && (e.metaKey || e.ctrlKey)) el.blur(); return; }
-      if (e.metaKey || e.ctrlKey){ if (key === 'z' && !e.shiftKey){ stop(); undo(); } return; }
-      if (e.altKey) return;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.key === 'Escape' && cropping){ stop(); crop(false); return; }
       if (e.code === 'Space'){ stop(); const v = vid(); if (v && !cropping) v.paused ? play() : v.pause(); return; }
       if (e.key === 'Enter' && el.classList.contains('cc')){ stop(); el.click(); return; }
@@ -6869,7 +6840,7 @@ const ChooseTab = (() => {
       else if (',;.'.includes(key)){ stop(); step(key === ',' ? -.1 : .1); }
     }, true);
   }
-  return { init, render, enter, leave, thumb, show, remember, dropOnMap, mapFor, is:p => p === cur, placesChanged, badges };
+  return { init, render, enter, leave, thumb, show, dropOnMap, mapFor, is:p => p === cur, placesChanged, badges };
 })();
 
 /* ---- photos kept elsewhere, sorted by day ----
@@ -6984,7 +6955,6 @@ function passInfo(p){
 }
 function swapPass(p){
   const info = passInfo(p); if (!info) return;
-  if (tab === 'choose') ChooseTab.remember([p]);
   p.passD = info.ps[(info.i + 1) % info.ps.length].d;
   writePhotoMemo([p]); refreshPhotos();
   toast(`“${p.name}”: pass at km ${fmt(U.dist(p.passD).v, 1)}`);
@@ -9094,6 +9064,189 @@ const renderTextPanel = TextTab.render;
 
 <script>
 /* ======================================================================== */
+/*  UNDO AND REDO                                                           */
+/* ======================================================================== */
+/* One history for the whole application. Nothing has to announce its changes:
+   after each action of the user, the project is compared with its last known
+   state, part by part (texts, places, roads, media…), and what differs becomes
+   one step. Files are never part of a step: loading photos, music or a
+   generated voice is not undone, and a restored track finds its files again.
+   A text being typed is left to the undo of its own field. */
+const Undo = (() => {
+  const MAX = 200, media = ['include','reel','ord','manual','passD','proposal','crop','segs','xd','dur','caption'];
+  const pick = (o, keys) => { const r = {}; for (const k of keys) r[k] = o[k] ?? null; return r; };
+  /* The lists of a track: where they are, what is kept of an item. `files`: new
+     items come from a loaded file, not from a decision. */
+  const LISTS = {
+    waypoints:{ name:'places', get:e => e.waypoints, of:w => pick(w, ['name','d','lat','lon','kind','color']) },
+    roads:{ name:'roads', get:e => e.roads || (e.roads = []), of:r => pick(r, ['name','d','lat','lon','color']) },
+    pois:{ name:'places', get:e => e.pois || (e.pois = []), of:q => pick(q, ['name','lat','lon','type','bg','fg']) },
+    notes:{ name:'notes', get:e => e.notes || (e.notes = []), of:n => pick(n, ['d','lat','lon','style','title','text','dur']) },
+    media:{ name:'photos and videos', files:true, get:e => e.media, of:p => ({ ...pick(p, media), lat:p.est ? null : p.lat, lon:p.est ? null : p.lon }) },
+    music:{ name:'music', files:true, get:e => e.music ? e.music.items : [], of:i => pick(i, ['on','vol','fin','fout']) },
+    voice:{ name:'voice', files:true, get:e => e.voice ? e.voice.items : [], of:i => pick(i, ['on','vol','d','off','lat','lon']) },
+    script:{ name:'passages', files:true, get:e => e.script ? e.script.items : [], of:p => pick(p, ['text','d','off','lat','lon','on','vol','after']) },
+  };
+  const VALUES = {
+    texts:{ name:'titles and duration', of:e => pick(e, TRACK_FIELDS), put:(e, v) => Object.assign(e, v) },
+    mix:{ name:'sound settings', of:e => ({ m:e.music ? pick(e.music, ['vol','xfade','endFade','loop','extend']) : null, v:e.voice ? pick(e.voice, ['vol','duck','duckFade']) : null }),
+          put:(e, v) => { if (v.m && e.music) Object.assign(e.music, v.m); if (v.v && e.voice) Object.assign(e.voice, v.v); } },
+  };
+  const ids = new WeakMap(); let nextId = 1;
+  const idOf = o => ids.get(o) || (ids.set(o, nextId++), nextId - 1);
+  const settings = () => { const o = collectSettings(); for (const k of ['title', 'subtitle', 'dur']) delete o[k]; return o; };
+
+  let base = null, past = [], future = [], pressed = false, working = false;
+  function read(){
+    const s = { settings:JSON.stringify(settings()), tracks:[...tracks], project:{ projectBase, projectDir, projectFileHandle, projectFilePath }, of:new Map() };
+    for (const e of tracks){
+      const o = {};
+      for (const k in LISTS){ const L = LISTS[k].get(e); o[k] = { refs:[...L], json:L.map(x => JSON.stringify(LISTS[k].of(x))) }; o[k].sig = o[k].refs.map((r, i) => idOf(r) + o[k].json[i]).join('\n'); }
+      for (const k in VALUES) o[k] = { sig:JSON.stringify(VALUES[k].of(e)) };
+      s.of.set(e, o);
+    }
+    return s;
+  }
+  function reset(){ base = read(); past = []; future = []; buttons(); }
+  const busy = () => exporting || working || pressed || typing();
+  const typing = () => { const el = document.activeElement; return !!el && (el.tagName === 'TEXTAREA' || el.isContentEditable || el.tagName === 'INPUT' && /^(text|number|search|password|url|email)$/.test(el.type)); };
+
+  function check(){
+    if (!base || exporting || working) return;
+    const now = read(), old = base, step = [];
+    base = now;
+    const kept = old.tracks.filter(e => now.of.has(e));
+    if (now.tracks.length && !kept.length){ past = []; future = []; buttons(); return; }       // another project
+    if (now.settings !== old.settings) step.push({ part:'settings', a:old.settings, b:now.settings });
+    if (kept.length < old.tracks.length || (kept.length === now.tracks.length && kept.some((e, i) => now.tracks[i] !== e)))
+      step.push({ part:'tracks', a:old.tracks, b:now.tracks, pa:old.project, pb:now.project });
+    for (const e of kept){
+      const a = old.of.get(e), b = now.of.get(e);
+      for (const k in a) if (a[k].sig !== b[k].sig){
+        const L = LISTS[k];
+        if (L && L.files){
+          const had = new Set(a[k].refs), has = new Set(b[k].refs), more = b[k].refs.some(r => !had.has(r)), less = a[k].refs.some(r => !has.has(r));
+          if (k !== 'script' && (more || (less && k !== 'voice'))){ if (less) forget(e, k); continue; }           // files loaded or put aside
+        }
+        step.push({ part:k, e, a:a[k], b:b[k] });
+      }
+    }
+    if (!step.length) return;
+    step.at = activeId; step.time = Date.now();
+    const last = past[past.length-1];
+    if (last && !future.length && same(last, step) && step.time - last.time < 1500){           // one slider, several stops: one step
+      last.forEach((x, i) => { x.b = step[i].b; }); last.time = step.time;
+    } else { past.push(step); if (past.length > MAX) past.shift(); }
+    future = []; buttons();
+  }
+  const same = (x, y) => x.length === 1 && y.length === 1 && x[0].part === y[0].part && x[0].e === y[0].e && ['settings', 'texts', 'mix'].includes(x[0].part) && keyOf(x[0]) === keyOf(y[0]);
+  const keyOf = s => { const a = JSON.parse(s.part === 'settings' ? s.a : s.a.sig), b = JSON.parse(s.part === 'settings' ? s.b : s.b.sig); return Object.keys(b).filter(k => JSON.stringify(a[k]) !== JSON.stringify(b[k])).join(); };
+  function forget(e, k){
+    for (const H of [past, future]) for (let i = H.length - 1; i >= 0; i--){
+      const at = H[i].at, left = H[i].filter(s => !(s.e === e && s.part === k));
+      if (left.length < H[i].length){ if (left.length) H[i] = Object.assign(left, { at, time:0 }); else H.splice(i, 1); }
+    }
+  }
+
+  /* From state `from` to state `to`; what neither of them knows stays. */
+  function apply(s, to, from){
+    if (s.part === 'settings'){
+      const v = JSON.parse(to), w = JSON.parse(from), o = {}; for (const k in v) if (v[k] !== w[k]) o[k] = v[k];
+      applySettings(o); saveSettings(); return;
+    }
+    if (s.part === 'tracks'){
+      const add = tracks.filter(e => !to.includes(e) && !from.includes(e)), empty = !tracks.length;
+      tracks = [...to, ...add];
+      if (empty){ const p = to === s.a ? s.pa : s.pb; ({ projectBase, projectDir, projectFileHandle, projectFilePath } = p); }
+      return;
+    }
+    const { e, part:k } = s; if (!tracks.includes(e)) return;
+    if (VALUES[k]){
+      const v = JSON.parse(to.sig), w = JSON.parse(from.sig), o = {};
+      for (const x in v) if (JSON.stringify(v[x]) !== JSON.stringify(w[x])) o[x] = v[x];
+      VALUES[k].put(e, o); return;
+    }
+    const L = LISTS[k].get(e), was = new Map(from.refs.map((r, i) => [r, from.json[i]])), want = new Set(to.refs), cur = new Set(L);
+    const fixed = k === 'media' || k === 'music', touched = [];
+    to.refs.forEach((r, i) => {
+      if (was.get(r) === to.json[i] || (fixed && !cur.has(r))) return;
+      const v = JSON.parse(to.json[i]), crop = k === 'media' && JSON.stringify(r.crop ?? null) !== JSON.stringify(v.crop);
+      Object.assign(r, v);
+      if (k === 'media'){ r.est = null; if (crop) cropChanged(r); touched.push(r); }
+    });
+    if (k !== 'media') L.splice(0, L.length, ...to.refs.filter(r => !fixed || cur.has(r)), ...L.filter(r => !want.has(r) && !was.has(r)));
+    if (touched.length) writePhotoMemo(touched);
+    return touched;
+  }
+  function names(step){
+    const L = [...new Set(step.map(s => s.part === 'settings' ? 'settings' : s.part === 'tracks' ? 'days of the project' : (LISTS[s.part] || VALUES[s.part]).name))];
+    return L.map(x => tr(x)).join(', ');
+  }
+  function go(back){
+    if (exporting) return;
+    if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
+    if (back) check();
+    const from = back ? past : future, step = from.pop();
+    if (!step){ toast(back ? tr`Nothing to undo.` : tr`Nothing to redo.`); return; }
+    if (clickMode) setClickMode(null);
+    working = true;
+    try {
+      let shown = null;
+      for (const s of step){ const t = apply(s, back ? s.a : s.b, back ? s.b : s.a); if (t && t.length) shown = t; }
+      (back ? future : past).push(step);
+      const e = step.map(s => s.e).find(e => e && tracks.includes(e));
+      redraw(step, e, shown);
+      toast((back ? tr`Undone: ${names(step)}` : tr`Redone: ${names(step)}`) + (e && tracks.length > 1 ? ` · ${e.title || e.gpxName}` : ''));
+    } finally { working = false; base = read(); buttons(); }
+  }
+  function redraw(step, e, shown){
+    const days = step.some(s => s.part === 'tracks'), t = curT;
+    voiceVer++; wpTimesDirty = true; lastDoneIdx = -1; reelDirty = true;
+    if (!tracks.length){ clearActive(); updateProjectInfo(); return; }
+    const back = days && step.flatMap(s => s.part === 'tracks' ? tracks.filter(x => !(s.a.includes(x) && s.b.includes(x))) : [])[0];
+    const id = back ? back.id : e ? e.id : tracks.some(x => x.id === step.at) ? step.at : activeId;
+    if (id !== activeId || days || !track){ activate(tracks.some(x => x.id === id) ? id : tracks[0].id); updateProjectInfo(); }
+    else {
+      fillTrackFields(activeEntry()); syncLabels(); applyTrackWidth(); if (step.some(s => s.part === 'settings')) invalidateOverview();
+      pushRoute(); renderWpList(); renderRoadList(); renderNoteList(); showTrackInfo(); renderTrackList();
+      refreshPhotos(); curT = Math.min(t, TL.total);
+      if (editing){ refreshMarkers(); refreshPoiMarkers(); refreshRoadMarkers(); }
+      if (tab === 'music') renderMusicPanel();
+      if (tab === 'text') renderTextPanel();
+      renderPreview();
+    }
+    if (shown && shown.length === 1) flashPhoto(shown[0]);
+    musicRestart();
+  }
+  function buttons(){
+    const u = past[past.length-1], r = future[future.length-1];
+    $('#undoBtn').disabled = !u; $('#undoBtn').title = u ? tr`Undo: ${names(u)} (⌘Z)` : tr`Undo (⌘Z)`;
+    $('#redoBtn').disabled = !r; $('#redoBtn').title = r ? tr`Redo: ${names(r)} (⇧⌘Z)` : tr`Redo (⇧⌘Z)`;
+  }
+  let edited = null;                                   // the field being typed in: ⌘Z is its own as long as it has changed something
+  function init(){
+    addEventListener('input', e => { edited = e.target; }, true); addEventListener('focusin', () => { edited = null; }, true);
+    let t = 0; const soon = () => { clearTimeout(t); t = setTimeout(() => { if (!busy()) check(); }, 60); };
+    addEventListener('pointerdown', () => { pressed = true; }, true);
+    for (const n of ['pointerup', 'pointercancel', 'dragend', 'blur']) addEventListener(n, ev => { if (ev.type === 'blur' && ev.target !== window) return; pressed = false; soon(); }, true);
+    for (const n of ['click', 'keyup', 'drop', 'focusout']) addEventListener(n, soon, true);
+    addEventListener('change', () => setTimeout(() => { if (!pressed) check(); }, 60), true);       // a field just filled in, even if the next one is open
+    setInterval(() => { if (!busy() && !document.hidden) check(); }, 1500);          // what ends later: road detection, a folder being read
+    $('#undoBtn').onclick = () => go(true); $('#redoBtn').onclick = () => go(false);
+    document.addEventListener('keydown', e => {
+      if (!(e.metaKey || e.ctrlKey) || e.altKey || (typing() && edited === document.activeElement)) return;
+      const k = e.key.toLowerCase(), redo = k === 'y' && !e.metaKey || k === 'z' && e.shiftKey;
+      if (k !== 'z' && !redo) return;
+      e.preventDefault(); e.stopImmediatePropagation(); go(!redo);
+    }, true);
+    reset();
+  }
+  return { init, check, reset, undo:() => go(true), redo:() => go(false), get size(){ return [past.length, future.length]; }, get steps(){ return past; } };
+})();
+</script>
+
+<script>
+/* ======================================================================== */
 /*  INTERFACE                                                               */
 /* ======================================================================== */
 function syncLabels(){
@@ -9140,7 +9293,7 @@ $('#clearTracks').onclick = ()=>{
   if (Keep.dirty() ? !confirm('This project has changes that are not saved. Clear the list and lose them?')
                    : tracks.length > 1 && !confirm(`Remove the ${tracks.length} tracks from the list?`)) return;
   Keep.forget();
-  tracks.forEach(t => releaseMedia(t.media));
+  pauseAllVideos();
   tracks = []; projectBase = null; projectDir = null; projectFileHandle = null; projectFilePath = '';
   clearActive(); updateProjectInfo();
 };
@@ -9201,7 +9354,7 @@ document.addEventListener('keydown', e=>{
   if (e.code==='Space'){ e.preventDefault(); setPlaying(!playing); }
   if (e.code==='ArrowLeft'){ setPlaying(false); curT=Math.max(0,curT-1); renderPreview(); }
   if (e.code==='ArrowRight'){ setPlaying(false); curT=Math.min(TL.total,curT+1); renderPreview(); }
-  if (e.metaKey || e.ctrlKey){ if (e.key.toLowerCase() === 'z' && !e.shiftKey && !exporting && placeUndo.length){ e.preventDefault(); undoPlace(); } return; }
+  if (e.metaKey || e.ctrlKey) return;
   if (e.key.toLowerCase() === 'p' && !e.altKey && tab === 'video' && !e.repeat){
     if (picked && photos.includes(picked)) placeHere(picked); else toast('Click a photo of the strip above the time bar first.', true);
   }
@@ -9346,6 +9499,7 @@ renderPreview();
 window.addEventListener('beforeunload', e => { saveSettings(); Keep.leaving(e); });
 document.body.classList.add('tab-video'); setTab('track');      // first, choose the day
 Keep.start();
+Undo.init();
 autoReopen();
 </script>
 </body>
