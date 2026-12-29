@@ -162,7 +162,7 @@ body.tab-track #transport{display:none}
 #placeList input.wc.inh:hover,#roadList input.wc.inh:hover{opacity:.8}
 #placeList .rst,#roadList .rst{flex:0 0 auto;padding:2px 4px;line-height:1;font-size:13px;color:var(--muted);border-color:transparent;background:transparent}
 #placeList .rst:hover,#roadList .rst:hover{color:var(--txt)}
-#placeList select.ty{flex:0 0 auto;width:auto;margin:0;padding:2px 3px;font-size:13px}
+#placeList select.ty{flex:0 0 auto;width:108px;margin:0;padding:2px 3px;font-size:13px}
 #placeList .un{color:var(--muted);font-size:13px}
 #placeList .del{flex:0 0 auto;padding:3px 7px;line-height:1;color:var(--muted);border-color:transparent;background:transparent;font-size:15px}
 #placeList .del:hover{color:var(--err);background:#f871711a}
@@ -334,6 +334,8 @@ body.empty.tab-track #vpWrap{position:fixed;left:-20000px;top:0;width:960px;heig
 .poi-marker{padding:3px 8px;border-radius:7px;font:700 13px/1.3 system-ui;cursor:grab;
   border:2px solid currentColor;box-shadow:0 2px 8px #0009;white-space:nowrap;max-width:200px;overflow:hidden;text-overflow:ellipsis}
 .poi-marker:active{cursor:grabbing}
+.poi-marker.arrow{border:0;border-radius:3px;padding:5px 20px 5px 9px;clip-path:polygon(0 0,calc(100% - 13px) 0,100% 50%,calc(100% - 13px) 100%,0 100%)}
+.poi-marker.arrow.left{padding:5px 9px 5px 20px;clip-path:polygon(13px 0,100% 0,100% 100%,13px 100%,0 50%)}
 #placeList .go{flex:0 0 auto;width:auto;padding:2px 6px;color:var(--muted);border-color:transparent;background:transparent}
 .road-marker{padding:2px 6px;border-radius:6px;color:#111;font:700 13px/1.3 system-ui;cursor:grab;
   border:1.5px solid #ffffffd0;box-shadow:0 2px 6px #0009;white-space:nowrap;text-shadow:0 1px 0 #fff6}
@@ -604,7 +606,7 @@ body.tab-text #textCol{display:flex}
     </div>
     <ul id="placeList"></ul>
     <button id="wpToPoi" title="Every “Pin on track” becomes a sign, keeping its name and place" hidden></button>
-    <p class="hint">In the order of the route. A <b>sign</b> stands anywhere, on or off the track, for the whole video: Town, Road, Service and Viewpoint are ready-made colors, or pick your own. A <b>pin on track</b> lights up when the marker reaches it and has a tick on the elevation profile; its km can be typed. The <code>&lt;wpt&gt;</code> tags of the GPX arrive as pins. Drag a place on the map to move it. Empty the name of the start or the finish to hide it.</p>
+    <p class="hint">In the order of the route. A <b>sign</b> stands anywhere, on or off the track, for the whole video: Town, Road, Service and Viewpoint are ready-made colors, or pick your own. A <b>direction sign</b> is an arrow with your text: it points left or right on the screen, or, with 🎯, toward the road you click. A <b>pin on track</b> lights up when the marker reaches it and has a tick on the elevation profile; its km can be typed. The <code>&lt;wpt&gt;</code> tags of the GPX arrive as pins. Drag a place on the map to move it. Empty the name of the start or the finish to hide it.</p>
     </section>
   </details>
   <details class="pan" data-pan="roads" open>
@@ -1024,15 +1026,21 @@ function buildTrack(raw){
   // 4. constant-step resampling (basis of the animation)
   const nSeg  = clamp(Math.round(total/6), 400, 8000);      // 50 m a point for 400 km: bends are not cut
   const step  = total/nSeg;
-  const S = new Array(nSeg+1);
-  let j = 0;
-  for (let i=0;i<=nSeg;i++){
-    const d = Math.min(i*step, total);
-    while (j < pts.length-2 && pts[j+1].d < d) j++;
-    const a=pts[j], b=pts[j+1]||pts[j];
-    const f = b.d>a.d ? (d-a.d)/(b.d-a.d) : 0;
-    S[i] = { lon: lerp(a.lon,b.lon,f), lat: lerp(a.lat,b.lat,f), ele: lerp(a.ele,b.ele,f), d };
-  }
+  const cut = n => {
+    const S = new Array(n+1); let j = 0;
+    for (let i=0;i<=n;i++){
+      const d = Math.min(i*(total/n), total);
+      while (j < pts.length-2 && pts[j+1].d < d) j++;
+      const a=pts[j], b=pts[j+1]||pts[j];
+      const f = b.d>a.d ? (d-a.d)/(b.d-a.d) : 0;
+      S[i] = { lon: lerp(a.lon,b.lon,f), lat: lerp(a.lat,b.lat,f), ele: lerp(a.ele,b.ele,f), d };
+    }
+    return S;
+  };
+  const S = cut(nSeg);
+  // photos and places hold on to these points, always the same ones: a finer
+  // track must not change the order of photos taken almost at the same spot
+  const hooks = nSeg > 4000 ? cut(4000) : S;
 
   // 5. cumulative elevation gain (2 m threshold to filter GPS noise)
   const gainAt = new Float64Array(S.length);
@@ -1060,7 +1068,7 @@ function buildTrack(raw){
                 times[times.length-1].t > times[0].t;
 
   const tk = {
-    pts, samples:S, step, total, gain, gainAt, maxAt, hasEle,
+    pts, samples:S, hooks, step, total, gain, gainAt, maxAt, hasEle,
     timedPts: timed ? times : null,
     minEle, maxEle, timed,
     t0: timed ? times[0].t : null,
@@ -2755,6 +2763,53 @@ function drawPoiSpots(f){
   }
   ctx.restore();
 }
+const ARROW = 26;                                    // length of the point of a direction sign
+/* Outline of a direction sign, dir -1 or 1, inside the box given. */
+function arrowPath(x, y, w, h, r, dir){
+  const X = v => dir > 0 ? x + v : x + w - v, neck = w - ARROW, m = y + h/2;
+  ctx.beginPath(); ctx.moveTo(X(r), y);
+  ctx.arcTo(X(neck), y, X(w), m, r); ctx.arcTo(X(w), m, X(neck), y + h, r/2); ctx.arcTo(X(neck), y + h, X(0), y + h, r);
+  ctx.arcTo(X(0), y + h, X(0), y, r); ctx.arcTo(X(0), y, X(neck), y, r); ctx.closePath();
+}
+/* Angle on the screen, clockwise from the right, of the way from a sign to its
+   aim. Measured on a short piece of ground at the foot of the sign: the aim
+   itself may be behind the camera. */
+function aimAngle(poi, p){
+  const [lon, lat] = aimOf(poi), kx = Math.cos(poi.lat*D2R), dx = (lon - poi.lon)*kx, dy = lat - poi.lat, n = Math.hypot(dx, dy);
+  if (!(n > 1e-7)) return 0;
+  const len = 40*360/(512*2**map.getZoom());                 // some 40 pixels, in degrees of longitude
+  const q = map.project([poi.lon + dx/n*len, poi.lat + dy/n*len*kx]);
+  return Math.atan2(q.y - p.y, q.x - p.x);
+}
+/* A direction sign is fixed by its tail on a short post, and goes off the way it
+   points: outline (its four corners) for a turn of the board, tail at x, y. */
+const TAIL = 16;                                     // what goes past the post
+function boardPts(b){
+  const c = Math.cos(b.an), s = Math.sin(b.an), h = b.h/2;
+  return [[-TAIL, -h], [b.w - TAIL, -h], [b.w - TAIL, h], [-TAIL, h]].map(([u, v]) => [b.px + u*c - v*s, b.y + u*s + v*c]);
+}
+/* How far a sign (its outline B) must go up to clear a board (outline A) by
+   gap; 0 when they do not touch. Exact, so that nothing jitters. */
+function clearUp(B, A, gap){
+  const span = (P, x) => {                           // top and bottom of an outline at x
+    let lo = Infinity, hi = -Infinity;
+    for (let i = 0; i < P.length; i++){
+      const [x1, y1] = P[i], [x2, y2] = P[(i+1) % P.length];
+      if (x < Math.min(x1, x2) - 1e-6 || x > Math.max(x1, x2) + 1e-6) continue;
+      const ys = Math.abs(x2 - x1) < 1e-6 ? [y1, y2] : [lerp(y1, y2, (x - x1)/(x2 - x1))];
+      for (const y of ys){ lo = Math.min(lo, y); hi = Math.max(hi, y); }
+    }
+    return [lo, hi];
+  };
+  const X = P => P.map(p => p[0]), a = Math.max(Math.min(...X(A)), Math.min(...X(B))), z = Math.min(Math.max(...X(A)), Math.max(...X(B)));
+  if (a >= z) return 0;
+  let up = -Infinity, under = true;
+  for (const x of [a, z, ...X(A), ...X(B)]) if (x >= a && x <= z){
+    const [at, ab] = span(A, x), [bt, bb] = span(B, x);
+    up = Math.max(up, bb + gap - at); if (bt < ab + gap) under = false;
+  }
+  return under ? 0 : Math.max(0, up);
+}
 function drawPois(f, st){
   const pois = curPois();
   if (!pois.length) return;
@@ -2774,32 +2829,49 @@ function drawPois(f, st){
     if (!name) continue;
     const p = map.project([poi.lon, poi.lat]);
     if (!isFinite(p.x) || p.x < -300 || p.x > W + 300 || p.y < -200 || p.y > H + 200) continue;
-    boxes.push({ poi, name, px:p.x, py:p.y, w:ctx.measureText(name).width + 44, h:H0, y:p.y - H0 - 22 });
+    const w = ctx.measureText(name).width + 44 + (poiArrow(poi) ? ARROW - 8 : 0), b = { poi, name, px:p.x, py:p.y, w, h:H0, y:p.y - H0 - 22 };
+    if (poiArrow(poi)) Object.assign(b, { arrow:true, an:aimOf(poi) ? aimAngle(poi, p) : poiArrow(poi) < 0 ? Math.PI : 0, y:p.y - 22 - H0/2 });      // y: of its fixing
+    boxes.push(b);
   }
-  boxes.sort((x, y) => (x.fixed ? -1 : 0) - (y.fixed ? -1 : 0) || x.py - y.py);
+  // direction signs first, close to the ground: the others make room for them.
+  // They ignore the marker, which is drawn over them.
+  const rank = b => b.arrow ? 0 : b.fixed ? 1 : 2, flat = b => [[b.px - b.w/2 - 6, b.y], [b.px + b.w/2 + 6, b.y], [b.px + b.w/2 + 6, b.y + b.h], [b.px - b.w/2 - 6, b.y + b.h]];
+  boxes.sort((x, y) => rank(x) - rank(y) || x.py - y.py);
   for (let i = 0; i < boxes.length; i++){
     const b = boxes[i];
     if (b.fixed) continue;
     for (let k = 0; k < 40; k++){
-      const hit = boxes.slice(0, i).find(o =>
-        Math.abs(o.px - b.px) < (o.w + b.w)/2 + 6 && b.y < o.y + o.h + GAP && b.y + b.h + GAP > o.y);
-      if (!hit) break;
-      b.y = hit.y - b.h - GAP;                     // stacked upwards
+      let up = 0;
+      for (const o of boxes.slice(0, i)){
+        if (o.arrow) up = clearUp(b.arrow ? boardPts(b) : flat(b), boardPts(o), GAP);
+        else if (Math.abs(o.px - b.px) < (o.w + b.w)/2 + 6 && b.y < o.y + o.h + GAP && b.y + b.h + GAP > o.y) up = b.y + b.h + GAP - o.y;
+        if (up > 0.01) break;
+      }
+      if (!(up > 0.01)) break;
+      b.y -= up;                                     // stacked upwards
     }
   }
   ctx.save(); ctx.globalAlpha = a; ctx.textAlign = 'center';
   for (const b of boxes){                          // stems first: no stem crosses a sign
-    if (b.fixed || b.y + H0 + 14 >= b.py - 2) continue;
-    const bg = b.poi.bg || '#1f6fb8';
+    if (b.fixed || (!b.arrow && b.y + H0 + 14 >= b.py - 2)) continue;
+    const bg = b.poi.bg || '#1f6fb8', top = b.arrow ? b.y : b.y + H0;
     ctx.lineCap = 'round';
     ctx.strokeStyle = bg; ctx.lineWidth = 4;
-    ctx.beginPath(); ctx.moveTo(b.px, b.y + H0); ctx.lineTo(b.px, b.py - 5); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(b.px, top); ctx.lineTo(b.px, b.py - 5); ctx.stroke();
     ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 1.5;
-    ctx.beginPath(); ctx.moveTo(b.px, b.y + H0); ctx.lineTo(b.px, b.py - 5); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(b.px, top); ctx.lineTo(b.px, b.py - 5); ctx.stroke();
   }
   for (const b of boxes){
     if (b.fixed) continue;
     const poi = b.poi, bg = poi.bg || '#1f6fb8', fg = poi.fg || '#ffffff';
+    if (b.arrow){                                  // the text never upside down
+      const dir = Math.cos(b.an) < 0 ? -1 : 1, x = dir > 0 ? -TAIL : TAIL - b.w;
+      ctx.save(); ctx.translate(b.px, b.y); ctx.rotate(dir > 0 ? b.an : b.an - Math.PI);
+      shadow(16, 0.55, 4); ctx.fillStyle = bg; arrowPath(x, -H0/2, b.w, H0, 10, dir); ctx.fill(); noShadow();
+      ctx.strokeStyle = fg; ctx.lineWidth = 3.5; arrowPath(x + (dir > 0 ? 3 : 4.5), -H0/2 + 3, b.w - 7.5, H0 - 6, 8, dir); ctx.stroke();
+      ctx.fillStyle = fg; ctx.font = FONT(700, 30); ctx.fillText(b.name, x + b.w/2 - dir*(ARROW - 8)/2, 11);
+      ctx.restore(); continue;
+    }
     const x = b.px - b.w/2, tip = b.y + H0 + 14;
     shadow(16, 0.55, 4);
     ctx.fillStyle = bg; rrect(x, b.y, b.w, H0, 10); ctx.fill();
@@ -3670,7 +3742,7 @@ function tick(ts){
 /* ======================================================================== */
 function snapToTrack(lon, lat, tk=track){
   let best=0, bd=Infinity;
-  const S=tk.samples;
+  const S=tk.hooks;
   for (let i=0;i<S.length;i++){
     const dx=(S[i].lon-lon)*Math.cos(lat*D2R), dy=S[i].lat-lat;
     const dd=dx*dx+dy*dy;
@@ -3696,15 +3768,23 @@ const curNotes = () => { const e = activeEntry(); return e ? (e.notes || (e.note
 /* Ready-made sign styles, after the road signs you see out there: a locality
    (yellow, black text), a road number (blue, white), a service such as a shop
    or a filling station (green, white) and a viewpoint or other sight (brown,
-   white — the usual color for tourist signs). The border always takes the
+   white — the usual color for tourist signs). A direction sign is an arrow
+   pointing left or right on the screen, or (aim) toward a point of the map:
+   it then turns with the camera, like a real one at a crossroads. The border always takes the
    text color. “Custom” keeps the two swatches as they are. */
 const POI_TYPES = {
   town:      { label:'Town',      bg:'#f2d02f', fg:'#111111' },
   road:      { label:'Road',      bg:'#2f62b0', fg:'#ffffff' },
   service:   { label:'Service',   bg:'#0f6b3f', fg:'#ffffff' },
   viewpoint: { label:'Viewpoint', bg:'#6d4326', fg:'#ffffff' },
+  left:      { label:'← Direction', bg:'#f2d02f', fg:'#111111', arrow:-1 },
+  right:     { label:'→ Direction', bg:'#f2d02f', fg:'#111111', arrow:1 },
+  aim:       { label:'↗ Toward a road', bg:'#f2d02f', fg:'#111111', arrow:1 },
   custom:    { label:'Custom' }
 };
+const poiArrow = q => POI_TYPES[q.type]?.arrow || 0;      // -1: arrow to the left, 1: to the right, 0: plain sign
+const aimOf = q => q.type === 'aim' && q.aim ? q.aim : null;      // [lon, lat]
+const cleanAim = a => Array.isArray(a) && a.length === 2 && a.every(Number.isFinite) && Math.abs(a[0]) <= 180 && Math.abs(a[1]) <= 85 ? a.slice() : null;
 const POI_BG = POI_TYPES.town.bg, POI_FG = POI_TYPES.town.fg;
 const curPois = () => { const e = activeEntry(); return e ? (e.pois || (e.pois = [])) : []; };
 const noteHasText = n => !!((n.title || '').trim() || (n.text || '').trim());
@@ -3768,7 +3848,7 @@ function buildEntry(text, filename, saved){
     }).sort((a,b)=>a.d-b.d);
     migrateWpColors(e);                                  // colors used to live on the waypoints
     e.pois = (Array.isArray(saved.pois) ? saved.pois : []).filter(p => Number.isFinite(p.lat) && Number.isFinite(p.lon))
-      .map(p => ({ lat:p.lat, lon:p.lon, name:String(p.name ?? ''), type:POI_TYPES[p.type] ? p.type : 'custom',
+      .map(p => ({ lat:p.lat, lon:p.lon, name:String(p.name ?? ''), type:POI_TYPES[p.type] ? p.type : 'custom', aim:cleanAim(p.aim),
                    bg:cleanColor(p.bg) || POI_BG, fg:cleanColor(p.fg) || POI_FG }));
     e.notes = (Array.isArray(saved.notes) ? saved.notes : []).map(n => {
       const d = clamp(+n.d || 0, 0, tk.total), s = stateAt(tk, d);
@@ -4206,7 +4286,7 @@ function buildProjectData(){
                                        lat:Math.round(w.lat*1e7)/1e7, lon:Math.round(w.lon*1e7)/1e7 })),
       roads: (t.roads || []).map(r=>({ name:r.name, color:r.color || null, d:Math.round(r.d*100)/100, lat:Math.round(r.lat*1e7)/1e7, lon:Math.round(r.lon*1e7)/1e7 })),
       mediaFolder: t.mediaFolder || '', wait: !!t.wait, own: t.own && Object.keys(t.own).length ? t.own : undefined, exported: t.exported || undefined, info: t.info || undefined,
-      pois: (t.pois || []).filter(p => (p.name || '').trim()).map(p=>({ name:p.name, type:p.type || 'custom', bg:p.bg, fg:p.fg,
+      pois: (t.pois || []).filter(p => (p.name || '').trim()).map(p=>({ name:p.name, type:p.type || 'custom', bg:p.bg, fg:p.fg, aim: aimOf(p) ? p.aim.map(v => Math.round(v*1e7)/1e7) : undefined,
                                                                         lat:Math.round(p.lat*1e7)/1e7, lon:Math.round(p.lon*1e7)/1e7 })),
       notes: (t.notes || []).filter(noteHasText).map(n=>({ d:Math.round(n.d*100)/100, lat:Math.round(n.lat*1e7)/1e7, lon:Math.round(n.lon*1e7)/1e7,
                                                          style:n.style, title:n.title, text:n.text, dur:n.dur ?? null })),
@@ -4420,9 +4500,13 @@ function placeRow(q){
     li.append(km, placeEl('span', { className:'un', textContent:U.dist(0).u }));
   } else for (const [key, title] of [['bg', tr('Background color')], ['fg', tr('Text color')]]){
     const c = placeEl('input', { type:'color', className:'wc', value:q[key] || (key === 'bg' ? POI_BG : POI_FG), title });
-    c.oninput = () => { q[key] = c.value; q.type = 'custom'; if (!exporting) renderPreview(); };
+    c.oninput = () => { q[key] = c.value; if (!poiArrow(q)) q.type = 'custom'; if (!exporting) renderPreview(); };
     c.onchange = placesMoved;
     li.append(c);
+  }
+  if (!pin && poiArrow(q)){
+    const aim = placeEl('button', { className:'go', textContent:'🎯', title:tr('Aim it: click the road it shows on the map') });
+    aim.onclick = () => aimPlace(q); li.append(aim);
   }
   const at = placeEl('button', { className:'go', textContent:'📍', title:tr('Set its place by clicking the map') });
   at.onclick = () => { mapTab(); setClickMode({ type:'poiMove', poi:q }); };
@@ -4436,6 +4520,16 @@ function focusPlace(q){
   const d = li.closest('details'); if (d) d.open = true;
   li.scrollIntoView({ block:'nearest' }); li.querySelector('input[type=text]').focus();
 }
+/* The next click on the map says where a direction sign points. */
+function aimPlace(q){
+  mapTab();
+  if (!map.getBounds().contains([q.lon, q.lat]) || map.getZoom() < 11){ mapWhole = false; map.jumpTo({ center:[q.lon, q.lat], zoom:Math.max(map.getZoom(), 13) }); }
+  setClickMode({ type:'poiAim', poi:q });
+}
+function aimAt(q, lon, lat){
+  if (!poiArrow(q)) return;
+  q.aim = [lon, lat]; q.type = 'aim'; placesMoved();
+}
 /* A sign becomes a pin at the nearest point of the track, and back. */
 function setPlaceKind(q, kind){
   const T = POI_TYPES[kind], old = wasPlace.get(q);
@@ -4445,9 +4539,10 @@ function setPlaceKind(q, kind){
   } else if (isPin(q)){
     const back = old && Math.abs(old.d - q.d) < 1 ? old.q : q;      // not moved meanwhile: its exact spot, even off the track
     waypoints.splice(waypoints.indexOf(q), 1);
-    curPois().push({ lat:back.lat, lon:back.lon, name:q.name, type:kind, bg:T.bg || back.bg || '#1a2130', fg:T.fg || back.fg || '#ffffff' });
-  } else { q.type = kind; if (T.bg){ q.bg = T.bg; q.fg = T.fg; } }
+    curPois().push({ lat:back.lat, lon:back.lon, name:q.name, type:kind, aim:back.aim || null, bg:T.bg || back.bg || '#1a2130', fg:T.fg || back.fg || '#ffffff' });
+  } else { const turned = T.arrow && poiArrow(q); q.type = kind; if (T.bg && !turned){ q.bg = T.bg; q.fg = T.fg; } }
   placesMoved();
+  if (kind === 'aim'){ const s = curPois().find(x => x === q) || curPois().at(-1); if (!s.aim) aimPlace(s); }
 }
 function movePlace(q, lon, lat){
   if (isPin(q)){ const s = snapToTrack(lon, lat); Object.assign(q, { d:s.d, lon:s.lon, lat:s.lat }); waypoints.sort((a, b) => a.d - b.d); }
@@ -4468,11 +4563,13 @@ function refreshPoiMarkers(){
   if (!editing || !track) return;
   for (const poi of curPois()){
     const el = document.createElement('div');
-    el.className = 'poi-marker';
+    const aim = aimOf(poi), turn = aim ? bearingDeg({ lon:poi.lon, lat:poi.lat }, { lon:aim[0], lat:aim[1] }) : 0;      // 0: north
+    const dir = aim ? (turn > 180 ? -1 : 1) : poiArrow(poi);
+    el.className = 'poi-marker' + (dir ? dir > 0 ? ' arrow' : ' arrow left' : '');
     el.style.background = poi.bg || POI_BG; el.style.color = poi.fg || POI_FG;
     el.textContent = (poi.name || '').trim() || '▪';
     el.title = (poi.name || tr`sign`) + tr(' — drag to move it');
-    const m = new maplibregl.Marker({ element:el, draggable:true, anchor:'bottom' }).setLngLat([poi.lon, poi.lat]).addTo(map);
+    const m = new maplibregl.Marker({ element:el, draggable:true, anchor:aim ? 'center' : 'bottom', ...(aim ? { rotationAlignment:'map', rotation:dir > 0 ? turn - 90 : turn - 270 } : {}) }).setLngLat([poi.lon, poi.lat]).addTo(map);
     m.on('dragend', () => { const p = m.getLngLat(); movePlace(poi, p.lng, p.lat); });
     el.addEventListener('click', ev => { ev.stopPropagation(); if (tab === 'places') focusPlace(poi); });
     poiMarkers.push(m);
@@ -4763,7 +4860,7 @@ function setClickMode(m){
   $('#poiMap').classList.toggle('on', po);
   $('#poiMap').textContent = po ? tr('✓ Finish placing') : tr('🖈 On map');
   map.getCanvas().style.cursor = m ? 'crosshair' : '';
-  $('#viewport').classList.toggle('placing', !!m && ['photo', 'poiMove', 'roadMove'].includes(m.type));
+  $('#viewport').classList.toggle('placing', !!m && ['photo', 'poiMove', 'poiAim', 'roadMove'].includes(m.type));
   $('#viewport').classList.toggle('roads', !!m && /^road/.test(m.type));
   ChooseTab.mapFor(m);
   updateEditBadge(); renderPhotoStrip();
@@ -4775,6 +4872,7 @@ function updateEditBadge(){
     : m.type === 'road' ? tr('Click the map where a road starts · drag the badges to adjust · Esc to finish')
     : m.type === 'roadMove' ? tr`Click the map where “${m.road.name || tr('this road')}” starts · Esc to cancel`
     : m.type === 'poi' ? tr('Click the map to add a place · drag the places to adjust · Esc to finish')
+    : m.type === 'poiAim' ? tr`Click the road that “${m.poi.name || tr('this sign')}” shows · Esc to cancel`
     : m.type === 'poiMove' ? tr`Click the map to move “${m.poi.name || tr('this place')}” · Esc to cancel`
     : tr`Click the map to place “${m.photo.name}” · Esc to cancel`;
 }
@@ -4783,6 +4881,7 @@ map.on('click', e=>{
   if (clickMode && clickMode.type === 'road') addRoadAt(e.lngLat.lng, e.lngLat.lat);
   else if (clickMode && clickMode.type === 'roadMove'){ moveRoadTo(clickMode.road, e.lngLat.lng, e.lngLat.lat); setClickMode(null); }
   else if (clickMode && clickMode.type === 'poi') addPoiAt(e.lngLat.lng, e.lngLat.lat);
+  else if (clickMode && clickMode.type === 'poiAim'){ aimAt(clickMode.poi, e.lngLat.lng, e.lngLat.lat); setClickMode(null); }
   else if (clickMode && clickMode.type === 'poiMove'){ movePlace(clickMode.poi, e.lngLat.lng, e.lngLat.lat); setClickMode(null); }
   else if (clickMode && clickMode.type === 'photo'){ const q = nearTrack(e.lngLat.lng, e.lngLat.lat); placePhoto(clickMode.photo, q.lon, q.lat); setClickMode(null); }
 });
@@ -4896,7 +4995,7 @@ let photoLinkCache = new Map();
    the same road is traveled several times. A pass = a continuous
    stretch of track within maxD; we keep its nearest point. */
 function trackPasses(tk, lon, lat, maxD){
-  const S = tk.samples, kx = Math.cos(lat*D2R) * 111320, ky = 110574, runs = [];
+  const S = tk.hooks, kx = Math.cos(lat*D2R) * 111320, ky = 110574, runs = [];
   let cur = null;
   for (let i = 0; i < S.length; i++){
     const off = Math.hypot((S[i].lon - lon)*kx, (S[i].lat - lat)*ky);
@@ -6630,12 +6729,12 @@ const ChooseTab = (() => {
     return z;
   }
   const head = (b, t, s) => mk('h3', {}, mk('b', { textContent:b }), mk('span', { textContent:t }), mk('i', { textContent:s }));
-  /* Named places of the track: its waypoints and its signs (road signs aside),
+  /* Named places of the track: its waypoints and its signs (road and direction signs aside),
      at their nearest point of the track. */
   function namedPlaces(){
     if (!track) return [];
     const L = waypoints.map(w => ({ src:w, name:w.name, lon:w.lon, lat:w.lat, d:w.d }));
-    for (const s of curPois()) if (s.type !== 'road') L.push({ src:s, name:s.name, lon:s.lon, lat:s.lat, d:snapToTrack(s.lon, s.lat).d });
+    for (const s of curPois()) if (s.type !== 'road' && !poiArrow(s)) L.push({ src:s, name:s.name, lon:s.lon, lat:s.lat, d:snapToTrack(s.lon, s.lat).d });
     for (const q of L){ q.name = String(q.name || '').replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').trim(); q.on = stateAt(track, q.d); q.off = haversine(q, q.on); }
     return L.filter(q => q.name).sort((a, b) => a.d - b.d);
   }
@@ -9624,7 +9723,7 @@ const Undo = (() => {
   const LISTS = {
     waypoints:{ name:'places', get:e => e.waypoints, of:w => pick(w, ['name','d','lat','lon','kind','color']) },
     roads:{ name:'roads', get:e => e.roads || (e.roads = []), of:r => pick(r, ['name','d','lat','lon','color']) },
-    pois:{ name:'places', get:e => e.pois || (e.pois = []), of:q => pick(q, ['name','lat','lon','type','bg','fg']) },
+    pois:{ name:'places', get:e => e.pois || (e.pois = []), of:q => pick(q, ['name','lat','lon','type','bg','fg','aim']) },
     notes:{ name:'notes', get:e => e.notes || (e.notes = []), of:n => pick(n, ['d','lat','lon','style','title','text','dur']) },
     media:{ name:'photos and videos', files:true, get:e => e.media, of:p => ({ ...pick(p, media), lat:p.est ? null : p.lat, lon:p.est ? null : p.lon }) },
     music:{ name:'music', files:true, get:e => e.music ? e.music.items : [], of:i => pick(i, ['on','vol','fin','fout']) },

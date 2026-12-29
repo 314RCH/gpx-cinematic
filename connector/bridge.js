@@ -191,7 +191,7 @@ G.project = details => {
     start: track.timed ? new Date(track.t0).toISOString() : null, end: track.timed ? new Date(track.t1).toISOString() : null };
   out.waypoints = waypoints.map((w, index) => ({ index, name: w.name, km: km(w.d), at_s: round(roadTime(w.d), 1), endpoint: w.kind || undefined }));
   out.notes = curNotes().map((n, index) => ({ index, km: km(n.d), at_s: round(roadTime(n.d), 1), style: n.style === 'card' ? 'card' : 'caption', title: n.title, text: n.text, seconds: round(noteDur(n), 1) }));
-  out.signs = curPois().map((p, index) => ({ index, name: p.name, type: p.type, lat: round(p.lat, 6), lon: round(p.lon, 6), background: p.bg, foreground: p.fg }));
+  out.signs = curPois().map((p, index) => ({ index, name: p.name, type: p.type, lat: round(p.lat, 6), lon: round(p.lon, 6), background: p.bg, foreground: p.fg, aim: aimOf(p) ? { lat: round(p.aim[1], 6), lon: round(p.aim[0], 6) } : undefined }));
   out.roads = curRoads().map((r, index) => ({ index, name: r.name, km: km(r.d), color: r.color }));
   if (spoken) out.narration = passages().map((p, index) => { const a = mp3Of(p), at = a || p; return { index, text: p.text, km: at.d == null ? null : km(at.d), at_s: at.d == null ? null : round(anchorTime(at), 1), spoken: a ? `${a.name}, ${round(a.dur, 1)} s` : 'not generated yet' }; });
   if (details === 'settings') out.settings = G.settings();
@@ -303,7 +303,10 @@ G.editItems = ops => {
     if (o.kind === 'road' && o.color !== undefined) set.color = o.color ? hex(o.color) : null;
     if (o.kind === 'sign') {
       if (o.type != null) { const T = POI_TYPES[o.type] || fail(`Sign types: ${Object.keys(POI_TYPES).join(', ')}.`); set.type = o.type; if (T.bg) { set.bg = T.bg; set.fg = T.fg; } }
-      if (o.background) { set.bg = hex(o.background); set.type = 'custom'; } if (o.foreground) { set.fg = hex(o.foreground); set.type = 'custom'; }
+      const keep = POI_TYPES[set.type || (it && it.type)]?.arrow;      // a direction sign keeps its shape in any color
+      if (o.aim_lat != null && o.aim_lon != null) set.aim = cleanAim([o.aim_lon, o.aim_lat]) || fail('aim_lat and aim_lon are degrees.');
+      if (set.type === 'aim' && !set.aim && !(it && it.aim)) fail('A sign of type aim needs aim_lat and aim_lon.');
+      if (o.background) { set.bg = hex(o.background); if (!keep) set.type = 'custom'; } if (o.foreground) { set.fg = hex(o.foreground); if (!keep) set.type = 'custom'; }
     }
     const blank = { passage: spoken ? scriptFromSaved({ items: [{}] }).items[0] : null, note: { style: 'band', title: '', text: '', dur: null }, waypoint: { name: 'Point', kind: null, color: null },
       sign: { name: '', type: 'town', bg: POI_BG, fg: POI_FG }, road: { name: '', color: null } }[o.kind];

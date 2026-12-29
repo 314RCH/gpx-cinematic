@@ -42,6 +42,7 @@ const BEFORE = `
   { const real = window.fetch, tile = Uint8Array.from(atob('${PNG}'), c => c.charCodeAt(0));
     window.fetch = (u, o) => /^https:/.test(String(u && u.url || u)) ? Promise.resolve(new Response(tile.slice(), { headers: { 'content-type': 'image/png' } })) : real(u, o); }
   // the map itself is only drawn in pages opened at /full/: it takes very long without a graphics card
+  if (!localStorage['gpxcine.lang']) localStorage['gpxcine.lang'] = 'en';
   if (!localStorage.gpxcine) localStorage.gpxcine = JSON.stringify({ terrain: false });
   if (!location.pathname.startsWith('/full/')) document.addEventListener('DOMContentLoaded', () => { if (!window.maplibregl) return;
     map.redraw = () => map; map.triggerRepaint = () => {}; renderPreview = () => { if (track) updateClock(frameAt(curT)); }; buildMinimap = async () => {}; });

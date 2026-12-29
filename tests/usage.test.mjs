@@ -108,6 +108,31 @@ export default ({ test, equal, ok, sleep }) => {
     equal(await page.run(() => ['fr', 'en'].map(l => vDate(new Date(2026, 7, 1), { day: 'numeric', month: 'long' }, l))), ['1er août', '1 August']);
   });
 
+  test('a direction sign points left or right, in any color, and is saved so', async page => {
+    await opened(page);
+    equal(await page.run(async () => {
+      const out = [], q = addPoiAt(track.pts[5].lon, track.pts[5].lat, false), row = () => [...document.querySelector('#placeList').children].find(x => x._src === q);
+      const kind = k => { const s = row().querySelector('select.ty'); s.value = k; s.dispatchEvent(new Event('change')); }, see = () => out.push([q.type, q.bg, poiArrow(q)].join(' '));
+      q.name = 'Askja 90 km'; Undo.reset(); kind('left'); Undo.check(); see();
+      const c = row().querySelector('input[type=color]'); c.value = '#2f62b0'; c.dispatchEvent(new Event('input')); Undo.check(); see(); kind('right'); Undo.check(); see();
+      Undo.undo(); out.push(curPois()[0].type); Undo.redo(); await saveProjectFlow(); await T.open(); await T.settled(); T.day('galibier');
+      out.push(curPois().map(p => [p.name, p.type, p.bg].join())[0]); return out;
+    }), ['left #f2d02f -1', 'left #2f62b0 -1', 'right #2f62b0 1', 'left', 'Askja 90 km,right,#2f62b0']);
+  });
+
+  test('a direction sign aimed at a road keeps its aim, and turns with the camera', async page => {
+    await opened(page);
+    equal(await page.run(async () => {
+      const at = track.pts[5], q = addPoiAt(at.lon, at.lat, false), row = () => [...document.querySelector('#placeList').children].find(x => x._src === q), out = [];
+      q.name = 'Askja'; setPlaceKind(q, 'left'); Undo.reset(); [...row().querySelectorAll('button')].find(b => b.textContent === '🎯').click(); out.push(clickMode.type);
+      aimAt(q, at.lon + 0.1, at.lat); setClickMode(null); Undo.check(); out.push(q.type);
+      const angle = bearing => { map.jumpTo({ center: [at.lon, at.lat], zoom: 12, bearing, pitch: 0 }); return Math.round(aimAngle(q, map.project([q.lon, q.lat])) * 180 / Math.PI); };
+      out.push(...[0, 90, -90].map(angle)); Undo.undo(); out.push(curPois()[0].type, aimOf(curPois()[0])); Undo.redo();
+      await saveProjectFlow(); await T.open(); await T.settled(); T.day('galibier'); const r = curPois()[0]; out.push(r.type, Math.abs(r.aim[0] - at.lon - 0.1) < 1e-6);
+      setPlaceKind(r, 'right'); out.push(aimOf(r)); return out;
+    }), ['poiAim', 'aim', 0, -90, 90, 'left', null, 'aim', true, null]);
+  });
+
   test('every text of the interface has its French', async page => {
     const src = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8'), keys = new Set();
     for (const m of src.matchAll(/\btr\('((?:[^'\\]|\\.)*)'\)/g)) keys.add(m[1]);

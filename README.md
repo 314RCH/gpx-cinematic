@@ -294,7 +294,7 @@ choose what it lists.
   zone. A file dropped into a stop far from where it was taken is placed at that
   stop.
 - Stops carry the names of the **places** (pins and signs, road
-  signs aside) less than 3 km away, in the list. A place
+  and direction signs aside) less than 3 km away, in the list. A place
   without a stop has its own row: drop a file there to stop at it.
 - Click the **name of a stop** to change it: its place is renamed, or a new sign
   is added to the places when the stop has none of its own. The
@@ -617,10 +617,17 @@ a **style**, picked from a list, after the road signs you see out there:
 | **Road** | blue, white text | a road number |
 | **Service** | green, white text | a shop, fuel, a guesthouse |
 | **Viewpoint** | brown, white text | a viewpoint, a waterfall, a sight |
+| **← Direction, → Direction** | yellow arrow, black text | the way to a place, “Askja 90 km” |
+| **↗ Toward a road** | the same arrow, turned toward a point you choose | a crossroads |
 | **Custom** | your two colors | anything else |
 
 Picking a style sets the two color swatches, which you can then change
-yourself (the style becomes “Custom”). The border always takes the text
+yourself (the style becomes “Custom”; a direction sign stays an arrow). A
+direction sign points left or right **on the screen**, whatever the camera
+heading. Click 🎯 in its row, then the road it shows on the map: it now points
+toward that spot and turns with the camera, like a real sign at a crossroads,
+its text never upside down. ← or → in the list goes back to a fixed arrow. A
+direction sign never gives its name to a stop. The border always takes the text
 color. An emoji typed in the text shows on the sign (⛽, ☕, 🏛…).
 
 - In the video, the signs of the active track are shown for the whole clip,
@@ -631,6 +638,8 @@ color. An emoji typed in the text shows on the sign (⛽, ☕, 🏛…).
   overlap another is stacked above it and a stem, in its own color, links it
   to its spot. The position marker is treated the same way, so a sign never
   hides it (and stems are drawn under every sign).
+- A **direction sign** stays close to the ground: it is fixed by its tail on a
+  short post and goes off the way it points. The other signs move up above it.
 - They fade out like the rest of the overlay behind a photo, under the title
   and on the end card. Signs of the other tracks are not drawn.
 
