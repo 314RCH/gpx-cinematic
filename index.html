@@ -206,8 +206,7 @@ body.tab-places #play,body.tab-places #mute{display:none}
 #work{flex:1;min-height:0;display:flex;gap:12px}
 #vpWrap{min-width:0}
 /* the preview stays in the page (off-screen): the map keeps its size and can still render */
-body.tab-clips #vpWrap{position:fixed;left:-20000px;top:0;width:960px;height:540px;visibility:hidden}
-body.tab-clips #transport,body.tab-choose #transport{display:none}
+body.tab-choose #transport{display:none}
 /* ---------- choose: sort, crop, cut ---------- */
 #chooser{flex:1;min-width:0;min-height:0;display:none;grid-template:auto minmax(0,1fr)/minmax(280px,1fr) minmax(340px,48%);gap:10px 12px}
 body.tab-choose #chooser{display:grid}
@@ -262,6 +261,18 @@ body.tab-choose #chooser{display:grid}
 #chBar .ex i:first-child{left:-2px}#chBar .ex i:last-child{right:-2px}
 #chHead,#chKept{position:absolute;top:-3px;bottom:-3px;width:2px;background:#fff;pointer-events:none;z-index:2}
 #chKept{background:#fff7}
+#chMode{display:inline-flex}#chooser #chMode button{border-radius:0;padding:6px 14px;font-weight:600}#chooser #chMode button:first-child{border-radius:7px 0 0 7px}#chooser #chMode button:last-child{border-radius:0 7px 7px 0;border-left:none}
+#chMont{position:absolute;inset:0;width:100%;height:100%;background:#000;cursor:pointer;z-index:3}
+#chooser kbd{margin-left:7px;padding:0 5px;border:1px solid currentColor;border-radius:4px;font:600 11px/1.5 system-ui;opacity:.65}
+#chooser .choice button{padding:9px 16px;font-size:13.5px;font-weight:600}
+.cc.mark{outline:3px solid var(--selLine)}.cc.mark::before{content:'✓';position:absolute;right:4px;top:4px;z-index:1;width:18px;height:18px;border-radius:50%;background:var(--selLine);color:#fff;font:700 12px/18px system-ui;text-align:center}
+#chooser.sorting{grid-template-columns:minmax(260px,clamp(280px,27%,400px)) minmax(0,1fr)}
+#chooser.sorting #chSide{grid-template-rows:minmax(0,1fr) auto}#chooser.sorting #chSide:not(.big) #chMap{display:none}#chooser.sorting #chSide.big{grid-template-rows:auto minmax(0,1fr)}
+#chooser.sorting #chList{padding:0;overflow:hidden}#chDay{display:flex;flex-direction:column;gap:9px;height:100%;padding:10px 12px!important}#chDay .zz{flex:1;min-height:0;overflow:auto;align-content:flex-start;padding:4px}#chDay .zz:empty::after{content:none}#chDay .hint{margin:0}
+#chDay .chKinds{margin:0;flex-wrap:wrap;gap:6px 14px}.chFilt{display:flex;flex-wrap:wrap;gap:5px}#chooser .chFilt button{padding:4px 8px}
+.cc.is-strip::after,.cc.is-out::after,.cc.is-keep::after{position:absolute;left:4px;top:4px;padding:0 5px;border-radius:4px;background:#000b;color:#fff;font:700 11px/16px system-ui}
+.cc.is-keep::after{content:'✓';color:#7ee2a0}.cc.is-strip::after{content:'▤'}.cc.is-out::after{content:'✕';color:#ff9b9b}.cc.is-out img{opacity:.35;filter:grayscale(1)}
+#chBar{background-size:100% 100%!important}
 #chMap{position:relative;display:flex;min-height:0;overflow:hidden;border-top:1px solid var(--line)}
 #chMap #viewport{border-radius:0;box-shadow:none}
 #chSide.big{grid-template-rows:auto minmax(0,1fr)}#chSide.big #chStage{display:none}
@@ -285,50 +296,6 @@ body.tab-choose #chooser{display:grid}
 #chList .chName{flex:0 1 auto;width:auto;min-width:60px;margin:-3px 0;padding:2px 5px;border:1px solid transparent;border-radius:5px;background:transparent;font:inherit;color:var(--txt)}
 #chList .chName:hover{border-color:var(--line)}#chList .chName:focus{border-color:var(--accent);background:var(--panel2);outline:none}
 .stopNo{flex:0 0 auto;min-width:16px;height:16px;padding:0 4px;box-sizing:border-box;border-radius:8px;background:var(--accent);color:#181500;font:700 10.5px/16px system-ui;text-align:center}
-#clipEditor{flex:1;min-width:0;min-height:0;display:none;gap:12px}
-body.tab-clips #clipEditor{display:flex}
-#clipList{flex:0 0 250px;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:6px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px}
-#clipList .ci{display:flex;gap:8px;align-items:center;padding:5px;border:1px solid transparent;border-radius:8px;cursor:pointer}
-#clipList .ci:hover{background:var(--panel2)}
-#clipList .ci.on{background:var(--sel);border-color:var(--selLine)}
-#clipList .ci img,#clipList .ci .noimg{flex:0 0 72px;width:72px;height:44px;object-fit:cover;border-radius:5px;background:#000}
-#clipList .ci .t{min-width:0;font-size:11.5px;line-height:1.35}
-#clipList .ci .t b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#clipList .ci .t span{color:var(--muted)}
-#clipList .ci .t .cut{color:var(--accent)}
-#clipList .empty{color:var(--muted);font-size:12px;padding:10px;line-height:1.5}
-#clipMain{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;gap:10px}
-#clipStage{flex:1;min-height:0;background:#000;border-radius:12px;display:flex;align-items:center;justify-content:center;overflow:hidden;position:relative}
-#clipStage video,#clipStage canvas{max-width:100%;max-height:100%;display:block}
-#clipStage canvas{display:none}
-#clipStage.montage video{display:none}
-#clipStage.montage canvas{display:block}
-#clipStage .msg{color:var(--muted);font-size:13px}
-#clipTL{position:relative;height:58px;border-radius:8px;background:#0a0d12 center/100% 100% no-repeat;border:1px solid var(--line);cursor:pointer;user-select:none;touch-action:none}
-#clipSegs .dim{position:absolute;top:0;bottom:0;background:rgba(5,7,10,.72);pointer-events:none}
-#clipSegs .seg{position:absolute;top:-1px;bottom:-1px;border:2px solid #ffd23f99;border-radius:6px;cursor:pointer}
-#clipSegs .seg.on{border-color:var(--accent);box-shadow:0 0 0 1px #0008,inset 0 0 0 1px #0006}
-#clipSegs .seg span{position:absolute;left:4px;top:2px;font-size:10px;font-weight:700;color:#111;background:var(--accent);border-radius:3px;padding:0 4px;pointer-events:none}
-#clipSegs .h{position:absolute;top:-6px;bottom:-6px;width:12px;margin-left:-6px;background:var(--accent);border-radius:4px;cursor:ew-resize;box-shadow:0 1px 6px #0008;z-index:2}
-#clipSegs .h::after{content:'';position:absolute;left:4px;top:35%;bottom:35%;width:4px;border-left:1.5px solid #0006;border-right:1.5px solid #0006;pointer-events:none}
-#clipSegs .x{position:absolute;top:50%;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;background:#fff;color:#111;font-size:10px;display:grid;place-items:center;z-index:3;pointer-events:none;box-shadow:0 1px 4px #000a}
-#clipTL .phead{position:absolute;top:-4px;bottom:-4px;width:2px;margin-left:-1px;background:#fff;pointer-events:none;box-shadow:0 0 4px #000}
-#clipBar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-#clipBar button{padding:6px 10px;font-size:12px;width:auto;margin:0}
-#clipBar .num{display:flex;align-items:center;gap:4px;font-size:11.5px;color:var(--muted)}
-#clipBar .num input{width:64px;margin:0;padding:4px 6px;font-variant-numeric:tabular-nums}
-#clipBar .sp{flex:1}
-#clipBar .grp2{display:flex;gap:4px;flex-wrap:wrap}
-#clipBar .pri{border-color:var(--selLine);background:var(--sel)}
-#clipSegList{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:11.5px}
-#clipSegList .sg{display:flex;align-items:center;gap:6px;padding:4px 8px;border:1px solid var(--line);border-radius:7px;background:var(--panel2);cursor:pointer;font-variant-numeric:tabular-nums}
-#clipSegList .sg.on{border-color:var(--accent)}
-#clipSegList .sg b{color:var(--accent)}
-#clipSegList select{width:auto;margin:0;padding:3px 4px;font-size:11px}
-#clipSegList label{display:flex;align-items:center;gap:4px;color:var(--muted);margin-left:auto}
-#clipSegList label input{width:54px;margin:0;padding:3px 5px}
-#clipInfo{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
-#clipInfo b{color:var(--txt)}
 #reopenProject{display:none}
 .photo-marker.vid::after{content:'';position:absolute;left:6px;top:4.5px;border-left:6px solid #fff;border-top:4px solid transparent;border-bottom:4px solid transparent}
 /* no “position” here: MapLibre positions its markers absolutely, overriding it stacks them */
@@ -459,7 +426,6 @@ body.tab-text #textCol{display:flex}
     <button class="tab" data-tab="track" title="GPX tracks of the project, and the titles of the active one">🧭 Tracks</button>
     <button class="tab on" data-tab="video" title="Watch the video as it will be exported">🎬 Preview</button>
     <button class="tab" data-tab="choose" title="Choose, crop, cut and place the photos and videos">📷 Photos &amp; videos</button>
-    <button class="tab" data-tab="clips">✂ Clips</button>
     <button class="tab" data-tab="places" title="Named places and roads, with the map">📍 Places &amp; roads</button>
     <button class="tab" data-tab="text">✍ Text &amp; voice</button>
     <button class="tab" data-tab="music">🎵 Soundtrack</button>
@@ -477,12 +443,14 @@ body.tab-text #textCol{display:flex}
     </div>
     <div id="chooser">
       <div id="chTop">
+        <span id="chMode"><button data-mode="stops" class="on" title="The stops of the video, in order, with their photos and videos">Stops of the video</button><button data-mode="sort" title="All the photos and videos of the day in the order of time, one after the other, in large (key T)">Sort the day</button></span>
         <span id="chInfo"></span><span class="sp"></span>
+        <button id="chKeep" class="pri" title="Everything still waiting goes into the video at once; Undo brings it back" hidden></button>
         <button id="chAgain" class="pri" title="The browser asks again for access to this folder" hidden></button>
         <button id="chAdd" title="A folder of other photos with one subfolder per day (20260814…). They wait in “To sort” and are in the video only once chosen.">＋ Other photos…</button>
         <button id="chOptBtn" title="Folder of the track’s photos, and how they are placed along it">📁 Folder &amp; positions</button>
-        <select id="chBulk" title="Applies to every photo or video of this track; Undo brings everything back">
-          <option value="">All at once…</option>
+        <select id="chBulk" title="Applies to every photo or video of this day, already sorted or not; Undo brings everything back">
+          <option value="">Every one of the day…</option>
           <optgroup label="Photos"><option value="photo keep">Keep all the photos</option><option value="photo strip">Strip only, all the photos</option><option value="photo out">Leave out all the photos</option></optgroup>
           <optgroup label="Videos"><option value="video keep">Keep all the videos</option><option value="video strip">Strip only, all the videos</option><option value="video out">Leave out all the videos</option></optgroup>
         </select>
@@ -493,37 +461,13 @@ body.tab-text #textCol{display:flex}
           <button id="photoByTime">🕒 Suggest positions from time</button>
           <label>Max. distance (m)<input type="number" id="photoMaxDist" value="200" min="20" max="5000" step="10"></label>
           <label title="Offset between the camera clock and UTC, to align photos with the GPX time. Empty: automatic.">Clock − UTC (h)<input type="text" id="photoClock" placeholder="auto"></label>
+          <label class="chk" title="Ticked: a photo enters the video only once you choose “Keep”. Unticked: all the photos near the track are in, unless you leave them out."><input type="checkbox" id="photoWait"> The photos of this day wait for my choice</label>
     <input type="file" id="photoDirInput" webkitdirectory multiple hidden>
           <p class="hint" id="photoInfo">Each track has its own photos and videos: select a track, then load its folder.</p>
         </div>
       </div>
       <div id="chList"></div>
       <div id="chSide"><div id="chStage"></div><div id="chCtl"></div><div id="chMap"><div id="chMapBar"><button id="chWhole" title="Show the whole track">Whole track</button><button id="chBig"></button></div></div></div>
-    </div>
-    <div id="clipEditor">
-      <div id="clipList"></div>
-      <div id="clipMain">
-        <div id="clipStage"><video id="clipVid" playsinline preload="auto"></video><canvas id="clipCanvas"></canvas><div class="msg" id="clipMsg"></div></div>
-        <div id="clipTL" title="Click to seek · drag the handles to adjust a segment"><div id="clipSegs"></div><div class="phead" id="clipPH"></div></div>
-        <div id="clipBar">
-          <button id="clipPlay" title="Play / pause the original video (space)">▶</button>
-          <button id="clipBack" title="−1 s (⇧←: −1 frame)">⏪</button>
-          <button id="clipFwd" title="+1 s (⇧→: +1 frame)">⏩</button>
-          <span class="grp2">
-            <button id="clipSetIn" title="Segment start at the current position (key I)">⟦ In here</button>
-            <button id="clipSetOut" title="Segment end at the current position (key O)">Out here ⟧</button>
-            <button id="clipSplit" title="Split the segment at the current position (key S)">✂ Split here</button>
-            <button id="clipAdd" title="New segment from the current position (outside existing segments)">✚ Segment here</button>
-            <button id="clipDel" title="Delete the selected segment (Delete)">🗑 Segment</button>
-            <button id="clipReset" title="Back to the whole clip">↺ Whole clip</button>
-          </span>
-          <span class="sp"></span>
-          <button id="clipMontage" class="pri" title="Play the edit as it will appear in the video: segments and transitions">▶ Play edit</button>
-          <button id="clipMute" title="Editor sound (the exported video is silent)">🔇</button>
-        </div>
-        <div id="clipSegList"></div>
-        <div id="clipInfo"></div>
-      </div>
     </div>
     <div id="textCol">
       <div id="textSub"><button data-sub="voice" class="on">🎙 Voice</button><button data-sub="notes">📝 Notes on screen <span class="cnt" data-cnt="notes"></span></button></div>
@@ -3267,7 +3211,7 @@ function renderPreview(){
 }
 function updateClock(f){
   if (track) updatePanelCounts();
-  if (laneDirty && !laneDrag && tab !== 'clips' && tab !== 'choose' && !exporting) renderMediaLane();
+  if (laneDirty && !laneDrag && tab !== 'choose' && !exporting) renderMediaLane();
   $('#clock').textContent = `${mmss(curT)} / ${mmss(TL.total)}`;
   if (tab === 'music') drawMusicTimeline();
   $('#phase').textContent = !track ? '—' : {intro:'Intro', travel:'Route', outro:'Outro'}[f?f.phase:'intro'];
@@ -3491,6 +3435,7 @@ function buildEntry(text, filename, saved){
     e.voice       = voiceFromSaved(saved.voice);
     e.script      = scriptFromSaved(saved.script);
     e.mediaFolder = saved.mediaFolder || '';
+    e.wait        = saved.wait === true;
     e.title     = saved.title ?? (g.name || '');
     e.subtitle  = saved.subtitle == null || isDefaultSubtitle(saved.subtitle, tk) ? defaultSubtitle(tk) : saved.subtitle;
     e.endSubtitle = saved.endSubtitle ?? '';
@@ -3512,6 +3457,7 @@ function buildEntry(text, filename, saved){
     e.subtitle  = defaultSubtitle(tk);
     e.endSubtitle = '';
     e.dur       = defaultDur(tk);
+    e.wait      = true;                                  // its photos wait for a choice
     e.startName = 'Start';
     e.endName   = 'Finish';
     adoptEndpoints(e);
@@ -3551,7 +3497,6 @@ function activate(id){
   pushRoute(); renderWpList(); renderRoadList(); renderPoiList(); renderNoteList(); showTrackInfo(); renderTrackList();
   updatePhotoInfo(); renderPhotoStrip(); makeThumbs();
   if (inMap){ dockMap(inMap); setEditing(true); drawHere(); if (tab === 'choose') ChooseTab.render(); }
-  if (tab === 'clips') renderClipEditor();
   loadExtras(e);
   if (tab === 'music') renderMusicPanel();
   if (tab === 'text') renderTextPanel();
@@ -3586,6 +3531,7 @@ function removeTrack(id){
 }
 /* Per-track fields are copied into its entry on every edit. */
 const TRACK_FIELDS = ['title', 'subtitle', 'endSubtitle', 'dur', 'startName', 'endName'];
+const TRACK_OPTIONS = ['wait'];                  // kept by the entry alone, not by a field of the panel
 function fillTrackFields(e){
   for (const k of TRACK_FIELDS) $('#' + k).value = e[k] ?? '';
 }
@@ -3763,7 +3709,7 @@ function buildProjectData(){
       waypoints: t.waypoints.map(w=>({ name:w.name, d:Math.round(w.d*100)/100, kind:w.kind||null, color:w.color||null,
                                        lat:Math.round(w.lat*1e7)/1e7, lon:Math.round(w.lon*1e7)/1e7 })),
       roads: (t.roads || []).map(r=>({ name:r.name, color:r.color || null, d:Math.round(r.d*100)/100, lat:Math.round(r.lat*1e7)/1e7, lon:Math.round(r.lon*1e7)/1e7 })),
-      mediaFolder: t.mediaFolder || '',
+      mediaFolder: t.mediaFolder || '', wait: !!t.wait,
       pois: (t.pois || []).filter(p => (p.name || '').trim()).map(p=>({ name:p.name, type:p.type || 'custom', bg:p.bg, fg:p.fg,
                                                                         lat:Math.round(p.lat*1e7)/1e7, lon:Math.round(p.lon*1e7)/1e7 })),
       notes: (t.notes || []).filter(noteHasText).map(n=>({ d:Math.round(n.d*100)/100, lat:Math.round(n.lat*1e7)/1e7, lon:Math.round(n.lon*1e7)/1e7,
@@ -4386,7 +4332,6 @@ function setTab(t){
   if (t === tab || exporting) return;
   if (!TRACKLESS.includes(t) && !track){ toast('Load a GPX track first.', true); return; }
   if (clickMode) setClickMode(null);
-  if (tab === 'clips') clipLeave();
   if (tab === 'choose') ChooseTab.leave();
   if (tab === 'text') TextTab.leave();
   document.body.classList.remove('tab-' + tab); document.body.classList.add('tab-' + t);
@@ -4396,7 +4341,6 @@ function setTab(t){
   dockMap(MAP_TABS.includes(t) ? t : '');
   setEditing(MAP_TABS.includes(t));
   drawHere();
-  if (t === 'clips') renderClipEditor();
   if (t === 'choose') ChooseTab.enter();
   if (t === 'text') requestAnimationFrame(() => { layout(); renderTextPanel(); renderPreview(); });
   if (t === 'music') requestAnimationFrame(() => { layout(); renderMusicPanel(); renderPreview(); });
@@ -4538,9 +4482,13 @@ function linkPlacedPhotos(){
   }
 }
 const photoLink = p => photoLinkCache.get(p) || null;
+/* A medium that is in the video only once chosen: those of another folder, and
+   all of them on a day where the photos wait for a choice (days created since
+   that setting exists; older days keep showing everything). */
+const waits = p => !!(p.extra || activeEntry()?.wait);
 /* Near the track: included unless unchecked. Off track (detour on foot…):
    only if checked by hand; it is shown at the nearest point on the track. */
-const photoIncluded = p => { const l = photoLink(p); return !!(l && !p.bad && (l.near ? (p.include ?? !p.extra) : p.include === true)); };
+const photoIncluded = p => { const l = photoLink(p); return !!(l && !p.bad && (l.near ? (p.include ?? !waits(p)) : p.include === true)); };
 function includedPhotoLinks(){
   computePhotoLinks();
   if (!$('#showPhotos').checked) return [];
@@ -4575,7 +4523,7 @@ function natAR(p){
 }
 /* In the strip: on track unless unticked; off track only if ticked — the
    same rule as “in the video”, kept per media and saved. */
-const reelIncluded = p => { const l = photoLink(p); return !!(l && !p.bad && (l.near ? (p.reel ?? !p.extra) : p.reel === true)); };
+const reelIncluded = p => { const l = photoLink(p); return !!(l && !p.bad && (l.near ? (p.reel ?? !waits(p)) : p.reel === true)); };
 const reelCount = () => photos.filter(reelIncluded).length;
 
 /* Monotone cubic (Fritsch–Carlson): tangents that never overshoot, so the
@@ -5904,95 +5852,23 @@ function photoBitmap(p){
 }
 
 /* ======================================================================== */
-/*  CLIPS TAB: CLIP EDITING                                                 */
+/*  CLIPS: EXTRACTS                                                         */
 /* ======================================================================== */
-/* The active track's clips. For each one, we keep one or more
-   segments, joined by a transition of choice (cut, fades…). The editor has
-   its own player to browse the file (with sound, which the exported
-   video lacks); “▶ Play edit” plays the result as it will appear.
-   The edit is remembered like a media file's other settings (browser
-   + project) and the timeline is recomputed on every change. */
-let clipSel = null, clipK = 0, clipRaf = 0, clipMont = null;
-const clipV = () => $('#clipVid');
+/* Of each clip we keep the whole, or one or more extracts joined by a
+   transition of choice (cut, fades…). They are cut in the Photos & videos tab. */
 const CLIP_MIN = 0.3;
 const TR_ICON = { cut:'│', fade:'◐', slide:'⇆', black:'●', white:'○', blur:'≈' };
-const clipVideos = () => photos.filter(p => p.kind === 'video')
-  .sort((a, b) => ((a.date?.getTime() ?? Infinity) - (b.date?.getTime() ?? Infinity)) || a.name.localeCompare(b.name, 'en', { numeric:true }));
 const fmtS = t => fmt(t, 1).replace(/\.0$|,0$/, '') + ' s';
 const fmtT = t => { const m = Math.floor(t/60), x = t - m*60; return m + ':' + (x < 10 ? '0' : '') + fmt(x, 1); };
-function clipStatus(p){
-  if (p.bad) return 'unreadable';
-  const l = photoLink(p);
-  if (p.lat == null) return 'unplaced';
-  if (!photoPlan.some(e => e.photo === p)) return l && l.near ? 'excluded' : 'off track';
-  return l ? `km ${fmt(U.dist(l.d).v, 1)}` : '';
-}
-function renderClipList(){
-  const box = $('#clipList'); if (!box) return;
-  const vids = clipVideos();
-  box.innerHTML = '';
-  if (!vids.length){
-    box.innerHTML = `<div class="empty">No videos for “${escapeHtml(activeEntry()?.title || 'this track')}”.<br>Load the track’s folder in 📷 Photos &amp; videos, 📁 Folder &amp; positions.</div>`;
-    return;
-  }
-  for (const p of vids){
-    const el = document.createElement('div');
-    el.className = 'ci' + (p === clipSel ? ' on' : '');
-    const n = isTrimmed(p) ? p.segs.length : 0;
-    const len = p.duration ? (n ? `<span class="cut">✂ ${fmtS(clipLen(p))}${n > 1 ? ` · ${n} seg.` : ''}</span> of ${mmss(p.duration)}` : mmss(p.duration)) : '…';
-    el.innerHTML = (p.thumb ? '<img alt="">' : '<div class="noimg"></div>') +
-      `<div class="t"><b></b><span>${len} · ${clipStatus(p)}</span></div>`;
-    if (p.thumb) el.querySelector('img').src = p.thumb;
-    el.querySelector('b').textContent = p.name;
-    el.title = p.name + (p.date ? ' · ' + p.date.toLocaleString('en-GB') : '');
-    el.onclick = () => selectClip(p);
-    box.appendChild(el);
-  }
-}
 function escapeHtml(t){ return String(t).replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c])); }
-function renderClipEditor(){
-  const vids = clipVideos();
-  if (!vids.includes(clipSel)) clipSel = null;
-  renderClipList();
-  if (!clipSel && vids.length) selectClip(vids.find(p => !p.bad) || vids[0]);
-  else if (!clipSel) showClip(null);
-}
-function selectClip(p){
-  if (clipSel !== p) clipK = 0;
-  clipSel = p;
-  renderClipList();
-  showClip(p);
-}
-async function showClip(p){
-  const v = clipV();
-  stopMontage(); v.pause();
-  $('#clipMsg').textContent = '';
-  if (!p || p.bad){
-    v.removeAttribute('src'); v.load(); v.style.display = 'none';
-    $('#clipMsg').textContent = p ? `Unreadable video: ${p.badReason || ''}` : 'No videos for this track.';
-    clipLayout(); return;
-  }
-  if (!p.duration) await probeVideo(p);
-  if (clipSel !== p) return;
-  p.url = p.url || URL.createObjectURL(p.file);
-  v.style.display = '';
-  const start = () => { const S = effSegs(p); v.currentTime = S[Math.min(clipK, S.length-1)].a; clipUI(); };
-  if (v.dataset.key !== p.key){ v.src = p.url; v.dataset.key = p.key; v.onloadedmetadata = () => { if (clipSel === p) start(); }; }
-  else start();
-  clipStrip(p);
-  clipLayout();
-}
-/* Filmstrip along the timeline bar, computed once per clip. */
-async function clipStrip(p){
-  const tl = $('#clipTL');
-  if (p.strip){ tl.style.backgroundImage = `url(${p.strip})`; return; }
-  tl.style.backgroundImage = '';
-  if (p.stripBusy || !p.duration) return;
+/* Filmstrip along the cutting bar, computed once per clip. */
+async function clipStrip(p, ready){
+  if (p.strip || p.stripBusy || !p.duration || p.bad) return;
   p.stripBusy = true;
   try {
     const v = document.createElement('video'); v.muted = true; v.preload = 'auto'; v.src = p.url;
     await new Promise((r, j) => { v.onloadeddata = r; v.onerror = j; });
-    const N = 16, fh = 90, fw = Math.round(fh * (v.videoWidth || 16) / (v.videoHeight || 9));
+    const N = 16, fh = 60, fw = Math.round(fh * (v.videoWidth || 16) / (v.videoHeight || 9));
     const c = document.createElement('canvas'); c.width = N*fw; c.height = fh;
     const g = c.getContext('2d');
     for (let i=0; i<N; i++){
@@ -6001,254 +5877,19 @@ async function clipStrip(p){
     }
     p.strip = await new Promise(r => c.toBlob(b => r(b ? URL.createObjectURL(b) : null), 'image/jpeg', 0.7));
     v.removeAttribute('src'); v.load();
-    if (clipSel === p && p.strip) tl.style.backgroundImage = `url(${p.strip})`;
+    if (p.strip) ready(p);
   } catch(e){ /* no filmstrip: the bar stays plain */ }
   p.stripBusy = false;
 }
-
-/* ---- segments ---- */
 const effSegs = p => isTrimmed(p) ? p.segs.map(g => ({ a:g.a, b:Math.min(g.b, p.duration), tr:g.tr || 'fade' }))
                                   : [{ a:0, b:p.duration || 0, tr:'cut' }];
 const segAt = (S, t) => S.findIndex(g => t >= g.a - 1e-3 && t < g.b - 1e-3);
-let clipCommitTimer = 0;
 function normSegs(p, S){
   const D = p.duration || 0;
   S = S.filter(g => g.b - g.a >= CLIP_MIN - 1e-6).sort((x, y) => x.a - y.a);
   const full = !S.length || (S.length === 1 && S[0].a < 0.02 && S[0].b > D - 0.02);
   return full ? null : S.map((g, k) => ({ a:Math.round(g.a*1000)/1000, b:Math.round(g.b*1000)/1000, tr: k ? (g.tr || 'fade') : 'cut' }));
 }
-function setSegs(p, S, commit = true){
-  p.segs = normSegs(p, S);
-  clipK = clamp(clipK, 0, effSegs(p).length - 1);
-  clipLayout();
-  if (commit){
-    clearTimeout(clipCommitTimer);
-    clipCommitTimer = setTimeout(() => { writePhotoMemo([p]); refreshPhotos(); renderClipList(); }, 150);
-  }
-}
-function segEdit(fn){
-  const p = clipSel; if (!p || !p.duration) return;
-  stopMontage();
-  const S = effSegs(p), cur = clipV().currentTime || 0;
-  const msg = fn(S, cur, p.duration);
-  if (typeof msg === 'string'){ toast(msg, true); return; }
-  setSegs(p, S);
-}
-const setIn = () => segEdit((S, t) => {
-  let k = segAt(S, t); if (k < 0) k = clipK;
-  S[k].a = clamp(t, k ? S[k-1].b : 0, S[k].b - CLIP_MIN); clipK = k;
-});
-const setOut = () => segEdit((S, t, D) => {
-  let k = segAt(S, t); if (k < 0 || Math.abs(t - S[k].a) < 1e-3) k = S.findIndex((g, i) => g.b <= t + 1e-3 && (!S[i+1] || S[i+1].a > t)); if (k < 0) k = clipK;
-  S[k].b = clamp(t, S[k].a + CLIP_MIN, S[k+1] ? S[k+1].a : D); clipK = k;
-});
-const splitHere = () => segEdit((S, t) => {
-  const k = segAt(S, t);
-  if (k < 0) return 'The current position is not inside any segment.';
-  if (t - S[k].a < CLIP_MIN || S[k].b - t < CLIP_MIN) return 'Too close to the segment edge to split it.';
-  S.splice(k, 1, { a:S[k].a, b:t, tr:S[k].tr }, { a:t, b:S[k].b, tr:'cut' });
-  clipK = k + 1;
-});
-const addHere = () => segEdit((S, t, D) => {
-  if (segAt(S, t) >= 0) return 'Already inside a segment: use “✂ Split here” to divide it, or move outside the segments.';
-  const next = S.find(g => g.a > t), b = Math.min(t + 4, next ? next.a : D);
-  if (b - t < CLIP_MIN) return 'Not enough room here for a new segment.';
-  S.push({ a:t, b, tr:'fade' }); S.sort((x, y) => x.a - y.a);
-  clipK = S.findIndex(g => g.a === t);
-});
-const delSeg = () => segEdit(S => {
-  if (S.length <= 1){ S.length = 0; return; }                 // nothing left: whole clip
-  const k = clamp(clipK, 0, S.length - 1);
-  S.splice(k, 1);
-  if (S[k] && S[k].tr === 'cut') S[k].tr = 'fade';            // there is now a real jump
-  clipK = Math.max(0, k - (S[k] ? 0 : 1));
-});
-function setTransition(k, tr){
-  const p = clipSel; if (!p || !p.segs || !p.segs[k]) return;
-  p.segs[k].tr = tr; setSegs(p, effSegs(p));
-}
-
-/* ---- display ---- */
-function clipLayout(){
-  const p = clipSel, D = p && p.duration || 0, on = !!(p && D && !p.bad);
-  $('#clipTL').style.visibility = on ? '' : 'hidden';
-  const box = $('#clipSegs'), list = $('#clipSegList');
-  box.innerHTML = ''; list.innerHTML = '';
-  if (on){
-    const S = effSegs(p), pc = t => (clamp(t / D, 0, 1)*100).toFixed(3) + '%';
-    let html = '', last = 0;
-    S.forEach((g, k) => {
-      if (g.a > last + 1e-3) html += `<div class="dim" style="left:${pc(last)};width:calc(${pc(g.a)} - ${pc(last)})"></div>`;
-      last = g.b;
-      html += `<div class="seg${k === clipK ? ' on' : ''}" data-k="${k}" style="left:${pc(g.a)};width:calc(${pc(g.b)} - ${pc(g.a)})">${S.length > 1 ? `<span>${k+1}</span>` : ''}</div>` +
-              `<div class="h" data-k="${k}" data-side="a" style="left:${pc(g.a)}"></div><div class="h" data-k="${k}" data-side="b" style="left:${pc(g.b)}"></div>`;
-      if (k) html += `<div class="x" style="left:calc((${pc(S[k-1].b)} + ${pc(g.a)})/2)" title="${TRANSITIONS[g.tr]}">${TR_ICON[g.tr]}</div>`;
-    });
-    if (last < D - 1e-3) html += `<div class="dim" style="left:${pc(last)};right:0"></div>`;
-    box.innerHTML = html;
-    // list of segments and transitions
-    S.forEach((g, k) => {
-      if (k){
-        const sel = document.createElement('select');
-        sel.title = 'Transition between segments ' + k + ' and ' + (k+1);
-        for (const [key, lab] of Object.entries(TRANSITIONS)) sel.add(new Option(TR_ICON[key] + ' ' + lab, key, false, key === g.tr));
-        sel.onchange = () => setTransition(k, sel.value);
-        list.appendChild(sel);
-      }
-      const chip = document.createElement('div');
-      chip.className = 'sg' + (k === clipK ? ' on' : '');
-      chip.innerHTML = `<b>${k+1}</b> ${fmtT(g.a)} → ${fmtT(g.b)} <span style="color:var(--muted)">(${fmtS(g.b - g.a)})</span>`;
-      chip.title = 'Select this segment and jump to it';
-      chip.onclick = () => { clipK = k; stopMontage(); clipV().pause(); clipSeek(g.a); clipLayout(); };
-      list.appendChild(chip);
-    });
-    if (S.length > 1){
-      const lab = document.createElement('label');
-      lab.title = 'Duration of fades, slides and blurs between segments';
-      lab.innerHTML = 'Transitions <input type="text"> s';
-      const inp = lab.querySelector('input');
-      inp.value = fmt(Number.isFinite(p.xd) ? p.xd : 0.8, 1);
-      inp.onchange = () => { const x = parseFloat(inp.value.replace(',', '.')); if (Number.isFinite(x)){ p.xd = clamp(x, 0.1, 3); setSegs(p, effSegs(p)); } else clipLayout(); };
-      list.appendChild(lab);
-    }
-  }
-  clipUI();
-}
-function clipUI(){
-  const p = clipSel, v = clipV(), D = p && p.duration || 0;
-  const on = !!(p && D && !p.bad);
-  for (const id of ['clipPlay','clipBack','clipFwd','clipSetIn','clipSetOut','clipSplit','clipAdd','clipDel','clipReset','clipMontage','clipMute']) $('#'+id).disabled = !on;
-  if (!on){ $('#clipInfo').textContent = ''; return; }
-  const t = clipMont ? clipMont.src : (v.currentTime || 0);
-  $('#clipPH').style.left = (clamp(t / D, 0, 1)*100) + '%';
-  $('#clipPlay').textContent = v.paused ? '▶' : '❚❚';
-  $('#clipMontage').textContent = clipMont ? '■ Stop' : '▶ Play edit';
-  $('#clipMute').textContent = v.muted ? '🔇' : '🔊';
-  const n = isTrimmed(p) ? p.segs.length : 0, L = clipLen(p);
-  $('#clipInfo').innerHTML = (clipMont ? `Edit <b>${fmtS(clipMont.u)}</b> / ${fmtS(L)}` : `Position <b>${fmtT(t)}</b>`) +
-    (n ? ` · ${n} segment${n > 1 ? 's' : ''} · <b>${fmtS(L)}</b> edit out of ${fmtS(D)}` : ` · whole clip, <b>${fmtS(D)}</b>`) +
-    ' · the marker stays stopped for the whole edit';
-}
-function clipTick(){
-  clipUI();
-  if (!clipV().paused) clipRaf = requestAnimationFrame(clipTick);
-}
-function clipSeek(t){
-  const p = clipSel, v = clipV(); if (!p || !p.duration) return;
-  v.currentTime = clamp(t, 0, p.duration); clipUI();
-}
-
-/* ---- edit playback (same players and same rendering as the video) ---- */
-async function startMontage(){
-  const p = clipSel; if (!p || p.bad) return;
-  clipV().pause();
-  if (!p.el) await probeVideo(p);
-  if (!p.el || clipSel !== p) return;
-  const cv = $('#clipCanvas');
-  cv.width = Math.min(1920, p.el.videoWidth || 1280); cv.height = Math.round(cv.width * (p.el.videoHeight || 720) / (p.el.videoWidth || 1280));
-  $('#clipStage').classList.add('montage');
-  clipMont = { t0: performance.now(), u:0, src:0 };
-  driveClip(p, 0, 'still', []);
-  const loop = () => {
-    if (!clipMont || clipSel !== p) return;
-    const L = clipLen(p), u = (performance.now() - clipMont.t0)/1000;
-    if (u >= L){ stopMontage(); return; }
-    driveClip(p, u, 'play', []);
-    const f = clipFrame(p, u), ls = clipLayers(p, u).layers;
-    clipMont.u = u; clipMont.src = ls.length ? ls[ls.length-1].t : clipMont.src;
-    if (f && p.el.readyState >= 2) cv.getContext('2d').drawImage(f.img, 0, 0, cv.width, cv.height);
-    clipUI();
-    clipMont.raf = requestAnimationFrame(loop);
-  };
-  clipMont.raf = requestAnimationFrame(loop);
-  clipUI();
-}
-function stopMontage(){
-  if (!clipMont) return;
-  cancelAnimationFrame(clipMont.raf);
-  const src = clipMont.src; clipMont = null;
-  if (clipSel) pauseClip(clipSel);
-  $('#clipStage').classList.remove('montage');
-  if (clipSel && clipSel.duration) clipSeek(src);
-  clipUI();
-}
-function clipLeave(){ stopMontage(); const v = clipV(); if (v){ v.pause(); cancelAnimationFrame(clipRaf); } }
-
-(function initClipEditor(){
-  const v = clipV(), tl = $('#clipTL');
-  v.muted = true;
-  v.addEventListener('play', () => { cancelAnimationFrame(clipRaf); clipRaf = requestAnimationFrame(clipTick); });
-  v.addEventListener('pause', clipUI);
-  v.addEventListener('seeked', clipUI);
-  v.onclick = () => $('#clipPlay').click();
-  $('#clipPlay').onclick = () => { stopMontage(); if (v.paused) v.play().catch(() => {}); else v.pause(); };
-  $('#clipBack').onclick = () => { stopMontage(); clipSeek(v.currentTime - 1); };
-  $('#clipFwd').onclick  = () => { stopMontage(); clipSeek(v.currentTime + 1); };
-  $('#clipSetIn').onclick  = setIn;
-  $('#clipSetOut').onclick = setOut;
-  $('#clipSplit').onclick  = splitHere;
-  $('#clipAdd').onclick    = addHere;
-  $('#clipDel').onclick    = delSeg;
-  $('#clipReset').onclick  = () => clipSel && (stopMontage(), setSegs(clipSel, []));
-  $('#clipMute').onclick   = () => { v.muted = !v.muted; clipUI(); };
-  $('#clipMontage').onclick = () => clipMont ? stopMontage() : startMontage();
-  $('#clipCanvas').onclick = stopMontage;
-  // timeline bar: click = seek (and select the segment); handles = segment edges
-  const tAt = e => { const r = tl.getBoundingClientRect(); return clamp((e.clientX - r.left)/r.width, 0, 1) * (clipSel?.duration || 0); };
-  let drag = null, over = null;                              // over: where to come back when the mouse leaves the bar
-  tl.addEventListener('pointerdown', e => {
-    const p = clipSel; if (!p || !p.duration) return;
-    over = null;
-    stopMontage(); v.pause();
-    const h = e.target.closest('.h');
-    if (h){ drag = { k:+h.dataset.k, side:h.dataset.side, S:effSegs(p) }; clipK = drag.k; }
-    else {
-      drag = { seek:true };
-      const t = tAt(e), k = segAt(effSegs(p), t);
-      if (k >= 0 && k !== clipK){ clipK = k; clipLayout(); }
-      clipSeek(t);
-    }
-    tl.setPointerCapture(e.pointerId);
-    e.preventDefault();
-  });
-  tl.addEventListener('pointermove', e => {
-    const p = clipSel; if (!p) return;
-    const t = tAt(e);
-    if (!drag){                                               // the picture and the sound follow the mouse
-      if (!p.duration || p.bad || clipMont || e.buttons) return;
-      if (!over || over.p !== p) over = { p, t:v.currentTime, was:!v.paused };
-      v.pause(); if (!v.seeking) clipSeek(t);
-      if (!v.muted){ ClipSound.load(p); ClipSound.grain(p, t); }
-      return;
-    }
-    if (drag.seek){ clipSeek(t); return; }
-    const S = drag.S, k = drag.k, D = p.duration;
-    if (drag.side === 'a') S[k].a = clamp(t, k ? S[k-1].b : 0, S[k].b - CLIP_MIN);
-    else S[k].b = clamp(t, S[k].a + CLIP_MIN, S[k+1] ? S[k+1].a : D);
-    setSegs(p, S.map(g => ({ ...g })), false);
-    clipSeek(drag.side === 'a' ? S[k].a : S[k].b);            // show the frame at the cut point
-  });
-  tl.addEventListener('pointerleave', () => {
-    const o = over; over = null;
-    if (!o || drag || o.p !== clipSel || clipMont) return;
-    clipSeek(o.t); if (o.was) v.play().catch(() => {});
-  });
-  const end = () => { if (drag && !drag.seek && clipSel) setSegs(clipSel, effSegs(clipSel)); drag = null; };
-  tl.addEventListener('pointerup', end); tl.addEventListener('pointercancel', end);
-  document.addEventListener('keydown', e => {
-    if (tab !== 'clips' || !clipSel || /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName) || e.metaKey || e.ctrlKey) return;
-    const fr = 1/30, stop = () => { e.preventDefault(); e.stopImmediatePropagation(); };
-    over = null;                                              // a key acts on the picture shown, and stays there
-    if (e.code === 'Space'){ stop(); $('#clipPlay').click(); }
-    else if (e.code === 'ArrowLeft'){ stop(); stopMontage(); v.pause(); clipSeek(v.currentTime - (e.shiftKey ? fr : 1)); }
-    else if (e.code === 'ArrowRight'){ stop(); stopMontage(); v.pause(); clipSeek(v.currentTime + (e.shiftKey ? fr : 1)); }
-    else if (e.key === 'i' || e.key === 'I'){ stop(); setIn(); }
-    else if (e.key === 'o' || e.key === 'O'){ stop(); setOut(); }
-    else if (e.key === 's' || e.key === 'S'){ stop(); splitHere(); }
-    else if (e.key === 'm' || e.key === 'M'){ stop(); $('#clipMontage').click(); }
-    else if (e.key === 'Delete' || e.key === 'Backspace'){ stop(); delSeg(); }
-  }, true);
-})();
 
 /* ======================================================================== */
 /*  CHOOSE TAB: SORT, CROP AND CUT                                          */
@@ -6294,7 +5935,8 @@ const ClipSound = (() => {
 })();
 
 const ChooseTab = (() => {
-  let cur = null, k = 0, cropping = false, drag = null, until = null, hover = null, aim = null, armed = true;
+  let cur = null, k = 0, cropping = false, drag = null, until = null, hover = null, aim = null, armed = true, mode = 'stops', filter = 'sort', mont = null;
+  const marks = new Set(), hidden = new Set();               // several media chosen at once; authors not listed while sorting
   const mk = (t, o = {}, ...kids) => { const e = Object.assign(document.createElement(t), o); e.append(...kids); return e; };
   const btn = (t, f, title = '', on = false) => mk('button', { textContent:t, title, className:on ? 'on' : '', onclick:ev => { ev.currentTarget.blur(); f(); } });
   const vid = () => $('#chStage video');
@@ -6340,18 +5982,29 @@ const ChooseTab = (() => {
   }
   function commit(list){ writePhotoMemo(list); reelDirty = true; refreshPhotos(); }
   /* ---- sorting ---- */
-  function decide(p, what){
-    if (!p || p.bad || place(p) === what) return;
-    if (what !== 'out' && !photoLink(p)){ toast('This file has no position: drag it into a stop or onto the map.', true); return; }
-    const L = toSort(), i = L.indexOf(p), next = i >= 0 ? L[i+1] || L[i-1] : null;
-    change([p], () => put(p, what));
-    if (next && cur === p) show(next);
+  const cards = () => [...$$('#chList .cc')].map(c => c.dataset.key);
+  const chosen = p => marks.size > 1 && marks.has(p) ? photos.filter(x => marks.has(x)) : [p];
+  function after(L){                                          // the next one to look at, once these are decided
+    const C = cards(), i = Math.max(...L.map(p => C.indexOf(p.key))), left = key => photos.find(x => x.key === key && !L.includes(x));
+    return C.slice(i + 1).map(left).find(Boolean) || C.slice(0, Math.max(0, i)).reverse().map(left).find(Boolean) || null;
+  }
+  function decide(p, what, stay){
+    if (!p) return;
+    const L = chosen(p).filter(x => !x.bad && place(x) !== what), lost = what === 'out' ? [] : L.filter(x => !photoLink(x)), go = L.filter(x => !lost.includes(x));
+    const next = stay ? null : after(chosen(p));
+    if (lost.length) toast(lost.length === 1 ? tr`This file has no position: drag it into a stop or onto the map.` : tr`${lost.length} files have no position: they stay to sort. Drag them into a stop or onto the map.`, true);
+    if (go.length){
+      if (what === 'strip' && !reelOn()){ $('#showReel').checked = true; saveSettings(); toast(tr`The carousel is now on: that is where “Strip only” shows. To turn it off: Look tab.`); }
+      change(go, () => go.forEach(x => put(x, what)));
+    } else if (lost.length || p.bad) return;
+    marks.clear();
+    if (next && cur === p) show(next); else render();
   }
   function put(p, what){
-    const near = photoLink(p)?.near && !p.extra;
+    const near = photoLink(p)?.near && !waits(p);
     p.include = what === 'keep';
     p.reel = what === 'out' ? false : what === 'strip' ? (near ? null : true) : p.reel === false ? null : p.reel;
-    if (what === 'keep' && p.extra && p.reel == null) p.reel = true;
+    if (what === 'keep' && waits(p) && p.reel == null) p.reel = true;
     if (what !== 'keep') p.ord = null;
   }
   /* Every photo, or every video, in one go. Those without a position stay where they are, unless left out. */
@@ -6359,7 +6012,12 @@ const ChooseTab = (() => {
     const all = photos.filter(p => !p.bad && (p.kind === 'video') === (kind === 'video')), L = all.filter(p => (what === 'out' || photoLink(p)) && place(p) !== what);
     const no = what === 'out' ? 0 : all.filter(p => !photoLink(p)).length;
     if (L.length) change(L, () => L.forEach(p => put(p, what)));
-    toast(`${L.length} ${kind}(s) ${what === 'keep' ? 'added to the video' : what === 'strip' ? 'now only in the strip' : 'left out'}${no ? `, ${no} without a position not changed` : ''}. Undo brings them back.`);
+    toast((what === 'keep' ? tr`${L.length} added to the video.` : what === 'strip' ? tr`${L.length} now only in the strip.` : tr`${L.length} left out.`) + (no ? ' ' + tr`${no} without a position: not changed.` : '') + ' ' + tr`Undo brings them back.`);
+  }
+  function keepWaiting(){
+    const all = inPlace('sort'), L = all.filter(p => photoLink(p)), no = all.length - L.length;
+    if (L.length) change(L, () => L.forEach(p => put(p, 'keep')));
+    toast(tr`${L.length} added to the video.` + (no ? ' ' + tr`${no} without a position: not changed.` : ''), !L.length && !!no);
   }
   /* Into a stop, in front of a given card or at the end. A medium taken
      elsewhere is moved to that stop: a stop is a place on the track. */
@@ -6374,25 +6032,26 @@ const ChooseTab = (() => {
         const d = photoLink(before || rest[rest.length-1]).d, s = stateAt(track, d);
         Object.assign(p, { lat:s.lat, lon:s.lon, manual:true, passD:d, est:null, proposal:null });
       }
-      p.include = true; if (p.reel === false || p.extra) p.reel = p.extra ? true : null;
+      p.include = true; if (p.reel === false || waits(p)) p.reel = waits(p) ? true : null;
       rest.splice(at, 0, p); rest.forEach((x, i) => { x.ord = i; });
     });
     show(p);
   }
   function drop(p, to, before){
+    const several = chosen(p); if (several.length > 1 && (Array.isArray(to) || to.d != null)){ marks.clear(); for (const x of several) drop(x, to, before); return; }
     if (Array.isArray(to)) return intoStop(p, to, before);
     if (to.d != null){                                        // a named place without a stop yet
       if (p.bad) return;
       const s = stateAt(track, to.d);
       change([p], () => {
         Object.assign(p, { lat:s.lat, lon:s.lon, manual:true, passD:to.d, est:null, proposal:null, ord:null, include:true });
-        if (p.reel === false || p.extra) p.reel = p.extra ? true : null;
+        if (p.reel === false || waits(p)) p.reel = waits(p) ? true : null;
       });
       return show(p);
     }
-    if (to !== 'sort'){ decide(p, to); return show(p); }
-    if (photoLink(p)?.near && !p.extra){ toast('Already on the track: choose a stop, the strip or “Left out”.', true); return; }
-    change([p], () => { p.include = p.reel = p.ord = null; });
+    if (to !== 'sort'){ decide(p, to, true); return show(p); }
+    if (photoLink(p)?.near && !waits(p)){ toast('Already on the track: choose a stop, the strip or “Left out”.', true); return; }
+    change(several, () => several.forEach(x => { if (!photoLink(x)?.near || waits(x)) x.include = x.reel = x.ord = null; }));
   }
 
   /* ---- cropped picture in a box: whole (contain) or filling it (cover) ---- */
@@ -6410,12 +6069,19 @@ const ChooseTab = (() => {
   /* ---- list ---- */
   const CW = 116, CH = 87;
   function card(p, stop){
-    const b = mk('div', { className:'cc' + (p === cur ? ' sel' : ''), draggable:true, tabIndex:0, title:p.name + (p.extra ? ` · ${p.extra}` : '') + (p.bad ? ' · unreadable' : '') });
+    const b = mk('div', { className:'cc' + (p === cur ? ' sel' : '') + (marks.has(p) ? ' mark' : '') + (mode === 'sort' ? ' is-' + place(p) : ''), draggable:true, tabIndex:0, title:p.name + (p.extra ? ` · ${p.extra}` : '') + (p.bad ? ' · unreadable' : '') });
     b.dataset.key = p.key; b.setAttribute('role', 'button');
     const im = mk('img', { alt:'', draggable:false }); im.onload = () => fit(im, CW, CH, p.crop, true);
     if (p.thumb) im.src = p.thumb;
     b.append(im, mk('span', { textContent:(p.kind === 'video' ? '▶ ' : '') + hour(p) + (stop ? ' · ' + fmtS(mediaDur(p)) : p.bad || photoLink(p) ? '' : p.proposal ? ' · place?' : ' · no place') }));
-    b.onclick = () => show(p);
+    b.onclick = ev => {
+      if (ev.shiftKey && cur){                                // from the current one to this one
+        const C = cards(), a = C.indexOf(cur.key), z = C.indexOf(p.key);
+        if (a >= 0){ marks.clear(); for (const key of C.slice(Math.min(a, z), Math.max(a, z) + 1)) marks.add(photos.find(x => x.key === key)); render(); return; }
+      }
+      if (ev.metaKey || ev.ctrlKey){ if (!marks.size && cur) marks.add(cur); marks.has(p) ? marks.delete(p) : marks.add(p); if (marks.has(p)) return show(p, true); render(); return; }
+      show(p);
+    };
     b.ondragstart = ev => { drag = dragMedia = p; ev.dataTransfer.effectAllowed = 'move'; ev.dataTransfer.setData('text/x-gpxcine-choose', p.key); };
     b.ondragend = () => { drag = dragMedia = null; $$('#chList .over,#chList .hot').forEach(x => x.classList.remove('over', 'hot')); };
     return b;
@@ -6513,6 +6179,12 @@ const ChooseTab = (() => {
   function render(){
     if (tab !== 'choose') return;
     if (cur && !photos.includes(cur)){ cur = null; $('#chStage').replaceChildren(); }
+    for (const x of marks) if (!photos.includes(x)) marks.delete(x);
+    const waitN = inPlace('sort').length; $('#chKeep').hidden = !waitN || !track; $('#chKeep').textContent = tr`✓ Keep all (${waitN} to sort)`;
+    $('#photoWait').checked = !!activeEntry()?.wait;
+    $('#chooser').classList.toggle('sorting', mode === 'sort');
+    for (const b of $$('#chMode button')) b.classList.toggle('on', b.dataset.mode === mode);
+    if (mode === 'sort') return renderSort();
     const box = $('#chList'), y = box.scrollTop, zy = box.querySelector('#chSort .zz')?.scrollTop || 0;
     const groups = photoGroups().groups, waiting = inPlace('sort'), sort = toSort(), strip = inPlace('strip'), out = inPlace('out');
     const ty = document.activeElement?.closest?.('.chName'), typed = ty && { key:ty.dataset.key, v:ty.value, a:ty.selectionStart, b:ty.selectionEnd };
@@ -6549,8 +6221,44 @@ const ChooseTab = (() => {
     controls(); drawStops(groups); markCur(false);
   }
 
+  /* ---- sorting the day: everything in the order of time, one after the other ---- */
+  const FILTERS = [['sort', 'To decide'], ['keep', 'Kept'], ['strip', 'Strip only'], ['out', 'Left out'], ['all', 'All']];
+  const undecided = p => !p.bad && p.include == null && p.reel == null;       // also those that are in the video without having been looked at
+  const fits = (p, w) => w === 'all' || (w === 'sort' ? undecided(p) || place(p) === 'sort' : place(p) === w && !undecided(p));
+  const who = p => p.extra || '';
+  function sortList(w = filter){ return photos.filter(p => !p.bad && listed[kindOf(p)] && !hidden.has(who(p)) && fits(p, w)).sort(byTime); }
+  function renderSort(){
+    const box = $('#chList'), L = sortList(), grid = box.querySelector('#chDay .zz'), y = grid ? grid.scrollTop : 0;
+    if (cur && !L.includes(cur) && L.length && !drag && filter !== 'all' && !cardFor(cur)) L.push(cur), L.sort(byTime);
+    const tabs = mk('div', { className:'chFilt' }, ...FILTERS.map(([w, name]) => btn(`${tr(name)} (${sortList(w).length})`, () => { filter = w; cur = null; marks.clear(); render(); }, '', w === filter)));
+    const names = [...new Set(photos.map(who))].sort(), tick = (on, name, f) => { const c = mk('input', { type:'checkbox', checked:on }); c.onchange = () => { f(c.checked); c.blur(); render(); }; return mk('label', {}, c, name); };
+    const by = mk('div', { className:'chKinds' }, ...KINDS.map(([w, name]) => tick(listed[w], tr(name), v => { listed[w] = v; })),
+      ...(names.length > 1 ? names.map(n => tick(!hidden.has(n), n || tr`Mine`, v => { v ? hidden.delete(n) : hidden.add(n); })) : []));
+    const z = mk('div', { className:'zz' }); z.append(...L.map(p => card(p, false)));
+    const job = activeEntry()?.extraJob;
+    box.replaceChildren(mk('section', { id:'chDay' }, tabs, by, z, mk('p', { className:'hint', textContent:
+      job ? tr`Reading the other photos of this day…` : !photos.length ? tr`No photos or videos for this day yet: “Folder & positions”, above.`
+      : L.length ? tr`Shift-click: several at once. ← → to move, G keep, B strip only, E leave out.` : filter === 'sort' ? tr`Everything is sorted for this day ✔` : tr`Nothing here.` })));
+    z.scrollTop = y;
+    const n = photos.filter(p => !p.bad), done = n.filter(p => !undecided(p)).length;
+    $('#chInfo').textContent = track ? tr`${done} of ${n.length} decided` + ` · ` + tr`video ${mmss(TL.total)}` : '';
+    const wait = extraWaiting(); $('#chAgain').hidden = !wait; $('#chAgain').textContent = wait ? `↻ Reload “${wait.name}”` : '';
+    if (!cur && L.length) return show(L[0]);
+    if (!cur) $('#chStage').replaceChildren(), $('#chStage').dataset.key = '';
+    controls(); drawStops(photoGroups().groups); markCur(false);
+  }
+  const cardFor = p => $(`#chList .cc[data-key="${CSS.escape(p.key)}"]`);
+  function setMode(m){
+    if (m === mode) return;
+    mode = m; marks.clear(); stopEdit(); if (autoBig || $('#chSide').classList.contains('big')){ autoBig = false; bigMap(false); }
+    if (m === 'sort'){ filter = sortList('sort').length ? 'sort' : 'all'; cur = null; }
+    render(); requestAnimationFrame(() => { frame(); layout(); const c = cur && cardFor(cur); if (c) c.scrollIntoView({ block:'nearest' }); });
+  }
+
   /* ---- the medium itself ---- */
-  function show(p){
+  function show(p, keepMarks){
+    if (!keepMarks && !marks.has(p)) marks.clear();
+    stopEdit();
     if (p !== cur){ cropping = false; k = 0; }
     hover = null; aim = null; armed = true; until = null;
     const st = $('#chStage'), same = p === cur && st.dataset.key === p.key && st.firstChild;
@@ -6627,8 +6335,10 @@ const ChooseTab = (() => {
     const w = place(p), row = (...a) => mk('div', { className:'ln' }, ...a), note = t => mk('span', { className:'mu', textContent:t });
     box.replaceChildren();
     if (p.bad){ box.append(row(note(p.name))); return; }
-    box.append(row(btn('Keep', () => decide(p, 'keep'), 'Key G', w === 'keep'), btn('Strip only', () => decide(p, 'strip'), 'Key B', w === 'strip'),
-                   btn('Leave out', () => decide(p, 'out'), 'Key E', w === 'out'), note(`${hour(p)}, ${kmOf(p)}`)));
+    const key = (b, c) => { b.append(mk('kbd', { textContent:c })); return b; }, many = chosen(p).length;
+    const choice = row(key(btn(tr`Keep`, () => decide(p, 'keep'), 'Key G', w === 'keep'), 'G'), key(btn(tr`Strip only`, () => decide(p, 'strip'), 'Key B', w === 'strip'), 'B'),
+                   key(btn(tr`Leave out`, () => decide(p, 'out'), 'Key E', w === 'out'), 'E'), note(many > 1 ? tr`${many} selected: the choice applies to all of them` : `${hour(p)}, ${kmOf(p)}${p.extra ? ` · ${p.extra}` : ''}`));
+    choice.classList.add('choice'); box.append(choice);
     const cr = cropping ? [btn('Done', () => crop(false), 'Esc', true), note('Pull the corners of the yellow frame, or move it.')]
                         : [btn(p.crop ? 'Change the crop' : 'Crop', () => crop(true))];
     if (p.crop) cr.push(btn('Remove the crop', () => { cropping = false; setCrop(p, null); }));
@@ -6642,11 +6352,28 @@ const ChooseTab = (() => {
       d.onchange = () => { const v = clamp(+d.value || photoSeconds(), 1, 60); change([p], () => { p.dur = v === photoSeconds() ? null : v; }); };
       box.append(row(mk('label', {}, 'Duration ', d, ' s'), cap), row(...cr)); return;
     }
-    if (p.duration) box.append(bar(p), row(btn('Start here', () => edge('a'), 'Key I'), btn('End here', () => edge('b'), 'Key O'),
-      btn('Play the extract', () => { const s = effSegs(p)[k]; play(s.a, s.b); }), btn('Add an extract', addSeg, 'From the picture shown, outside the other extracts'),
-      Object.assign(btn('Remove the extract', () => segs(S => { S.splice(k, 1); k = 0; })), { disabled:!isTrimmed(p) }),
-      btn('−', () => step(-.1), '0.1 s back, key ,'), mk('span', { id:'chPos', className:'mu' }), btn('+', () => step(.1), '0.1 s forward, key .')));
-    box.append(row(cap), row(...cr, ...(isTrimmed(p) && p.segs.length > 1 ? [btn('✂ Transitions…', () => { clipSel = p; clipK = 0; setTab('clips'); }, 'Choose how the extracts follow one another')] : [])));
+    if (p.duration){
+      const S = effSegs(p);
+      box.append(bar(p), row(btn(tr`Start here`, () => edge('a'), 'Key I'), btn(tr`End here`, () => edge('b'), 'Key O'), btn(tr`✂ Split here`, split, 'Key S'),
+        btn(tr`Add an extract`, addSeg, 'From the picture shown, outside the other extracts'),
+        Object.assign(btn(tr`Remove the extract`, delSeg, 'Key Delete'), { disabled:!isTrimmed(p) }), Object.assign(btn(tr`Whole video`, () => { k = 0; segs(S => { S.length = 0; }); }), { disabled:!isTrimmed(p) }),
+        btn('−', () => step(-.1), '0.1 s back, key ,'), mk('span', { id:'chPos', className:'mu' }), btn('+', () => step(.1), '0.1 s forward, key .')));
+      const line = row(btn(tr`▶ The extract`, () => { const s = effSegs(p)[k]; play(s.a, s.b); }), Object.assign(btn(mont ? tr`■ Stop` : tr`▶ The edit`, playEdit, 'Extracts and transitions, as in the video (key M)'), { id:'chEdit' }));
+      S.forEach((g, i) => {
+        if (i){
+          const sel = mk('select', { title:tr`Transition between extracts ${i} and ${i+1}` });
+          for (const [t, name] of Object.entries(TRANSITIONS)) sel.add(new Option(TR_ICON[t] + ' ' + tr(name), t, false, t === g.tr));
+          sel.onchange = () => { sel.blur(); segs(S => { S[i].tr = sel.value; }); }; line.append(sel);
+        }
+        if (S.length > 1) line.append(btn(`${i+1} · ${fmtS(g.b - g.a)}`, () => { k = i; stopEdit(); vid()?.pause(); seek(g.a); controls(); }, `${fmtT(g.a)} → ${fmtT(g.b)}`, i === k));
+      });
+      if (S.length > 1){
+        const x = mk('input', { type:'number', min:.1, max:3, step:.1, value:Number.isFinite(p.xd) ? p.xd : .8, title:tr`Duration of the transitions of this video` });
+        x.onchange = () => change([p], () => { p.xd = clamp(+x.value || .8, .1, 3); }); line.append(mk('label', {}, tr`Transition`, ' ', x, ' s'));
+      }
+      box.append(line);
+    }
+    box.append(row(cap), row(...cr));
     wave(); headline();
   }
 
@@ -6686,7 +6413,44 @@ const ChooseTab = (() => {
     if (b - t < CLIP_MIN) return 'Not enough room here for an extract.';
     S.push({ a:t, b, tr:'fade' }); S.sort((x, y) => x.a - y.a); k = S.findIndex(g => g.a === t);
   });
+  const delSeg = () => { if (cur && isTrimmed(cur)) segs(S => { S.splice(k, 1); if (S[k] && S[k].tr === 'cut') S[k].tr = 'fade'; k = Math.max(0, k - (S[k] ? 0 : 1)); }); };
+  const split = () => { if (cur && cur.kind === 'video' && place(cur) === 'keep') segs(S => {
+    const t = here(), i = segAt(S, t);
+    if (i < 0) return tr`This picture is not inside an extract.`;
+    if (t - S[i].a < CLIP_MIN || S[i].b - t < CLIP_MIN) return tr`Too close to the edge of the extract to split it.`;
+    S.splice(i, 1, { a:S[i].a, b:t, tr:S[i].tr }, { a:t, b:S[i].b, tr:'cut' }); k = i + 1;
+  }); };
+  /* The edit as the video will show it: same players, same transitions. */
+  async function playEdit(){
+    if (mont) return stopEdit();
+    const p = cur; if (!p || p.bad || p.kind !== 'video') return;
+    vid()?.pause(); cropping = false; if (!p.el) await probeVideo(p);
+    if (!p.el || p !== cur) return;
+    const cv = mk('canvas', { id:'chMont' }), ctx = cv.getContext('2d'), st = $('#chStage'); cv.onclick = stopEdit; st.append(cv);
+    const m = mont = { p, t0:performance.now(), cv };
+    driveClip(p, 0, 'still', []); if ($('#chEdit')) $('#chEdit').textContent = tr`■ Stop`;
+    const loop = () => {
+      if (mont !== m) return;
+      const u = (performance.now() - m.t0)/1000; if (u >= clipLen(p)) return stopEdit();
+      driveClip(p, u, 'play', []);
+      const f = p.el.readyState >= 2 && clipFrame(p, u);
+      if (f){
+        const r = p.crop ? cropRect(p, f.w, f.h) : [0, 0, f.w, f.h], s = Math.min(st.clientWidth/r[2], st.clientHeight/r[3]);
+        cv.width = st.clientWidth; cv.height = st.clientHeight;
+        ctx.drawImage(f.img, ...r, (cv.width - r[2]*s)/2, (cv.height - r[3]*s)/2, r[2]*s, r[3]*s);
+      }
+      m.raf = requestAnimationFrame(loop);
+    };
+    m.raf = requestAnimationFrame(loop);
+  }
+  function stopEdit(){
+    if (!mont) return;
+    cancelAnimationFrame(mont.raf); pauseClip(mont.p); mont.cv.remove(); mont = null;
+    if ($('#chEdit')) $('#chEdit').textContent = tr`▶ The edit`;
+  }
   function bar(p){
+    if (p.strip) requestAnimationFrame(() => { const b = $('#chBar'); if (b && cur === p) b.style.backgroundImage = `url(${p.strip})`; });
+    else clipStrip(p, () => { const b = $('#chBar'); if (b && cur === p) b.style.backgroundImage = `url(${p.strip})`; });
     const D = p.duration, S = effSegs(p), pc = t => 100*t/D + '%'; k = clamp(k, 0, S.length - 1);
     const B = mk('div', { id:'chBar', title:'Move the mouse to see and hear, click to stay there' }, mk('canvas', { id:'chWave' }));
     const at = ev => { const r = B.getBoundingClientRect(); return clamp((ev.clientX - r.left)/r.width, 0, 1)*D; };
@@ -6793,16 +6557,23 @@ const ChooseTab = (() => {
   function dropOnMap(p, lon, lat){
     drag = null; if (p.bad) return;
     const wait = place(p) === 'sort', q = nearTrack(lon, lat); placePhoto(p, q.lon, q.lat);
-    if (wait && place(p) !== 'keep'){ p.include = true; if (p.extra && p.reel == null) p.reel = true; commit([p]); }
+    if (wait && place(p) !== 'keep'){ p.include = true; if (waits(p) && p.reel == null) p.reel = true; commit([p]); }
     show(p);
   }
 
-  function leave(){ stopMarks.forEach(m => m.remove()); stopMarks = []; const v = vid(); if (v) v.pause(); hover = null; until = null; cropping = false; $('#chStage').replaceChildren(); $('#chStage').dataset.key = ''; ClipSound.clear(); }
+  function leave(){ stopEdit(); marks.clear(); stopMarks.forEach(m => m.remove()); stopMarks = []; const v = vid(); if (v) v.pause(); hover = null; until = null; cropping = false; $('#chStage').replaceChildren(); $('#chStage').dataset.key = ''; ClipSound.clear(); }
   function enter(){ if (!photos.length && $('#chOpts').hidden) $('#chOptBtn').click(); if (cur && photos.includes(cur)) show(cur); else { cur = null; render(); } }
   function thumb(p){ const im = document.querySelector(`#chList .cc[data-key="${CSS.escape(p.key)}"] img`); if (im && p.thumb) im.src = p.thumb; }
 
   function init(){
     $('#chBulk').onchange = e => { const [kind, what] = e.target.value.split(' '); e.target.value = ''; e.target.blur(); if (what) decideAll(kind, what); };
+    $$('#chMode button').forEach(b => b.onclick = () => { b.blur(); setMode(b.dataset.mode); });
+    $('#chKeep').onclick = keepWaiting;
+    $('#photoWait').onchange = ev => {
+      const e = activeEntry(); if (!e) return;
+      const kept = photos.filter(p => p.include === true && p.reel == null && photoLink(p)?.near && !waits(p)); e.wait = ev.target.checked;
+      if (e.wait) kept.forEach(p => { p.reel = true; }); commit(kept);
+    };
     $('#chOptBtn').onclick = () => { $('#chOpts').hidden = !$('#chOpts').hidden; $('#chOptBtn').classList.toggle('on', !$('#chOpts').hidden); };
     $('#chAdd').onclick = addSource;
     $('#chAgain').onclick = allowSources;
@@ -6825,18 +6596,23 @@ const ChooseTab = (() => {
       if (/^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName) && !(el.type === 'checkbox' && e.code !== 'Space')){ if (key === 's' && (e.metaKey || e.ctrlKey)) el.blur(); return; }
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.key === 'Escape' && cropping){ stop(); crop(false); return; }
-      if (e.code === 'Space'){ stop(); const v = vid(); if (v && !cropping) v.paused ? play() : v.pause(); return; }
+      if (e.code === 'Space'){ stop(); stopEdit(); const v = vid(); if (v && !cropping) v.paused ? play() : v.pause(); return; }
+      if (e.key === 'Escape' && (mont || marks.size)){ stop(); mont ? stopEdit() : (marks.clear(), render()); return; }
+      if (key === 't'){ stop(); setMode(mode === 'sort' ? 'stops' : 'sort'); return; }
       if (e.key === 'Enter' && el.classList.contains('cc')){ stop(); el.click(); return; }
       if (!cur) return;
       if (e.code === 'ArrowLeft' || e.code === 'ArrowRight'){
-        stop(); const C = [...$$('#chList .cc')].map(c => c.dataset.key), n = C[C.indexOf(cur.key) + (e.code === 'ArrowRight' ? 1 : -1)], p = photos.find(x => x.key === n); if (p) show(p);
+        stop(); const C = [...$$('#chList .cc')].map(c => c.dataset.key), n = C[C.indexOf(cur.key) + (e.code === 'ArrowRight' ? 1 : -1)], p = photos.find(x => x.key === n); if (p){ if (e.shiftKey){ marks.add(cur); marks.add(p); } show(p, e.shiftKey); }
       }
-      else if (e.repeat && 'gbeio'.includes(key)) stop();
+      else if (e.repeat && 'gbeiosmt'.includes(key)) stop();
       else if (key === 'g'){ stop(); decide(cur, 'keep'); }
       else if (key === 'b'){ stop(); decide(cur, 'strip'); }
       else if (key === 'e'){ stop(); decide(cur, 'out'); }
       else if (key === 'i'){ stop(); edge('a'); }
       else if (key === 'o'){ stop(); edge('b'); }
+      else if (key === 's'){ stop(); split(); }
+      else if (key === 'm'){ stop(); playEdit(); }
+      else if ((e.key === 'Delete' || e.key === 'Backspace') && cur.kind === 'video' && isTrimmed(cur)){ stop(); delSeg(); }
       else if (',;.'.includes(key)){ stop(); step(key === ',' ? -.1 : .1); }
     }, true);
   }
@@ -6940,7 +6716,6 @@ function renderPhotoStrip(){
   updateReelInfo();
   laneDirty = true;
   updatePanelCounts();
-  if (tab === 'clips') renderClipEditor();
   ChooseTab.badges(); if (tab === 'choose') ChooseTab.render();
 }
 function flashPhoto(p){ if (tab === 'choose') ChooseTab.show(p); }
@@ -9088,7 +8863,7 @@ const Undo = (() => {
     script:{ name:'passages', files:true, get:e => e.script ? e.script.items : [], of:p => pick(p, ['text','d','off','lat','lon','on','vol','after']) },
   };
   const VALUES = {
-    texts:{ name:'titles and duration', of:e => pick(e, TRACK_FIELDS), put:(e, v) => Object.assign(e, v) },
+    texts:{ name:'titles and duration', of:e => pick(e, [...TRACK_FIELDS, ...TRACK_OPTIONS]), put:(e, v) => Object.assign(e, v) },
     mix:{ name:'sound settings', of:e => ({ m:e.music ? pick(e.music, ['vol','xfade','endFade','loop','extend']) : null, v:e.voice ? pick(e.voice, ['vol','duck','duckFade']) : null }),
           put:(e, v) => { if (v.m && e.music) Object.assign(e.music, v.m); if (v.v && e.voice) Object.assign(e.voice, v.v); } },
   };
@@ -9350,7 +9125,7 @@ $('#scrub').addEventListener('input', e=>{
   setPlaying(false); curT = (+e.target.value/1000)*TL.total; renderPreview();
 });
 document.addEventListener('keydown', e=>{
-  if (tab === 'clips' || /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName)) return;
+  if (/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName)) return;
   if (e.code==='Space'){ e.preventDefault(); setPlaying(!playing); }
   if (e.code==='ArrowLeft'){ setPlaying(false); curT=Math.max(0,curT-1); renderPreview(); }
   if (e.code==='ArrowRight'){ setPlaying(false); curT=Math.min(TL.total,curT+1); renderPreview(); }
