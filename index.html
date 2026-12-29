@@ -1204,12 +1204,11 @@ function refreshAccent(){ lastDoneIdx = -1; }
 function applyTerrain(){
   const on = $('#terrain').checked, z = wantedDemMax();
   try {
-    if (z !== demMax){                 // another level of detail: the source is declared again
-      demMax = z;
-      if (map.getSource('terrainDEM')){
-        map.setTerrain(null); map.removeSource('terrainDEM');
-        map.addSource('terrainDEM', { type:'raster-dem', encoding:'terrarium', tileSize:256, maxzoom:demMax, tiles:DEM_TILES, attribution:'Tilezen / Mapzen' });
-      }
+    // compared with the map itself: the wanted level may be known before the style is ready
+    const src = map.getSource('terrainDEM'); demMax = z;
+    if (src && src.serialize().maxzoom !== z){     // another level of detail: the source is declared again
+      map.setTerrain(null); map.removeSource('terrainDEM');
+      map.addSource('terrainDEM', { type:'raster-dem', encoding:'terrarium', tileSize:256, maxzoom:z, tiles:DEM_TILES, attribution:'Tilezen / Mapzen' });
     }
     map.setTerrain(on ? {source:'terrainDEM', exaggeration:+$('#exag').value} : null);
   } catch(e){ /* DEM unavailable: carry on flat */ }
