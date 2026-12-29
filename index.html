@@ -734,11 +734,15 @@ body.tab-text #textCol{display:flex}
     <summary>Video export <span class="cnt" data-cnt="export"></span></summary>
     <section class="grp">
     <div class="row">
+      <label title="4K: four times the pixels, finer satellite tiles, and a file about 2.5 times bigger. Slower to make.">Size<select id="outSize">
+        <option value="1" selected>1080p</option>
+        <option value="2">4K</option>
+      </select></label>
       <label>Frames/s<select id="fps"><option>24</option><option selected>30</option><option>60</option></select></label>
       <label>Quality<select id="bitrate">
-        <option value="8">1080p · 8 Mb/s</option>
-        <option value="16" selected>1080p · 16 Mb/s</option>
-        <option value="28">1080p · 28 Mb/s</option>
+        <option value="8">8 Mb/s</option>
+        <option value="16" selected>16 Mb/s</option>
+        <option value="28">28 Mb/s</option>
       </select></label>
     </div>
     <label class="chk" style="margin:2px 0 8px"><input type="checkbox" id="prefetchExport" checked> Preload tiles before export</label>
@@ -785,6 +789,12 @@ body.tab-text #textCol{display:flex}
       <label title="Volume of the voice comments">Voice <input type="range" id="vVol" min="0" max="200"> <b id="vVolV"></b></label>
       <label title="Music level while a comment plays (ducking)">Music under voice <input type="range" id="vDuck" min="0" max="100"> <b id="vDuckV"></b></label>
       <label title="Time for the music to go down before a comment and back up after it (s)">Duck fade <input type="text" id="vFade"> s</label>
+    </div>
+    <div class="mhead">
+      <span title="What was recorded with the videos shown in the film. Each clip also has its own volume in Photos &amp; videos.">🎬 Sound of the clips</span>
+      <span class="sp"></span>
+      <label title="Volume of the sound recorded with the clips (0: silent)">Clips <input type="range" id="cVol" min="0" max="200"> <b id="cVolV"></b></label>
+      <button id="mEven" title="Sets the volume of each song so that they all sound about as loud">Even out the songs</button>
     </div>
     <div id="mTLWrap"><canvas id="mTL"></canvas></div>
     <div id="mList"></div>
@@ -1118,6 +1128,7 @@ maplibregl.addProtocol('cache', (params, abortController) => new Promise((resolv
    other. Zoom 10 has no ArcticDEM: softer relief, but no false steps. */
 const DEM_TILES = ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'].map(viaCache);
 const DEM_FINE = 14, DEM_SOFT = 10, ARCTIC_LAT = 59.5;
+var satTile = 256;                     // 128 for a 4K export: tiles one zoom level finer
 var demMax = DEM_FINE;                 // var: read by buildStyle for the very first style
 function wantedDemMax(){
   const v = $('#relief').value;
@@ -1155,7 +1166,7 @@ function buildStyle(key){
   };
   const layers = [];
   bm.layers.forEach(l=>{
-    sources[l.id] = { type:'raster', tiles:l.tiles.map(viaCache), tileSize:256, maxzoom:l.maxzoom, attribution:bm.attr };
+    sources[l.id] = { type:'raster', tiles:l.tiles.map(viaCache), tileSize:satTile, maxzoom:l.maxzoom, attribution:bm.attr };
     layers.push({ id:l.id, type:'raster', source:l.id, paint:{ 'raster-fade-duration':0, 'raster-resampling':'linear' } });
   });
   return {
@@ -1850,7 +1861,8 @@ async function settleMap(t){
 /* State of the running export, and what keeps the computer from stopping it:
    no sleep while the page is visible, no freezing of the hidden tab. */
 const Exp = {
-  holes:[], lost:false, pct:0, say(msg){ setExportUI(true, Exp.pct, msg); },
+  holes:[], lost:false, pct:0, k:1, ratio:2, sized:false,       // k: 2 for a 4K export; ratio: map pixels for one of the page
+  say(msg){ setExportUI(true, Exp.pct, msg); },
   async hold(){
     Exp.holes = []; Exp.lost = false; Exp.pct = 0; tileGiven.clear();
     let free; const lock = new Promise(r => free = r);
@@ -1889,27 +1901,46 @@ function uiYield(){
   return Promise.race([ new Promise(r => requestAnimationFrame(()=>r())), delay(60) ]);
 }
 const HAS_FILTER = 'filter' in CanvasRenderingContext2D.prototype;
+/* The marker stands still for the whole of a photo stop: from the third
+   identical frame of an export on, the map is a copy taken once. */
+const still = { sig:'', ok:false, cv:document.createElement('canvas') };
+const stillSig = f => {                 // to a tenth of a pixel: the smoothed camera never quite stops
+  const px = 512*2**f.cam.zoom/360*10;
+  return [Math.round(f.cam.center[0]*px), Math.round(f.cam.center[1]*px), f.cam.zoom.toFixed(4), f.cam.bearing.toFixed(2), f.cam.pitch.toFixed(2),
+    Math.round((f.cam.padding.top || 0)*10), Math.round((f.cam.padding.right || 0)*10), Math.round(f.d*10), segSig()].join();
+};
+function keepStill(){
+  const m = map.getCanvas(), c = still.cv;
+  if (c.width !== m.width || c.height !== m.height){ c.width = m.width; c.height = m.height; }
+  c.getContext('2d').drawImage(m, 0, 0); still.ok = true;
+}
+const mapImage = () => exporting && still.ok ? still.cv : map.getCanvas();
 function composite(f){
   ctx.fillStyle='#05070a'; ctx.fillRect(0,0,W,H);
-  ctx.drawImage(map.getCanvas(), 0, 0, W, H);
+  ctx.drawImage(mapImage(), 0, 0, W, H);
   f.photoF = track ? photoFocus(f) : 0;
   if (f.photoF > 0.01 && HAS_FILTER){           // the map blurs behind the photo
     ctx.save();
-    ctx.filter = `blur(${(9*f.photoF).toFixed(1)}px)`;
+    ctx.filter = `blur(${(9*f.photoF*Exp.k).toFixed(1)}px)`;
     ctx.globalAlpha = Math.min(1, f.photoF*1.3);
-    ctx.drawImage(map.getCanvas(), 0, 0, W, H);
+    ctx.drawImage(mapImage(), 0, 0, W, H);
     ctx.restore();
   }
   drawHUD(f);
 }
 async function renderFrame(t, wait){
-  const f = frameAt(t);
+  const f = frameAt(t), sig = wait && exporting ? stillSig(f) : '';
+  if (sig && still.ok && still.sig === sig){            // same map as the previous frame
+    await Promise.all([syncVideos(f, true), reelPrefetch(t), photosAround(t, true)]);
+    composite(f); return f;
+  }
+  still.ok = false;
   applyCam(f.cam);
   pushDone(f.d);
   // The map comes last: it is drawn right before it is copied, with nothing to
   // wait for in between (while a clip seeks, the browser may empty its canvas).
-  if (wait){ await syncVideos(f, true); const rj = reelPrefetch(t); if (rj) await rj; await settleMap(t); }
-  else { map.triggerRepaint(); syncVideos(f, false); reelPrefetch(t); }
+  if (wait){ await syncVideos(f, true); await Promise.all([reelPrefetch(t), photosAround(t, true)]); await settleMap(t); if (sig && still.sig === sig) keepStill(); still.sig = sig; }
+  else { map.triggerRepaint(); syncVideos(f, false); reelPrefetch(t); photosAround(t); }
   composite(f);
   return f;
 }
@@ -1946,7 +1977,7 @@ async function syncVideos(f, exact){
 const FONT = (w,s) => `${w} ${s}px "Helvetica Neue", Helvetica, Arial, sans-serif`;
 const M = 72;
 
-function shadow(blur, a=0.65, dy=2){ ctx.shadowColor=`rgba(0,0,0,${a})`; ctx.shadowBlur=blur; ctx.shadowOffsetY=dy; }
+function shadow(blur, a=0.65, dy=2){ ctx.shadowColor=`rgba(0,0,0,${a})`; ctx.shadowBlur=blur*Exp.k; ctx.shadowOffsetY=dy*Exp.k; }
 function noShadow(){ ctx.shadowColor='transparent'; ctx.shadowBlur=0; ctx.shadowOffsetY=0; }
 function rrect(x,y,w,h,r){
   ctx.beginPath();
@@ -3061,7 +3092,7 @@ function drawBackdrop(src, x, y, w, h){
   const k = Math.min(_fill.width/w, _fill.height/h), sw = w*k, sh = h*k;
   ctx.save();
   ctx.imageSmoothingQuality = 'high';
-  if (HAS_FILTER) ctx.filter = 'blur(14px)';
+  if (HAS_FILTER) ctx.filter = `blur(${14*Exp.k}px)`;
   ctx.drawImage(_fill, (_fill.width - sw)/2, (_fill.height - sh)/2, sw, sh, x - 30, y - 30, w + 60, h + 60);
   ctx.restore();
 }
@@ -3363,7 +3394,7 @@ function renderPreview(){
     if (!map.areTilesLoaded() || mapIsBlank()) refreshPreviewSoon();
     if (mapIsBlank()) return;         // never overwrite the preview with a blank frame
   }
-  reelPrefetch(curT);
+  reelPrefetch(curT); photosAround(curT);
   composite(f);
 }
 function updateClock(f){
@@ -3838,7 +3869,7 @@ function mediaMetaForSave(t){
                                      segs: p.kind === 'video' ? SEGS_OUT(p) : null, xd: p.kind === 'video' ? (p.xd ?? null) : null,
                                      ord: Number.isFinite(p.ord) ? p.ord : null,
                                      reel: p.reel ?? null, ar: Number.isFinite(p.ar) && p.arM ? Math.round(p.ar*1e4)/1e4 : null,
-                                     crop: p.crop ?? null, dur: p.dur ?? null, cap: p.caption ?? null, extra: p.extra ?? null }));
+                                     crop: p.crop ?? null, dur: p.dur ?? null, vol: p.vol ?? null, cap: p.caption ?? null, extra: p.extra ?? null }));
   // a reloaded file replaces the old entry with the same name (even if its key
   // changed: edited file, modified date…) — no duplicates piling up
   const keys = new Set(loaded.map(m => m.key)), names = new Set(loaded.filter(m => !m.extra).map(m => m.name));
@@ -4517,7 +4548,7 @@ function writePhotoMemo(entries){
                                          pass: e.passD ?? e.pass ?? null,
                                          segs: e.kind === 'video' ? SEGS_OUT(e) : (e.segs ?? null), xd: e.xd ?? null, ord: Number.isFinite(e.ord) ? e.ord : null,
                                          reel: e.reel ?? null, ar: Number.isFinite(e.ar) && e.arM ? Math.round(e.ar*1e4)/1e4 : null,
-                                         crop: e.crop ?? null, dur: e.dur ?? null, cap: e.caption ?? e.cap ?? null,
+                                         crop: e.crop ?? null, dur: e.dur ?? null, vol: e.vol ?? null, cap: e.caption ?? e.cap ?? null,
                                          tin: e.tin ?? null, tout: e.tout ?? null };   // trim from an older project
   try { localStorage.setItem(PHOTO_MEMO, JSON.stringify(m)); } catch(e){}
 }
@@ -4533,6 +4564,7 @@ function applyPhotoMeta(p, m){
   if (typeof m.reel === 'boolean') p.reel = m.reel;
   if (Array.isArray(m.crop) && m.crop.length === 4 && m.crop.every(Number.isFinite) && m.crop[2] > 0 && m.crop[3] > 0) p.crop = m.crop;
   if (Number.isFinite(m.dur)) p.dur = m.dur;
+  if (Number.isFinite(m.vol)) p.vol = m.vol;
   if (m.cap) p.caption = String(m.cap);
   if (Number.isFinite(m.ar) && m.ar > 0.05 && m.ar < 20){ p.ar = m.ar; p.arM = true; }   // measured once, kept
 }
@@ -5957,6 +5989,22 @@ async function makeThumbs(){
 }
 /* Image for the video: decoded once, at most 1600 px on the long side. */
 const bmpPending = new Map();
+/* Only the photos around time t are kept open (some 8 MB each). Export: waits
+   for those about to show, opens the next ones ahead, closes the others. */
+let photoPx = 1600;                    // longest side kept; more for a 4K export
+function photosAround(t, wait){
+  const tt = t - TL.intro, near = new Set(), jobs = [];
+  for (const e of photoPlan){
+    const p = e.photo; if (p.kind === 'video') continue;
+    if (tt < e.t0 - (wait ? 6 : 25) || tt > e.t1 + 3) continue;
+    near.add(p);
+    if (wait && !p.bmp && !p.bad){ const j = photoBitmap(p); if (tt > e.t0 - 1.5) jobs.push(j); }
+  }
+  const open = photos.filter(p => p.bmp && !near.has(p));
+  if (open.length > (wait ? 2 : 20)) closePhotos(open);
+  return jobs.length ? Promise.all(jobs) : null;
+}
+function closePhotos(list){ for (const p of list) if (p.bmp){ p.bmp.close(); p.bmp = null; } }
 function photoBitmap(p){
   if (p.kind === 'video') return probeVideo(p).then(() => null);
   if (p.bmp) return Promise.resolve(p.bmp);
@@ -5967,7 +6015,7 @@ function photoBitmap(p){
       let full = await createImageBitmap(p.file);
       if (crop){ const cut = await createImageBitmap(full, ...cropRect({ crop }, full.width, full.height)); full.close(); full = cut; }
       if (p.crop !== crop){ full.close(); bmpPending.delete(p); return photoBitmap(p); }      // cropped again meanwhile
-      const k = 1600 / Math.max(full.width, full.height);
+      const k = photoPx / Math.max(full.width, full.height);
       if (k < 1){
         p.bmp = await createImageBitmap(full, { resizeWidth:Math.round(full.width*k), resizeHeight:Math.round(full.height*k), resizeQuality:'high' });
         full.close();
@@ -6414,7 +6462,7 @@ const ChooseTab = (() => {
   }
 
   /* ---- changes, all undoable ---- */
-  const FIELDS = ['include','reel','ord','manual','passD','proposal','crop','segs','xd','dur','caption'];
+  const FIELDS = ['include','reel','ord','manual','passD','proposal','crop','segs','xd','dur','caption', 'vol'];
   const snap = p => { const s = { p, est:!!p.est, lat:p.est ? null : p.lat, lon:p.est ? null : p.lon }; for (const f of FIELDS) s[f] = p[f] ?? null; return structuredClone({ ...s, p:null }); };
   function change(list, fn){
     remember(list); fn(); commit(list);
@@ -6746,6 +6794,10 @@ const ChooseTab = (() => {
       btn('Play the extract', () => { const s = effSegs(p)[k]; play(s.a, s.b); }), btn('Add an extract', addSeg, 'From the picture shown, outside the other extracts'),
       Object.assign(btn('Remove the extract', () => segs(S => { S.splice(k, 1); k = 0; })), { disabled:!isTrimmed(p) }),
       btn('−', () => step(-.1), '0.1 s back, key ,'), mk('span', { id:'chPos', className:'mu' }), btn('+', () => step(.1), '0.1 s forward, key .')));
+    const vo = mk('input', { type:'range', min:0, max:200, step:5, value:Math.round((p.vol ?? 1)*100), title:'Volume of the sound recorded with this clip (0: silent)' }), vv = mk('b', { textContent:vo.value + '%' });
+    vo.oninput = () => { vv.textContent = vo.value + '%'; };
+    vo.onchange = () => change([p], () => { p.vol = +vo.value === 100 ? null : vo.value/100; musicRestart(); });
+    box.append(row(mk('label', {}, 'Sound ', vo, ' ', vv)));
     box.append(row(cap), row(...cr, ...(isTrimmed(p) && p.segs.length > 1 ? [btn('✂ Transitions…', () => { clipSel = p; clipK = 0; setTab('clips'); }, 'Choose how the extracts follow one another')] : [])));
     wave(); headline();
   }
@@ -7128,45 +7180,97 @@ const slugify = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g,'')
 const slug = () => ($('#title').value.trim()||'track').normalize('NFD').replace(/[̀-ͯ]/g,'')
   .replace(/[^a-zA-Z0-9]+/g,'-').replace(/^-|-$/g,'').toLowerCase() || 'track';
 
-async function exportVideo(){
-  if (!track) { toast('Load a GPX track.', true); return; }
+/* Where the film goes. With a file chosen by the user it is written to the disk
+   as it is made; otherwise it is built in memory and downloaded at the end. */
+async function filmSink(file, name){
+  if (!file){
+    const target = new Mp4Muxer.ArrayBufferTarget();
+    return { target, fastStart:'in-memory', flush(){}, abort(){}, async close(){ download(new Blob([target.buffer], { type:'video/mp4' }), name); } };
+  }
+  const out = await file.createWritable();
+  let chain = Promise.resolve(), waiting = 0, err = null;
+  const check = () => { if (err) throw new Error(err.name === 'QuotaExceededError' ? 'the disk is full.' : `the file could not be written (${err.message || err.name}).`); };
+  const target = new Mp4Muxer.StreamTarget({ chunked:true, chunkSize:4*2**20, onData:(data, position) => {
+    waiting += data.byteLength;
+    chain = chain.then(() => err ? null : out.write({ type:'write', position, data })).catch(e => { err = err || e; }).then(() => { waiting -= data.byteLength; });
+  } });
+  return {
+    target, fastStart:false,
+    async flush(){ if (waiting > 48*2**20) await chain; check(); },
+    async close(){ await chain; check(); await out.close(); },
+    async abort(){                                       // what was there before is left untouched
+      await chain; await out.abort().catch(() => {});
+      try { if ((await file.getFile()).size === 0 && file.remove) await file.remove(); } catch(e){}
+    }
+  };
+}
+/* File for the film: null = in memory (browser without a file picker, connector),
+   false = the user gave up. */
+async function askFilmFile(name){
+  if (!window.showSaveFilePicker || window.__gcBuild !== undefined) return null;
+  try { return await showSaveFilePicker({ id:'gpxcine-film', startIn:'videos', suggestedName:name, types:[{ description:'MP4', accept:{ 'video/mp4':['.mp4'] } }] }); }
+  catch(e){ return e.name === 'AbortError' ? false : null; }
+}
+/* Picture size of the export. The map is always drawn at two pixels for one, so
+   the film no longer depends on the screen the window is on. */
+async function exportSize(k){
+  Exp.k = k; photoPx = k > 1 ? 2560 : 1600;
+  view.width = W*k; view.height = H*k; ctx.setTransform(k, 0, 0, k, 0, 0);
+  map.setPixelRatio(Exp.ratio); Exp.sized = true;
+  const tile = k > 1 ? 128 : 256;
+  if (tile !== satTile){
+    satTile = tile; map.setStyle(buildStyle(currentBasemap), { diff:false });
+    for (let i = 0; i < 100 && !(map.isStyleLoaded() && map.getSource('route')); i++) await delay(100);
+    lastDoneIdx = -1;
+  }
+}
+/* Exports the active track. file: handle of the MP4 to write (asked for when
+   missing). Returns 'done', 'canceled' or 'failed'. */
+async function exportVideo({ file } = {}){
+  if (!track) { toast('Load a GPX track.', true); return 'failed'; }
+  if (exporting) return 'failed';
   setTab('export');                                    // its progress and its Cancel button
   setPlaying(false);
   cancelFlag=false; exporting=true;
-  const letGo = await Exp.hold();
-  const fps=+$('#fps').value, bitrate=(+$('#bitrate').value)*1e6;
-  const frames=Math.round(TL.total*fps);
+  const fps=+$('#fps').value, k = +$('#outSize').value === 2 ? 2 : 1, bitrate=(+$('#bitrate').value)*1e6*(k > 1 ? 2.5 : 1);
+  const frames=Math.round(TL.total*fps), name = `${slug()}-${W*k}x${H*k}.mp4`;
+  let letGo = () => {}, sink = null, encoder = null, aenc = null, done = false;
+  const canceled = () => { toast('Export canceled.'); return 'canceled'; };
 
   try {
-    if (!('VideoEncoder' in window)) { await exportRealtime(fps, bitrate, frames); return; }
-    if (!window.Mp4Muxer) await loadScript('https://cdn.jsdelivr.net/npm/mp4-muxer@5.2.1/build/mp4-muxer.min.js');
-
-    const candidates = fps>30
+    if (!('VideoEncoder' in window)) { await exportRealtime(fps, bitrate, frames); return cancelFlag ? 'canceled' : 'done'; }
+    const candidates = k > 1 ? ['avc1.640034','avc1.640033','avc1.4d0033'] : fps>30
       ? ['avc1.64002A','avc1.640028','avc1.4d002A','avc1.42002A']
       : ['avc1.640028','avc1.4d0028','avc1.420028'];
     let codec=null;
     for (const c of candidates){
-      const cfg={codec:c, width:W, height:H, bitrate, framerate:fps, latencyMode:'quality', avc:{format:'avc'}};
+      const cfg={codec:c, width:W*k, height:H*k, bitrate, framerate:fps, latencyMode:'quality', avc:{format:'avc'}};
       try { if ((await VideoEncoder.isConfigSupported(cfg)).supported){ codec=c; break; } } catch(e){}
     }
-    if (!codec) { toast('H.264 not supported here — falling back to WebM capture.', true); await exportRealtime(fps,bitrate,frames); return; }
+    if (!codec && k > 1) throw new Error('this browser cannot make 4K videos. Choose 1080p.');
+    if (!codec) { toast('H.264 not supported here — falling back to WebM capture.', true); await exportRealtime(fps,bitrate,frames); return cancelFlag ? 'canceled' : 'done'; }
+    if (file === undefined) file = await askFilmFile(name);       // right after the click: the browser requires it
+    if (file === false) return canceled();
+    letGo = await Exp.hold();
+    if (!window.Mp4Muxer) await loadScript('https://cdn.jsdelivr.net/npm/mp4-muxer@5.2.1/build/mp4-muxer.min.js');
+    closePhotos(photos); still.ok = false; still.sig = '';
+    await exportSize(k);
 
     if ($('#prefetchExport').checked){
       await prefetchTiles((p, total, got) => setExportUI(true, (0.3*p + 0.7*(total ? got/total : 0))*100,
         `Preloading tiles · ${fmt(got,0)} / ${fmt(total,0)}`));
-      if (cancelFlag){ toast('Export canceled.'); return; }
+      if (cancelFlag) return canceled();
     }
     if ($('#showMinimap').checked && !mini){
       setExportUI(true, 0, 'Preparing the minimap…');
       await buildMinimap();
     }
-    if (photoPlan.length){
-      for (let i=0; i<photoPlan.length && !cancelFlag; i++){
-        setExportUI(true, i/photoPlan.length*100, `Preparing photos and videos · ${i+1} / ${photoPlan.length}`);
-        await photoBitmap(photoPlan[i].photo);
-      }
-      if (cancelFlag){ toast('Export canceled.'); return; }
+    const clips = [...new Set(photoPlan.map(e => e.photo).filter(p => p.kind === 'video'))];
+    for (let i=0; i<clips.length && !cancelFlag; i++){
+      setExportUI(true, i/clips.length*100, `Preparing videos · ${i+1} / ${clips.length}`);
+      await photoBitmap(clips[i]);
     }
+    if (cancelFlag) return canceled();
     if (reel()){
       // the strip's layout comes from the photos' aspect ratios: settle them
       // all now, so it cannot shift between two frames
@@ -7174,48 +7278,57 @@ async function exportVideo(){
         setExportUI(true, i/n*100, `Measuring the carousel photos · ${i+1} / ${n}`);
         return !cancelFlag;
       });
-      if (cancelFlag){ toast('Export canceled.'); return; }
+      if (cancelFlag) return canceled();
     }
-    // soundtrack: mixed offline first, encoded to AAC (or Opus) once the frames are done
+    // soundtrack: mixed first, encoded along with the frames (AAC, or Opus)
     let sound = null, acodec = null;
     if (hasSound()){
       setExportUI(true, 0, 'Mixing the soundtrack…');
       acodec = await audioCodecFor(48000);
       if (!acodec) toast('This browser cannot encode audio: the MP4 will be silent.', true);
       else sound = await renderSoundtrack(48000);
-      if (cancelFlag){ toast('Export canceled.'); return; }
+      if (cancelFlag) return canceled();
     }
     setExportUI(true, 0, 'Preparing the render…');
     if (document.fonts) await Promise.all(['500 40px Caveat', '700 40px Caveat'].map(ff => document.fonts.load(ff))).catch(() => {});
+    sink = await filmSink(file, name);
     const muxer = new Mp4Muxer.Muxer({
-      target: new Mp4Muxer.ArrayBufferTarget(),
-      video: {codec:'avc', width:W, height:H, frameRate:fps},
+      target: sink.target,
+      video: {codec:'avc', width:W*k, height:H*k, frameRate:fps},
       ...(sound ? { audio: { codec:acodec.box, numberOfChannels:2, sampleRate:48000 } } : {}),
-      fastStart:'in-memory'
+      fastStart: sink.fastStart
     });
     let encError=null;
-    const encoder = new VideoEncoder({
+    encoder = new VideoEncoder({
       output:(chunk, meta)=>muxer.addVideoChunk(chunk, meta),
       error: e => { encError = e; }
     });
-    encoder.configure({codec, width:W, height:H, bitrate, framerate:fps, latencyMode:'quality', avc:{format:'avc'}});
+    encoder.configure({codec, width:W*k, height:H*k, bitrate, framerate:fps, latencyMode:'quality', avc:{format:'avc'}});
+    let feedSound = null;
+    if (sound){
+      aenc = new AudioEncoder({ output:(chunk, meta) => muxer.addAudioChunk(chunk, meta), error:e => { encError = e; } });
+      aenc.configure(acodec.cfg);
+      feedSound = soundFeeder(sound, aenc);
+    }
 
     const t0 = performance.now();
     for (let i=0;i<frames;i++){
       if (cancelFlag || encError) break;
       if (Exp.lost) throw new Error('the graphics card was reset. Start the export again.');
       curT = i/fps;
+      if (feedSound) feedSound(curT + 1);
       await renderFrame(curT, true);
       const frame = new VideoFrame(view, {timestamp: Math.round(i*1e6/fps), duration: Math.round(1e6/fps)});
       encoder.encode(frame, {keyFrame: i % (fps*2) === 0});
       frame.close();
       if (encoder.encodeQueueSize > 8){
         await new Promise(res=>{
-          const to = setTimeout(done, 5000);
-          function done(){ clearTimeout(to); encoder.ondequeue = null; res(); }
+          const stop = timer(5000, done);
+          function done(){ stop(); encoder.ondequeue = null; res(); }
           encoder.ondequeue = ()=>{ if (encoder.encodeQueueSize <= 4) done(); };
         });
       }
+      await sink.flush();
       const pct=Exp.pct=(i+1)/frames*100, el=(performance.now()-t0)/1000;
       const eta = el/(i+1)*(frames-i-1);
       setExportUI(true, pct, `Frame ${i+1}/${frames} · ${pct.toFixed(0)}% · ~${mmss(eta)} left`);
@@ -7223,26 +7336,24 @@ async function exportVideo(){
     }
     if (encError) throw encError;
     pauseAllVideos();
-    if (cancelFlag){ encoder.close(); toast('Export canceled.'); return; }
+    if (cancelFlag) return canceled();
 
     setExportUI(true, 100, 'Finalizing the MP4 file…');
-    await encoder.flush(); encoder.close();
-    if (sound){
-      setExportUI(true, 100, 'Encoding the soundtrack…');
-      let aErr = null;
-      const aenc = new AudioEncoder({ output:(chunk, meta) => muxer.addAudioChunk(chunk, meta), error:e => { aErr = e; } });
-      aenc.configure(acodec.cfg);
-      await encodeSoundtrack(sound, aenc);
-      aenc.close();
-      if (aErr) throw aErr;
-    }
+    await encoder.flush();
+    if (feedSound){ feedSound(Infinity); await aenc.flush(); }
+    if (encError) throw encError;
     muxer.finalize();
-    download(new Blob([muxer.target.buffer], {type:'video/mp4'}), `${slug()}-${W}x${H}.mp4`);
+    await sink.close(); done = true;
     const holes = Exp.report(); toast(holes ? `MP4 exported, but ${holes}` : 'MP4 exported ✔', !!holes);
+    return 'done';
   } catch(err){
     console.error(err); toast('Export interrupted: '+(err.message||err), true);
+    return 'failed';
   } finally {
-    letGo();
+    for (const e of [encoder, aenc]) try { if (e && e.state !== 'closed') e.close(); } catch(x){}
+    if (sink && !done) await sink.abort();
+    letGo(); still.ok = false; closePhotos(photos);
+    if (Exp.sized){ await exportSize(1).catch(() => {}); map.setPixelRatio(undefined); Exp.sized = false; }
     exporting=false; setExportUI(false, 0); curT=0; renderPreview();
   }
 }
@@ -7269,14 +7380,15 @@ async function prefetchTiles(onProgress){
   const K = 4, n = Math.ceil(TL.total*K);
   const seen = new Set();
   let settled = 0, failed = 0;
-  for (let i=0; i<=n && !cancelFlag; i++){
+  let got = 0;                                         // beyond the size of the cache, the first tiles would be thrown away
+  for (let i=0; i<=n && !cancelFlag && got < TILE_CACHE_MAX*0.85; i++){
     const f = frameAt(Math.min(TL.total, i/K));
     applyCam(f.cam); map.redraw();
     for (const u of wantedTileUrls()){
       const key = u.replace(/^cache:\/\//, 'https://');
       if (seen.has(key)) continue;
       seen.add(key);
-      fetchTile(key).then(() => settled++, () => { settled++; failed++; });
+      fetchTile(key).then(b => { settled++; got += b.byteLength; }, () => { settled++; failed++; });
     }
     onProgress && onProgress(i/n, seen.size, settled);
     // don't let the queue swell: the camera waits for the network if needed
@@ -7398,22 +7510,22 @@ const hasMusic = (m = curMusic()) => !!(m && m.items.some(i => i.on && i.dur > 0
    seconds (so it stays at its place when durations change, even inside a
    photo stop, where the marker is still). While a comment plays, the music
    is lowered automatically (ducking) and comes back up afterwards. */
-const VOICE_DEFAULTS = { vol:1, duck:0.25, duckFade:0.6 };
+const VOICE_DEFAULTS = { vol:1, duck:0.25, duckFade:0.6, clips:0.6 };
 const num0 = (x, d) => Number.isFinite(x) ? x : d;
 function voiceFromSaved(v){
   v = v || {};
   return { folder:v.folder || '', vol:num0(v.vol, VOICE_DEFAULTS.vol), duck:num0(v.duck, VOICE_DEFAULTS.duck),
-           duckFade:num0(v.duckFade, VOICE_DEFAULTS.duckFade), items:[], saved:Array.isArray(v.items) ? v.items : [] };
+           duckFade:num0(v.duckFade, VOICE_DEFAULTS.duckFade), clips:num0(v.clips, VOICE_DEFAULTS.clips), items:[], saved:Array.isArray(v.items) ? v.items : [] };
 }
 function voiceForSave(t){
   const v = t.voice; if (!v) return null;
   const items = v.items.map(i => ({ name:i.name, on:i.on, vol:i.vol, d:i.d == null ? null : Math.round(i.d*100)/100,
       off:i.off == null ? null : Math.round(i.off*1000)/1000, lat:i.lat ?? null, lon:i.lon ?? null })).concat(v.saved.filter(x => !v.items.some(i => i.name === x.name)));
-  return { folder:v.folder, vol:v.vol, duck:v.duck, duckFade:v.duckFade, items };
+  return { folder:v.folder, vol:v.vol, duck:v.duck, duckFade:v.duckFade, clips:v.clips, items };
 }
 const curVoice = () => { const e = activeEntry(); return e ? (e.voice || (e.voice = voiceFromSaved())) : null; };
 const hasVoice = (v = curVoice()) => !!(v && v.items.some(i => i.on && i.d != null && i.dur > 0.05));
-const hasSound = () => hasMusic() || hasVoice();
+const hasSound = () => hasMusic() || hasVoice() || clipsWithSound().length > 0;
 /* video time of an anchor, and the anchor of a video time */
 const anchorTime = it => TL.intro + progressForDistance(it.d)*TL.travel + (it.off || 0);
 function anchorAt(t){
@@ -7433,12 +7545,81 @@ function voicePlan(v = curVoice()){
   return plan;
 }
 /* Music level at video time t: lowered to v.duck while a comment plays. */
-function duckAt(t, vp = voicePlan()){
-  const v = curVoice(); if (!v || !vp.length) return 1;
+/* ---- sound of the clips ----
+   What was recorded with the videos, over the extracts actually shown, with
+   their transitions. The music goes down less than under a comment, and the
+   clips themselves go down while a comment plays. */
+const clipVol = p => (curVoice()?.clips ?? VOICE_DEFAULTS.clips) * (p.vol ?? 1);
+const clipsWithSound = () => $('#showPhotos').checked ? photoPlan.filter(e => e.photo.kind === 'video' && !e.photo.bad && clipVol(e.photo) > 0.005) : [];
+const sndKey = p => clipPlan(p).segs.map(s => s.a.toFixed(3) + '-' + s.b.toFixed(3)).join();
+const CLIP_SOUND_MAX = 1.9e9;                        // a bigger file cannot be read at once
+async function decodeClipSound(p){
+  const key = sndKey(p);
+  if (p.snd && p.snd.key === key) return false;
+  const snd = { key, parts:[] };
+  try {
+    if (p.file.size > CLIP_SOUND_MAX) throw new Error('file too big');
+    const all = await new OfflineAudioContext(2, 1, 48000).decodeAudioData(await p.file.arrayBuffer());
+    for (const s of clipPlan(p).segs){                 // only the extracts are kept
+      const a = Math.round(s.a*48000), n = Math.min(Math.round(s.len*48000), all.length - a);
+      if (n < 1){ snd.parts.push(null); continue; }
+      const b = new AudioBuffer({ length:n, numberOfChannels:2, sampleRate:48000 });
+      for (let c = 0; c < 2; c++) b.copyToChannel(all.getChannelData(Math.min(c, all.numberOfChannels - 1)).subarray(a, a + n), c);
+      snd.parts.push(b);
+    }
+  } catch(e){ snd.none = true; }                       // no sound recorded, or unreadable
+  p.snd = snd; return !snd.none;
+}
+/* One file after the other: they are big. Returns whether anything new can be heard. */
+let clipJob = Promise.resolve();
+function decodeClipSounds(){
+  return clipJob = clipJob.then(async () => {
+    let any = false;
+    for (const e of clipsWithSound()) if (!cancelFlag || !exporting) any = await decodeClipSound(e.photo) || any;
+    return any;
+  }).catch(() => false);
+}
+function clipSounds(){
+  const out = [];
+  for (const e of clipsWithSound()){
+    const p = e.photo; if (!p.snd || p.snd.key !== sndKey(p)) continue;
+    const S = clipPlan(p).segs;
+    S.forEach((s, i) => {
+      const buf = p.snd.parts[i], n = S[i+1], half = x => x ? (OVERLAP[x.tr] ? x.T : x.T/2) : 0;
+      if (buf) out.push({ p, buf, start:TL.intro + e.t0 + s.pos, end:TL.intro + e.t0 + s.pos + buf.duration,
+                          fin:Math.max(i ? 0.02 : 0.25, i ? half(s) : 0), fout:Math.max(n ? 0.02 : 0.25, half(n)) });
+    });
+  }
+  return out;
+}
+function scheduleClips(ctx, dest, fromT, when0){
+  const nodes = [], vp = voicePlan();
+  for (const c of clipSounds()){
+    const endT = Math.min(c.end, TL.total); if (endT <= fromT + 0.02) continue;
+    const t0 = Math.max(fromT, c.start), dur = endT - t0, g = ctx.createGain(), src = ctx.createBufferSource();
+    const N = Math.max(2, Math.ceil(dur*40)), curve = new Float32Array(N), q = x => Math.sin(Math.PI/2*clamp(x, 0, 1));
+    for (let i = 0; i < N; i++){
+      const t = t0 + dur*i/(N-1);
+      curve[i] = clipVol(c.p) * q((t - c.start)/c.fin) * q((c.end - t)/c.fout) * duckAt(t, vp, []);
+    }
+    src.buffer = c.buf; g.gain.value = curve[0];
+    g.gain.setValueCurveAtTime(curve, when0 + (t0 - fromT), dur);
+    src.connect(g).connect(dest);
+    src.start(when0 + (t0 - fromT), t0 - c.start, dur);
+    nodes.push(src);
+  }
+  return nodes;
+}
+function duckAt(t, vp = voicePlan(), cp = clipSounds()){
+  const v = curVoice(); if (!v || !(vp.length || cp.length)) return 1;
   const F = Math.max(0.05, v.duckFade); let k = 0;
   for (const p of vp){
     if (t < p.start - F || t > p.end + F) continue;
     k = Math.max(k, t < p.start ? (t - (p.start - F))/F : t > p.end ? ((p.end + F) - t)/F : 1);
+  }
+  for (const p of cp){
+    if (t < p.start - F || t > p.end + F) continue;
+    k = Math.max(k, 0.45 * Math.min(1, clipVol(p.p)*2) * (t < p.start ? (t - (p.start - F))/F : t > p.end ? ((p.end + F) - t)/F : 1));
   }
   k = Math.sin(Math.PI/2 * clamp(k, 0, 1));
   return 1 - k*(1 - v.duck);
@@ -7734,9 +7915,9 @@ function musicPlan(m = curMusic()){
   return out;
 }
 /* Gain of a planned song at video time t: volumes × equal-power fades. */
-function segGain(m, s, t, vp){
+function segGain(m, s, t, vp, cp){
   if (t < s.start || t > s.end) return 0;
-  let g = m.vol * (s.it.vol ?? 1) * duckAt(t, vp);
+  let g = m.vol * (s.it.vol ?? 1) * duckAt(t, vp, cp);
   const a = t - s.start, b = s.end - t, T = TL.total;
   if (s.fin > 0 && a < s.fin) g *= Math.sin(Math.PI/2 * a/s.fin);
   if (s.fout > 0 && b < s.fout) g *= Math.sin(Math.PI/2 * b/s.fout);
@@ -7745,7 +7926,7 @@ function segGain(m, s, t, vp){
 }
 /* Schedules the soundtrack from video time fromT at audio time when0. */
 function scheduleMusic(ctx, dest, m, fromT, when0){
-  const nodes = scheduleVoice(ctx, dest, fromT, when0), T = TL.total, vp = voicePlan();
+  const nodes = scheduleVoice(ctx, dest, fromT, when0).concat(scheduleClips(ctx, dest, fromT, when0)), T = TL.total, vp = voicePlan(), cp = clipSounds();
   for (const s of musicPlan(m)){
     const endT = Math.min(s.end, T);
     if (endT <= fromT + 0.01 || !s.src.buf) continue;
@@ -7753,7 +7934,7 @@ function scheduleMusic(ctx, dest, m, fromT, when0){
     const src = ctx.createBufferSource(), g = ctx.createGain();
     src.buffer = s.src.buf;
     const N = Math.max(2, Math.ceil(dur*40)), curve = new Float32Array(N);
-    for (let i = 0; i < N; i++) curve[i] = segGain(m, s, t0 + dur*i/(N-1), vp);
+    for (let i = 0; i < N; i++) curve[i] = segGain(m, s, t0 + dur*i/(N-1), vp, cp);
     g.gain.value = curve[0];
     g.gain.setValueCurveAtTime(curve, when0 + (t0 - fromT), dur);
     src.connect(g).connect(dest);
@@ -7828,6 +8009,7 @@ async function musicStart(){
   Music.t0 = curT; Music.c0 = ctx.currentTime + 0.06;
   Music.nodes = scheduleMusic(ctx, Music.master, m, curT, Music.c0);
   Music.on = true;
+  decodeClipSounds().then(any => { if (any) musicRestart(); });       // big files: playback does not wait for them
 }
 function musicStop(){
   for (const n of Music.nodes) try { n.stop(); } catch(e){}
@@ -7847,10 +8029,32 @@ function setMuted(v){
 async function renderSoundtrack(sampleRate = 48000){
   const m = curMusic();
   if (!hasSound()) return null;
-  await ensureMusicDecoded(m);
+  await ensureMusicDecoded(m); await decodeClipSounds();
   const off = new OfflineAudioContext(2, Math.ceil(TL.total*sampleRate), sampleRate);
   scheduleMusic(off, off.destination, m, 0, 0);
-  return off.startRendering();
+  return limit(await off.startRendering());
+}
+/* Music, voice and clips added up can exceed full scale, which crackles. The
+   gain goes down just before a peak (5 ms) and comes back slowly after it. */
+function limit(buf, top = 0.96){
+  const ch = [0, 1].map(c => buf.getChannelData(c)), n = buf.length, B = 240, nb = Math.ceil(n/B);
+  const need = new Float32Array(nb + 1).fill(1); let any = false;
+  for (let b = 0; b < nb; b++){
+    let mx = 0; const e = Math.min(n, (b+1)*B);
+    for (const x of ch) for (let i = b*B; i < e; i++){ const v = Math.abs(x[i]); if (v > mx) mx = v; }
+    if (mx > top){ need[b] = top/mx; any = true; }
+  }
+  if (!any) return buf;
+  // gain at the block edges: under what the blocks on both sides ask for
+  const g = new Float32Array(nb + 1), back = Math.exp(-B/48000/0.15);
+  for (let b = 0; b <= nb; b++) g[b] = Math.min(need[b], b ? need[b-1] : 1);
+  for (let b = 1; b <= nb; b++) g[b] = Math.min(g[b], 1 - (1 - g[b-1])*back);
+  for (let b = 0; b < nb; b++){
+    const e = Math.min(n, (b+1)*B), a = g[b], d = (g[b+1] - a)/B;
+    if (a === 1 && d === 0) continue;
+    for (const x of ch) for (let i = b*B; i < e; i++) x[i] *= a + d*(i - b*B);
+  }
+  return buf;
 }
 async function audioCodecFor(sampleRate){
   if (!('AudioEncoder' in window)) return null;
@@ -7860,16 +8064,18 @@ async function audioCodecFor(sampleRate){
   }
   return null;
 }
-async function encodeSoundtrack(buf, enc){
-  const sr = buf.sampleRate, L = buf.getChannelData(0), R = buf.getChannelData(1), F = 4096;
-  for (let i = 0; i < buf.length && !cancelFlag; i += F){
-    const n = Math.min(F, buf.length - i), data = new Float32Array(n*2);
-    data.set(L.subarray(i, i + n), 0); data.set(R.subarray(i, i + n), n);
-    const ad = new AudioData({ format:'f32-planar', sampleRate:sr, numberOfFrames:n, numberOfChannels:2, timestamp:Math.round(i/sr*1e6), data });
-    enc.encode(ad); ad.close();
-    if (enc.encodeQueueSize > 32) await new Promise(r => setTimeout(r, 0));
-  }
-  await enc.flush();
+/* Encodes the mix little by little: feed(t) goes up to second t of the video, so
+   that sound and picture lie side by side in the file. */
+function soundFeeder(buf, enc){
+  const sr = buf.sampleRate, L = buf.getChannelData(0), R = buf.getChannelData(1), F = 4096; let i = 0;
+  return t => {
+    for (const to = Math.min(buf.length, t*sr); i < to; i += F){
+      const n = Math.min(F, buf.length - i), data = new Float32Array(n*2);
+      data.set(L.subarray(i, i + n), 0); data.set(R.subarray(i, i + n), n);
+      const ad = new AudioData({ format:'f32-planar', sampleRate:sr, numberOfFrames:n, numberOfChannels:2, timestamp:Math.round(i/sr*1e6), data });
+      enc.encode(ad); ad.close();
+    }
+  };
 }
 
 /* ---- loading the music folder of a track ---- */
@@ -8005,6 +8211,7 @@ function renderVoiceList(){
   $('#vVol').value = Math.round((v ? v.vol : 1)*100); $('#vVolV').textContent = $('#vVol').value + '%';
   $('#vDuck').value = Math.round((v ? v.duck : VOICE_DEFAULTS.duck)*100); $('#vDuckV').textContent = $('#vDuck').value + '%';
   $('#vFade').value = fmt(v ? v.duckFade : VOICE_DEFAULTS.duckFade, 1);
+  $('#cVol').value = Math.round((v ? v.clips : VOICE_DEFAULTS.clips)*100); $('#cVolV').textContent = $('#cVol').value + '%';
   $('#voiceInfo').textContent = !v || !v.items.length
     ? (v && v.saved.length ? `⚠ ${v.saved.length} comment(s) in the project: choose the folder${v.folder ? ' “' + v.folder + '”' : ''} again` : 'No voice comments yet.')
     : `${v.items.length} comment(s) · ${v.items.filter(i => i.d != null).length} placed` + (v.folder ? ` · folder “${v.folder}”` : '');
@@ -8018,7 +8225,7 @@ function renderVoiceList(){
       <input type="checkbox" title="Use this comment" ${it.on ? 'checked' : ''}>
       <span class="nm"></span>
       <span class="du">${it.bad ? 'unreadable' : fmtS(it.dur)}</span>
-      <span class="at">${placed ? `▶ ${mmss(t)} · km ${fmt(U.dist(it.d).v, 1)}` : 'not placed'}</span>
+      <span class="at">${placed ? `▶ ${mmss(t)} · km ${fmt(U.dist(it.d).v, 1)}` + (it.on && t + it.dur > TL.total + 0.05 ? ` <b style="color:var(--err)" title="The film ends before this comment: place it earlier, or lengthen the outro">⚠ cut ${fmtS(t + it.dur - TL.total)} before its end</b>` : '') : 'not placed'}</span>
       <button class="here" title="Place at the playhead">⤓ Here</button>
       <label title="Comment volume">Vol <input type="range" class="v" min="0" max="200" value="${Math.round((it.vol ?? 1)*100)}"><b>${Math.round((it.vol ?? 1)*100)}%</b></label>
       <button class="go" title="Go to this comment" ${placed ? '' : 'disabled'}>▸</button>
@@ -8036,6 +8243,25 @@ function renderVoiceList(){
     row.ondragstart = ev => { ev.dataTransfer.setData('text/plain', 'voice:' + i); ev.dataTransfer.effectAllowed = 'copyMove'; };
     box.appendChild(row);
   });
+}
+
+/* Same loudness for every song: energy of its louder half, brought to the quietest one's. */
+async function evenOut(){
+  const m = curMusic(), L = m ? m.items.filter(i => i.on && !i.bad) : [];
+  if (L.length < 2){ toast('Two songs at least are needed.', true); return; }
+  $('#mEven').disabled = true;
+  try {
+    await Promise.all(L.map(decodeItem));
+    const lv = L.filter(i => i.buf).map(it => {
+      const x = it.buf.getChannelData(0), B = 19200, e = [];
+      for (let i = 0; i + B <= x.length; i += B){ let s = 0; for (let j = i; j < i + B; j += 4) s += x[j]*x[j]; e.push(s*4/B); }
+      e.sort((a, b) => b - a); const h = e.slice(0, Math.max(1, e.length >> 1));
+      return { it, l:Math.sqrt(h.reduce((a, b) => a + b, 0)/h.length) || 1e-3 };
+    });
+    const low = Math.min(...lv.map(x => x.l));
+    for (const { it, l } of lv) it.vol = Math.max(0.1, Math.round(low/l*100)/100);
+    renderMusicPanel(); musicRestart(); toast('Song volumes evened out. Raise the overall volume if needed.');
+  } finally { $('#mEven').disabled = false; }
 }
 
 /* ---- the 🎵 Soundtrack tab ---- */
@@ -8193,7 +8419,7 @@ function drawMusicTimeline(rebuild){
       g.fillStyle = muted; g.font = '12px system-ui';
       g.fillText(m && m.items.length ? 'No song enabled.' : 'No music: choose this track’s music folder (📁 Music folder).', 16, ly[0] + 26);
     }
-    const vp = voicePlan();
+    const vp = voicePlan(), cp = clipSounds();
     plan.forEach((s, i) => {
       if (s.start >= T) return;
       const y = ly[i % 2], a = X(s.start), b = X(Math.min(s.end, T)), idx = m.items.indexOf(s.it);
@@ -8206,13 +8432,13 @@ function drawMusicTimeline(rebuild){
         for (let x = Math.floor(a); x < b; x++){
           const tt = Tt(x), j = Math.floor((tt - s.start) / s.dur * n);
           if (j < 0 || j >= n) continue;
-          const amp = pk[j] * Math.min(1.5, segGain(m, s, tt, vp)) / 1.5 * (lh/2 - 3);
+          const amp = pk[j] * Math.min(1.5, segGain(m, s, tt, vp, cp)) / 1.5 * (lh/2 - 3);
           g.fillRect(x, y + lh/2 - amp, 1, Math.max(1, 2*amp));
         }
       } else { g.fillStyle = muted; g.font = '10px system-ui'; g.fillText(s.it.bad ? 'unreadable' : 'decoding…', a + 6, y + lh - 6); }
       g.strokeStyle = txt; g.lineWidth = 1.2; g.beginPath();          // volume envelope
       for (let x = Math.floor(a); x <= b; x += 2){
-        const v = Math.min(1.5, segGain(m, s, Tt(x), vp)) / 1.5, yy = y + lh - 2 - v*(lh - 4);
+        const v = Math.min(1.5, segGain(m, s, Tt(x), vp, cp)) / 1.5, yy = y + lh - 2 - v*(lh - 4);
         x === Math.floor(a) ? g.moveTo(x, yy) : g.lineTo(x, yy);
       }
       g.stroke();
@@ -8323,6 +8549,8 @@ function initMusicTab(){
   const vset = (id, fn) => $('#'+id).addEventListener('input', () => { const v = curVoice(); if (!v) return; fn(v); voiceVer++; drawMusicTimeline(true); });
   vset('vVol', v => { v.vol = $('#vVol').value/100; $('#vVolV').textContent = $('#vVol').value + '%'; });
   vset('vDuck', v => { v.duck = $('#vDuck').value/100; $('#vDuckV').textContent = $('#vDuck').value + '%'; });
+  vset('cVol', v => { v.clips = $('#cVol').value/100; $('#cVolV').textContent = $('#cVol').value + '%'; });
+  $('#cVol').addEventListener('change', musicRestart); $('#mEven').onclick = evenOut;
   $('#vVol').addEventListener('change', musicRestart); $('#vDuck').addEventListener('change', musicRestart);
   $('#vFade').addEventListener('change', () => {
     const v = curVoice(); if (!v) return;
@@ -8958,7 +9186,7 @@ const PERSIST = ['title','subtitle','accent','units','showProfile','showGain','s
                  'photoDur','photoMaxDist','photoSlow','showPhotos','photoStyle','photoClock','basemap','terrain','relief','exag',
                  'showReel','reelW','reelFocus','reelDates',
                  'zoom','pitch','anchor','ahead','smooth','inertia','maxrot','freedom',
-                 'dur','intro','outro','pace','fps','bitrate'];
+                 'dur','intro','outro','pace','fps','bitrate','outSize'];
 /* Settings saved before the half-screen style existed: Spotlight, the default
    back then, becomes the new default. The corner frame, a choice, is kept. */
 function migrateSettings(o){
