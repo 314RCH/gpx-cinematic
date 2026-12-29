@@ -61,8 +61,9 @@ body{
 /* ---------- panel ---------- */
 #panel{flex:0 0 clamp(330px,30%,430px);min-height:0;display:none;background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow-y:auto;overflow-x:hidden}
 #panel > div{display:none}
-body.tab-track #panel,body.tab-places #panel,body.tab-look #panel,body.tab-export #panel{display:block}
-body.tab-track #panel > [data-for=track],body.tab-places #panel > [data-for=places],body.tab-look #panel > [data-for=look],body.tab-export #panel > [data-for=export]{display:block}
+body.tab-track #panel,body.tab-places #panel,body.tab-look #panel,body.tab-export #panel,body.tab-config #panel{display:block}
+body.tab-track #panel > [data-for=track],body.tab-places #panel > [data-for=places],body.tab-look #panel > [data-for=look],body.tab-export #panel > [data-for=export],body.tab-config #panel > [data-for=config]{display:block}
+.cfg{padding:14px}.cfg + .cfg{border-top:1px solid var(--line)}.cfg label{font-size:15px;font-weight:600;color:var(--txt)}.cfg select{width:100%;margin:6px 0 10px;font-size:15px}
 #panel::-webkit-scrollbar{width:10px}
 #panel::-webkit-scrollbar-thumb{background:var(--scroll);border-radius:8px;border:3px solid var(--panel)}
 #brand{display:flex;align-items:center;gap:8px;padding:9px 18px;border-bottom:1px solid var(--line);background:var(--panel);min-width:0}
@@ -252,7 +253,7 @@ body.tab-choose #chooser{display:grid}
 #chSort .zz{max-height:min(290px,32vh);overflow:auto;padding:4px}
 .zz{display:flex;flex-wrap:wrap;gap:8px;min-height:44px;border-radius:8px}
 .zz.hot{background:var(--panel2);outline:2px dashed var(--muted)}
-.zz:empty::after{content:'Drag a photo or a video here';color:var(--muted);font-size:13px;padding:12px}
+.zz:empty::after{content:var(--dropHere);color:var(--muted);font-size:13px;padding:12px}
 .cc{position:relative;width:116px;height:87px;border-radius:6px;overflow:hidden;background:#000;cursor:grab;user-select:none}
 .cc img{position:absolute;max-width:none;pointer-events:none}
 .cc img:not([src]){display:none}
@@ -319,7 +320,7 @@ body.empty.tab-track #vpWrap{position:fixed;left:-20000px;top:0;width:960px;heig
 .photo-marker.dim{width:12px;height:12px;opacity:.75}
 .photo-marker.cur{z-index:4;opacity:1;filter:none;outline:3px solid #ffd23f;outline-offset:2px}
 .wp-name{position:absolute;left:28px;top:0;font:700 13px/18px system-ui;color:#fff;white-space:nowrap;text-shadow:0 0 3px #000,0 0 3px #000,0 1px 4px #000;pointer-events:none}
-#chList .chPlace .zz:empty::after{content:'Drag a photo or a video here to stop at this place'}
+#chList .chPlace .zz:empty::after{content:var(--dropStop)}
 #placeList .stopNo{cursor:pointer}#placeList .stopNo + .go{display:none}
 #chList .chName{flex:0 1 auto;width:auto;min-width:60px;margin:-3px 0;padding:2px 5px;border:1px solid transparent;border-radius:5px;background:transparent;font:inherit;color:var(--txt)}
 #chList .chName:hover{border-color:var(--line)}#chList .chName:focus{border-color:var(--accent);background:var(--panel2);outline:none}
@@ -462,6 +463,7 @@ body.tab-text #textCol{display:flex}
     <button class="tab" data-tab="look" title="What the video shows, photo style, carousel, map, camera and pacing (key 6)">🎨 Look</button>
     <button class="tab on" data-tab="video" title="Watch the video as it will be exported (key 7)">🎬 Preview</button>
     <button class="tab" data-tab="export" title="Make the MP4, for one day or several (key 8)">📤 Export</button>
+    <button class="tab" data-tab="config" title="The language of the interface and the language of the video (key 9)">⚙ Configuration</button>
   </div>
   <div id="work">
     <div id="welcome">
@@ -725,6 +727,19 @@ body.tab-text #textCol{display:flex}
     </section>
   </details>
       </div>
+      <div data-for="config">
+        <section class="grp cfg">
+          <label for="uiLang">Language of the interface</label>
+          <select id="uiLang"><option value="fr">Français</option><option value="en">English</option></select>
+          <p class="hint">What you read in the application: tabs, buttons, messages. Kept in this browser, for all your projects. The videos do not change.</p>
+        </section>
+        <section class="grp cfg">
+          <label for="videoLang">Language of the project</label>
+          <select id="videoLang"><option value="fr">Français</option><option value="en">English</option></select>
+          <p class="hint">What is written in the videos by the application: distance, altitude, speed, dates, compass, Start and Finish. Saved in the project, for all its days. The titles, places, notes and captions you typed stay as they are.</p>
+          <p class="hint"><span>Example</span> <b id="langEx"></b></p>
+        </section>
+      </div>
       <div data-for="export">
   <details class="pan" data-pan="export" open>
     <summary>Video export <span class="cnt" data-cnt="export"></span></summary>
@@ -809,6 +824,8 @@ body.tab-text #textCol{display:flex}
 <!-- map dedicated to the minimap: off-screen, rendered on demand -->
 <div id="miniWrap" style="position:fixed;left:-10000px;top:0;width:320px;height:200px"><div id="mini" style="width:100%;height:100%"></div></div>
 
+<script>const I18N = {};</script>
+<script src="lib/fr.js"></script>
 <script src="lib/maplibre-gl.js"></script>
 <script>window.maplibregl || document.write('<script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.1/dist/maplibre-gl.js" integrity="sha384-/L1njH4bbgNt9Uk3HwJ272N9fxJzRBQCxhtwGkZiqgl+Nxpq2ETUNZhNMNV1RgyW" crossorigin="anonymous"><\/script>');</script>
 <script>
@@ -851,17 +868,68 @@ function lerpAngle(a, b, t){
   let d = ((b-a+540)%360)-180;
   return (a + d*t + 360)%360;
 }
-/* Texts of the interface: English in the code, translated by the table I18N.
-   tr`…${x}…` or tr('…'); without a translation, the English text is shown. */
-const I18N = { fr:{} };
-let uiLang = 'en';
+/* ---- LANGUAGES ----
+   Two separate choices, both in the Configuration tab.
+   Interface (uiLang): kept in this browser, never in the project. The code is in
+   English; lib/fr.js gives the French of each text. tr`…${x}…` or tr('…') for a
+   text, trh`<b title="…">…</b>` for a piece of HTML; what stands in the page
+   itself is found by Ui. A text without a translation is shown in English.
+   Video (#videoLang): saved in the project; V, vfmt, vDate… below. */
+const LANGS = { en:'en-GB', fr:'fr-FR' }, UI_LANG = 'gpxcine.lang';
+let uiLang = (() => { let l = null; try { l = localStorage.getItem(UI_LANG); } catch(e){} return LANGS[l] ? l : /^fr/i.test(navigator.language || '') ? 'fr' : 'en'; })();
+function word(key){
+  const D = I18N[uiLang]; if (!D || key == null) return key;
+  if (D[key] != null) return D[key];
+  const k = key.trim(), t = D[k]; return t == null ? key : key.replace(k, () => t);
+}
 function tr(s, ...v){
-  const key = typeof s === 'string' ? s : s.reduce((a, x, i) => a + `{${i-1}}` + x);
-  const t = (I18N[uiLang] || {})[key] ?? key;
+  const t = word(typeof s === 'string' ? s : s.reduce((a, x, i) => a + `{${i-1}}` + x));
   return v.length ? t.replace(/\{(\d)\}/g, (m, i) => v[i] ?? '') : t;
 }
-const uiLocale = () => uiLang === 'fr' ? 'fr-FR' : 'en-GB';
-const fmt = (n,d=0) => new Intl.NumberFormat('en-GB',{minimumFractionDigits:d,maximumFractionDigits:d}).format(n);
+function trh(s, ...v){
+  const E = x => x.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+  const one = x => x.replace(/((?:title|placeholder)=")([^"]*)"|>([^<>]+)(?=<|$)/g, (m, a, w, txt) => a ? a + E(word(w)) + '"' : '>' + (/[A-Za-z]{2}/.test(txt) ? E(word(txt)) : txt));
+  return s.reduce((a, x, i) => a + (i ? v[i-1] : '') + one(x), '');
+}
+const uiLocale = () => LANGS[uiLang];
+const nf = (loc, d) => nf[loc + d] || (nf[loc + d] = new Intl.NumberFormat(loc, { minimumFractionDigits:d, maximumFractionDigits:d }));
+const fmt = (n, d = 0) => nf(uiLocale(), d).format(n);
+/* The texts that stand in the page: read once at the start, in English, then
+   written in the language chosen, unless the code has changed them since. */
+const Ui = (() => {
+  const L = [], INLINE = /^(B|I|EM|CODE|BR|KBD|STRONG)$/, tidy = s => s.replace(/\s+/g, ' ');
+  const get = x => x.k === 'text' ? x.n.data : x.k === 'html' ? x.n.innerHTML : x.n.getAttribute(x.k);
+  const add = (n, k) => { const x = { n, k }; x.now = get(x); x.en = tidy(x.now); if (/[A-Za-z]{2}/.test(x.en)) L.push(x); };
+  function read(el){
+    for (const a of ['title', 'placeholder', 'aria-label']) if (el.getAttribute(a)) add(el, a);
+    if (/^(SCRIPT|STYLE|CANVAS)$/.test(el.tagName)) return;
+    if (el.children.length && el.textContent.trim() && [...el.querySelectorAll('*')].every(c => INLINE.test(c.tagName) && !c.id)) return add(el, 'html');
+    for (const c of el.childNodes) if (c.nodeType === 3) add(c, 'text'); else if (c.nodeType === 1) read(c);
+  }
+  function apply(){
+    document.documentElement.lang = uiLang;
+    for (const [v, s] of [['--dropHere', tr`Drag a photo or a video here`], ['--dropStop', tr`Drag a photo or a video here to stop at this place`]]) document.documentElement.style.setProperty(v, JSON.stringify(s));
+    for (const x of L){
+      if (get(x) !== x.now) continue;
+      const t = word(x.en);
+      if (x.k === 'text') x.n.data = t; else if (x.k === 'html') x.n.innerHTML = t; else x.n.setAttribute(x.k, t);
+      x.now = get(x);
+    }
+  }
+  read(document.body); apply();
+  return { apply };
+})();
+/* ---- what the video says ---- */
+const VIDEO = {
+  en:{ start:'Start', finish:'Finish', gain:'gain' },
+  fr:{ start:'Départ', finish:'Arrivée', gain:'D+', ALTITUDE:'ALTITUDE', 'MAX ALT.':'ALT. MAX', GAIN:'DÉNIVELÉ +', SPEED:'VITESSE' }
+};
+const vLang = () => { const s = document.querySelector('#videoLang'); return s && LANGS[s.value] ? s.value : 'en'; };
+const V = (k, l = vLang()) => VIDEO[l][k] ?? k;
+const vfmt = (n, d = 0) => nf(LANGS[vLang()], d).format(n);
+const vDate = (d, o, l = vLang()) => { const s = d.toLocaleDateString(LANGS[l], o); return l === 'fr' ? s.replace(/(^|\s)1(?=\s[a-zéû])/, '$11er') : s; };
+const vTime = d => d.toLocaleTimeString(LANGS[vLang()], { hour:'2-digit', minute:'2-digit' });
+const vWind = w => vLang() === 'fr' ? w.replace(/W/g, 'O') : w;
 function mmss(s){ s=Math.max(0,s); const m=Math.floor(s/60); return m+':'+String(Math.floor(s%60)).padStart(2,'0'); }
 /* h:mm:ss beyond an hour (3:09:00), m:ss below */
 function hms(s){ s=Math.max(0,Math.round(s)); const h=Math.floor(s/3600); return h ? h+':'+mmss(s-h*3600).padStart(5,'0') : mmss(s); }
@@ -885,7 +953,7 @@ const U = {
 /* ----------------------------------------------------------- parsing GPX */
 function parseGPX(text){
   const doc = new DOMParser().parseFromString(text, 'application/xml');
-  if (doc.querySelector('parsererror')) throw new Error('Unreadable XML file.');
+  if (doc.querySelector('parsererror')) throw new Error(tr('Unreadable XML file.'));
   const num = v => { const f = parseFloat(v); return Number.isFinite(f) ? f : null; };
 
   const readPt = el => {
@@ -899,7 +967,7 @@ function parseGPX(text){
 
   let pts = [...doc.getElementsByTagName('trkpt')].map(readPt).filter(Boolean);
   if (!pts.length) pts = [...doc.getElementsByTagName('rtept')].map(readPt).filter(Boolean);
-  if (pts.length < 2) throw new Error('No usable track (trkpt/rtept) in this GPX.');
+  if (pts.length < 2) throw new Error(tr('No usable track (trkpt/rtept) in this GPX.'));
 
   const wpts = [...doc.getElementsByTagName('wpt')].map(el=>{
     const p = readPt(el); if(!p) return null;
@@ -921,7 +989,7 @@ function buildTrack(raw){
     if (d > 50000) continue;               // absurd GPS jump
     pts.push(raw[i]);
   }
-  if (pts.length < 2) throw new Error('Track too short.');
+  if (pts.length < 2) throw new Error(tr('Track too short.'));
 
   // 2. cumulative distances
   let total = 0;
@@ -1935,7 +2003,7 @@ async function settleMap(t){
     }
     const up = await serverUp(bad[0].url);
     if (up && ++tries > 4){ bad.forEach(b => tileGiven.add(b.url)); Exp.holes.push(t); return; }
-    Exp.say(up ? `${bad.length} map tile(s) missing: trying again…` : 'No network: export paused, it resumes by itself when the network is back…');
+    Exp.say(up ? tr`${bad.length} map tile(s) missing: trying again…` : tr('No network: export paused, it resumes by itself when the network is back…'));
     await delay(up ? 700*tries : 3000);
     retryTiles(failedTiles());
   }
@@ -1960,7 +2028,7 @@ const Exp = {
   report(){
     if (!Exp.holes.length) return '';
     const at = []; for (const t of Exp.holes) if (!at.length || t - at[at.length-1] > 2) at.push(t);
-    return `the map is incomplete at ${at.slice(0, 5).map(mmss).join(', ')}${at.length > 5 ? '…' : ''}`;
+    return tr`the map is incomplete at ${at.slice(0, 5).map(mmss).join(', ')}${at.length > 5 ? '…' : ''}`;
   }
 };
 map.on('webglcontextlost', () => { Exp.lost = true; });
@@ -2094,9 +2162,9 @@ function drawHUD(f){
     ctx.fillStyle='#0c0f14'; ctx.fillRect(0,0,W,H);
     ctx.fillStyle='#4a566e';
     ctx.textAlign='center'; ctx.font=FONT(600,40);
-    ctx.fillText('Load a GPX file to get started', W/2, H/2-6);
+    ctx.fillText(tr('Load a GPX file to get started'), W/2, H/2-6);
     ctx.font=FONT(400,22); ctx.fillStyle='#39435a';
-    ctx.fillText('Format 16:9 · 1920 × 1080', W/2, H/2+34);
+    ctx.fillText(tr('Format 16:9 · 1920 × 1080'), W/2, H/2+34);
     ctx.textAlign='left'; return;
   }
   const acc = ACCENT();
@@ -2165,22 +2233,22 @@ function drawTitle(a){
 function statCols(f, st){
   const d = U.dist(f.d), e = U.elev(st.ele);
   const cols = [
-    {label:'DISTANCE', value:fmt(d.v,d.d), unit:d.u},
-    ...(track.hasEle ? [{label:'ALTITUDE', value:fmt(e.v,0), unit:e.u}] : []),
+    {label:V('DISTANCE'), value:vfmt(d.v,d.d), unit:d.u},
+    ...(track.hasEle ? [{label:V('ALTITUDE'), value:vfmt(e.v,0), unit:e.u}] : []),
   ];
   if (track.hasEle){
     const gi = clamp(Math.round(f.d/track.step), 0, track.gainAt.length-1);
     const mx = U.elev(Math.max(track.maxAt[gi], st.ele));
-    cols.push({label:'MAX ALT.', value:fmt(mx.v,0), unit:mx.u});
+    cols.push({label:V('MAX ALT.'), value:vfmt(mx.v,0), unit:mx.u});
     if ($('#showGain').checked){
       const gain = U.elev(track.gainAt[gi]);
-      cols.push({label:'GAIN', value:fmt(gain.v,0), unit:gain.u});
+      cols.push({label:V('GAIN'), value:vfmt(gain.v,0), unit:gain.u});
     }
   }
   const sp = speedAt(track, f.d);
   if (sp !== null && f.phase==='travel'){
     const s = U.speed(sp);
-    cols.push({label:'SPEED', value:fmt(s.v,1), unit:s.u});
+    cols.push({label:V('SPEED'), value:vfmt(s.v,1), unit:s.u});
   }
   return cols;
 }
@@ -2228,7 +2296,7 @@ function drawStats(f, st, acc){
 
 /* ------------------------------------------------- elevation profile */
 function drawProfile(f, acc, alpha, box){
-  const hi=U.elev(track.maxEle), lo=U.elev(track.minEle), top=fmt(hi.v,0)+' '+hi.u, low=fmt(lo.v,0)+' '+lo.u;
+  const hi=U.elev(track.maxEle), lo=U.elev(track.minEle), top=vfmt(hi.v,0)+' '+hi.u, low=vfmt(lo.v,0)+' '+lo.u;
   ctx.font=FONT(500,15);
   const lab=Math.max(ctx.measureText(top).width, ctx.measureText(low).width)+12;       // room for the two altitudes
   const px=box.x+lab, pw=box.w-lab, py=box.y, ph=box.h;
@@ -2344,7 +2412,7 @@ function drawOtherEndpoints(f){
    card is pre-rendered once, then simply rotated on every frame. */
 const ROSE = { r:74, cx:52+74, cy:46+74 };
 const WINDS = ['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'];
-let roseCard = null;
+let roseCard = null, roseLang = '';
 function buildRoseCard(){
   const R = ROSE.r, SC = 2, half = R + 4;
   const c = document.createElement('canvas'); c.width = c.height = half*2*SC;
@@ -2381,14 +2449,14 @@ function buildRoseCard(){
     g.save(); g.rotate(deg*D2R);
     g.font = FONT(800, t==='N' ? 17 : 15);
     g.fillStyle = t==='N' ? '#ff6f61' : 'rgba(255,255,255,0.92)';
-    g.fillText(t, 0, -(R-26));
+    g.fillText(vWind(t), 0, -(R-26));
     g.restore();
   }
   return c;
 }
 function drawRose(f){
   if (!$('#showCompass').checked) return;
-  if (!roseCard) roseCard = buildRoseCard();
+  if (!roseCard || roseLang !== vLang()){ roseCard = buildRoseCard(); roseLang = vLang(); }
   const { r:R, cx, cy } = ROSE;
   ctx.globalAlpha = 1 - 0.6*f.endA;
 
@@ -2434,7 +2502,7 @@ function drawRose(f){
   const hd = ((b % 360) + 360) % 360;
   ctx.font = FONT(600,17); ctx.textAlign='center';
   ctx.fillStyle='rgba(255,255,255,0.9)'; shadow(8,0.75,1);
-  ctx.fillText(`${WINDS[Math.round(hd/22.5)%16]} · ${String(Math.round(hd)%360).padStart(3,'0')}°`, cx, cy+R+28);
+  ctx.fillText(`${vWind(WINDS[Math.round(hd/22.5)%16])} · ${String(Math.round(hd)%360).padStart(3,'0')}°`, cx, cy+R+28);
   noShadow(); ctx.textAlign='left'; ctx.globalAlpha = 1;
 }
 
@@ -2859,10 +2927,10 @@ function drawPhotoCards(f){
     const maxW = 540, maxH = 400, k = Math.min(maxW/src.w, maxH/src.h);
     const iw = Math.round(src.w*k), ih = Math.round(src.h*k);
     const dt = e.photo.date, dd = U.dist(e.d), vt = src.video ? videoClock(e, tt) : null;
-    const cap0 = e.photo.caption || (dt ? dt.toLocaleDateString('en-GB', { day:'numeric', month:'long' }) + ' · ' +
-                                          dt.toLocaleTimeString('en-GB', { hour:'2-digit', minute:'2-digit' })
+    const cap0 = e.photo.caption || (dt ? vDate(dt, { day:'numeric', month:'long' }) + ' · ' +
+                                          vTime(dt)
                                        : e.photo.name.replace(/\.[^.]+$/, ''));
-    const info = (vt ? `▶ ${vt.txt} · ` : '') + `${e.photo.est ? '≈ ' : ''}km ${fmt(dd.v,1)}`;
+    const info = (vt ? `▶ ${vt.txt} · ` : '') + `${e.photo.est ? '≈ ' : ''}km ${vfmt(dd.v,1)}`;
     // print at least wide enough for the caption; otherwise caption and info on two lines
     const pad = 10, fw = Math.max(iw + 2*pad, 400);
     ctx.font = FONT(500, 17); const wi = ctx.measureText(info).width;
@@ -2931,8 +2999,8 @@ function mediaSource(p, u){
    group crossfade into one another without returning to the map. */
 function photoCaption(e){
   const dt = e.photo.date;
-  return e.photo.caption || (dt ? dt.toLocaleDateString('en-GB', { weekday:'long', day:'numeric', month:'long' }) + ' · ' +
-                                  dt.toLocaleTimeString('en-GB', { hour:'2-digit', minute:'2-digit' })
+  return e.photo.caption || (dt ? vDate(dt, { weekday:'long', day:'numeric', month:'long' }) + ' · ' +
+                                  vTime(dt)
                                : e.photo.name.replace(/\.[^.]+$/, ''));
 }
 /* ---------------------------------------------------------------------------
@@ -3124,7 +3192,7 @@ function drawPhotoFeature(f){
         ctx.fillStyle = ACCENT(); ctx.fillRect(bx, by - 6, iw*vt.k, 6);
         ctx.restore();
       }
-      const info = (vt ? `▶ ${vt.txt}  ·  ` : '') + `${e.photo.est ? '≈ ' : ''}km ${fmt(dd.v,1)}`;
+      const info = (vt ? `▶ ${vt.txt}  ·  ` : '') + `${e.photo.est ? '≈ ' : ''}km ${vfmt(dd.v,1)}`;
       ctx.font = FONT(500, 22); const wi = ctx.measureText(info).width;
       ctx.font = FONT(600, 30);
       let cap = photoCaption(e);
@@ -3246,7 +3314,7 @@ function drawPhotoSplit(f){
       shadow(8, 0.7, 1);
       ctx.fillStyle = '#fff'; ctx.fillText(cap, cx, by + 52);
       ctx.fillStyle = 'rgba(255,255,255,0.82)'; ctx.font = FONT(500, 22);
-      ctx.fillText((vt ? `▶ ${vt.txt}  ·  ` : '') + `${e.photo.est ? '≈ ' : ''}km ${fmt(dd.v,1)}`, cx, by + 88);
+      ctx.fillText((vt ? `▶ ${vt.txt}  ·  ` : '') + `${e.photo.est ? '≈ ' : ''}km ${vfmt(dd.v,1)}`, cx, by + 88);
       noShadow();
     }
     ctx.restore();
@@ -3354,7 +3422,7 @@ function drawStoryCards(f){
     lines.forEach((l, j) => ctx.fillText(l, x + pad, top + LH*(j + 1) - 16));
     const dd = U.dist(e.d);
     ctx.font = HAND(500, 36); ctx.fillStyle = 'rgba(44,40,35,0.55)'; ctx.textAlign = 'right';
-    ctx.fillText(`km ${fmt(dd.v, 1)}`, x + w - 56, y + h - 30);
+    ctx.fillText(`km ${vfmt(dd.v, 1)}`, x + w - 56, y + h - 30);
     ctx.restore();
   });
   ctx.textAlign = 'left'; ctx.globalAlpha = 1;
@@ -3374,7 +3442,7 @@ function drawBanner(f, acc){
   ctx.globalAlpha=a; ctx.textAlign='center';
   const P = statPanel(f), y = P.y + P.h + 78 + (1-clamp(age/0.45,0,1))*-24;       // under the figures
   ctx.font=FONT(700,46); const tw=ctx.measureText(best.name).width;
-  const dd=U.dist(best.d), sub=`km ${fmt(dd.v,1)}`;
+  const dd=U.dist(best.d), sub=`km ${vfmt(dd.v,1)}`;
   ctx.font=FONT(500,22); const sw=ctx.measureText(sub).width;
   const bw=Math.max(tw,sw)+96;
   // beside a half-screen photo: in the left half, shrunk if the name is long
@@ -3406,9 +3474,9 @@ function drawEndCard(f, acc){
   if (sub){ shadow(14,0.7,2); ctx.fillStyle='rgba(255,255,255,0.85)'; ctx.font=FONT(500,28); ctx.fillText(sub, W/2, y-52); noShadow(); }
 
   const d=U.dist(track.total), e=U.elev(track.gain), mx=U.elev(track.maxEle);
-  const items=[{v:fmt(d.v,1),u:d.u,l:'DISTANCE'}];
-  if (track.hasEle) items.push({v:fmt(mx.v,0),u:mx.u,l:'MAX ALT.'});
-  if (track.hasEle && $('#showGain').checked) items.push({v:fmt(e.v,0),u:e.u,l:'GAIN'});
+  const items=[{v:vfmt(d.v,1),u:d.u,l:V('DISTANCE')}];
+  if (track.hasEle) items.push({v:vfmt(mx.v,0),u:mx.u,l:V('MAX ALT.')});
+  if (track.hasEle && $('#showGain').checked) items.push({v:vfmt(e.v,0),u:e.u,l:V('GAIN')});
   if (track.timed){
     const mn=Math.round((track.t1-track.t0)/60000);          // 3:09 h (rounded to the minute)
     items.push({v:`${Math.floor(mn/60)}:${String(mn%60).padStart(2,'0')}`,u:'h',l:'DURATION'});
@@ -3484,7 +3552,7 @@ function updateClock(f){
   if (laneDirty && !laneDrag && tab !== 'choose' && !exporting) renderMediaLane();
   $('#clock').textContent = `${mmss(curT)} / ${mmss(TL.total)}`;
   if (tab === 'music') drawMusicTimeline();
-  $('#phase').textContent = !track ? '—' : {intro:'Intro', travel:'Route', outro:'Outro'}[f?f.phase:'intro'];
+  $('#phase').textContent = !track ? '—' : {intro:tr('Intro'), travel:tr('Route'), outro:tr('Outro')}[f?f.phase:'intro'];
   if (document.activeElement !== $('#scrub')) $('#scrub').value = Math.round(clamp(curT/TL.total,0,1)*1000);
 }
 function setPlaying(v){
@@ -3637,24 +3705,14 @@ function noteAutoDur(n){
 }
 const noteDur = n => Number.isFinite(n.dur) && n.dur > 0 ? n.dur : noteAutoDur(n);
 
-function defaultSubtitle(tk, withGain){
-  const d0 = tk.timed ? new Date(tk.t0) : null, dd = U.dist(tk.total);
-  return [d0 ? d0.toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'}) : null,
-          `${fmt(dd.v,1)} ${dd.u}`,
-          withGain && tk.hasEle ? `${fmt(tk.gain,0)} m gain` : null].filter(Boolean).join(' · ');
+function defaultSubtitle(tk, withGain, l = vLang(), old){
+  const d0 = tk.timed ? new Date(tk.t0) : null, dd = U.dist(tk.total), o = { day:'numeric', month:'long', year:'numeric' };
+  return [d0 ? (old ? d0.toLocaleDateString(LANGS[l], o) : vDate(d0, o, l)) : null,
+          `${nf(LANGS[l], 1).format(dd.v)} ${dd.u}`,
+          withGain && tk.hasEle ? `${nf(LANGS[l], 0).format(tk.gain)} m ${V('gain', l)}` : null].filter(Boolean).join(' · ');
 }
-/* The default subtitle as earlier (French) versions wrote it, so that projects
-   saved back then still switch to the current default automatically. */
-function legacySubtitle(tk, withGain){
-  const d0 = tk.timed ? new Date(tk.t0) : null, dd = U.dist(tk.total);
-  const nf = d => new Intl.NumberFormat('fr-FR', { minimumFractionDigits:d, maximumFractionDigits:d });
-  return [d0 ? d0.toLocaleDateString('fr-FR', { day:'numeric', month:'long', year:'numeric' }) : null,
-          `${nf(1).format(dd.v)} ${dd.u}`,
-          withGain && tk.hasEle ? `${nf(0).format(tk.gain)} m D+` : null].filter(Boolean).join(' · ');
-}
-/* Subtitle still at a default value (current, or an older one with elevation gain / in French)? */
-const isDefaultSubtitle = (sub, tk) =>
-  [defaultSubtitle(tk), defaultSubtitle(tk, true), legacySubtitle(tk), legacySubtitle(tk, true)].includes(sub);
+/* Subtitle still at a default value (either language, or an older one with elevation gain)? */
+const isDefaultSubtitle = (sub, tk) => Object.keys(LANGS).some(l => [false, true].some(g => [false, true].some(old => defaultSubtitle(tk, g, l, old) === sub)));
 const defaultDur = tk => clamp(Math.round(tk.total/1000*4), 20, 120);   // ~4 s per km
 const cleanColor = c => /^#[0-9a-f]{6}$/i.test(c||'') ? c : null;
 /* Projects saved before section colors moved from the waypoints to the roads:
@@ -3671,9 +3729,16 @@ function migrateWpColors(e){
   e.roads.sort((a, b) => a.d - b.d);
 }
 
-/* Start / finish names left at the defaults of earlier (French) versions. */
-const LEGACY_NAMES = { 'Départ':'Start', 'Arrivée':'Finish' };
-const modernName = n => LEGACY_NAMES[n] ?? n;
+/* Names of the start and the finish left at a default: they follow the language of the video. */
+const modernName = n => { for (const k of ['start', 'finish']) for (const l in VIDEO) if (VIDEO[l][k] === n) return V(k); return n; };
+/* The language of the video has changed: what the app wrote by itself follows, what was typed stays. */
+function followVideoLang(L = tracks){
+  for (const e of L){
+    if (isDefaultSubtitle(e.subtitle, e.track)) e.subtitle = defaultSubtitle(e.track);
+    e.startName = modernName(e.startName); e.endName = modernName(e.endName);
+    for (const w of e.waypoints) if (w.kind) w.name = modernName(w.name);
+  }
+}
 /* Creates a track from GPX text. `saved` replays a project track. */
 function buildEntry(text, filename, saved){
   const g  = parseGPX(text);
@@ -3731,8 +3796,8 @@ function buildEntry(text, filename, saved){
     e.endSubtitle = '';
     e.dur       = defaultDur(tk);
     e.wait      = true;                                  // its photos wait for a choice
-    e.startName = 'Start';
-    e.endName   = 'Finish';
+    e.startName = V('start');
+    e.endName   = V('finish');
     adoptEndpoints(e);
   }
   return e;
@@ -3788,7 +3853,7 @@ function clearActive(){
   if (map.getSource('done')) map.getSource('done').setData(EMPTY);
   renderWpList(); renderRoadList(); renderPoiList(); renderNoteList(); renderTrackList(); updateClock();
   picked = null; renderMediaLane();
-  $('#trackInfo').textContent = 'No track loaded.';
+  $('#trackInfo').textContent = tr('No track loaded.');
   renderPreview();
 }
 function removeTrack(id){
@@ -3796,7 +3861,7 @@ function removeTrack(id){
   const i = tracks.findIndex(t => t.id === id);
   if (i < 0) return;
   const gone = tracks[i];
-  if (!confirm(`Remove “${gone.title || gone.gpxName}” from the project? Its places, notes and choices go with it. Your files stay on the computer.`)) return;
+  if (!confirm(tr`Remove “${gone.title || gone.gpxName}” from the project? Its places, notes and choices go with it. Your files stay on the computer.`)) return;
   pauseAllVideos();                                    // its files stay in memory: Undo can bring it back
   tracks.splice(i, 1);
   Keep.trackRemoved(gone);
@@ -3871,10 +3936,10 @@ function renderTrackList(){
     del.onclick = ev => { ev.stopPropagation(); removeTrack(t.id); };
     li.onclick = () => { if (t.id !== activeId) activate(t.id); };
     li.append(el('dot'), el('dt', d ? d.toLocaleDateString(uiLocale(), { weekday:'short', day:'numeric', month:'short' }) : '—'), nm, el('ds', `${fmt(dd.v,1)} ${dd.u}`), mc,
-      go('mu' + (na ? '' : ' none'), na ? `🎵 ${na}` : '—', tr`Go to the soundtrack of this day`, 'music'),
-      go('vo' + (nv || nt ? '' : ' none'), [nv ? `🎙 ${nv}` : '', nt ? tr`${nt} without sound` : ''].filter(Boolean).join(' · ') || '—', tr`Go to the texts and the voice of this day`, 'text'),
+      go('mu' + (na ? '' : tr(' none')), na ? `🎵 ${na}` : '—', tr`Go to the soundtrack of this day`, 'music'),
+      go('vo' + (nv || nt ? '' : tr(' none')), [nv ? `🎙 ${nv}` : '', nt ? tr`${nt} without sound` : ''].filter(Boolean).join(' · ') || '—', tr`Go to the texts and the voice of this day`, 'text'),
       el('du', (inf.sure ? '' : '≈ ') + mmss(inf.total), inf.sure ? '' : tr`Estimated: open this day for the exact length`),
-      go('ex' + (!t.exported ? ' none' : old ? ' todo' : ' ok'), !t.exported ? '—' : old ? tr`changed since` : `✓ ${when.toLocaleDateString(uiLocale(), { day:'numeric', month:'short' })}`,
+      go('ex' + (!t.exported ? tr(' none') : old ? ' todo' : ' ok'), !t.exported ? '—' : old ? tr`changed since` : `✓ ${when.toLocaleDateString(uiLocale(), { day:'numeric', month:'short' })}`,
         !t.exported ? tr`Not exported yet` : (old ? tr`This day was changed after its export of ${when.toLocaleString(uiLocale())}` : tr`Exported on ${when.toLocaleString(uiLocale())}`), 'export'), del);
     ul.appendChild(li);
   }
@@ -3959,9 +4024,9 @@ async function loadFiles(files, dirName){
                     .sort((a,b) => a.name.localeCompare(b.name, 'en', {numeric:true}));
   if (!gpx.length && proj.length){
     try { const data = JSON.parse(await proj[0].text()); if (!await Keep.mayReplace()) return; openProject(data); Keep.opened(null, null); return; }
-    catch(e){ console.error(e); return toast('Unreadable project: '+(e.message||e), true); }
+    catch(e){ console.error(e); return toast(tr('Unreadable project: ')+(e.message||e), true); }
   }
-  if (!gpx.length) return toast('No .gpx file found.', true);
+  if (!gpx.length) return toast(tr('No .gpx file found.'), true);
 
   const added = [], errors = [], first = !tracks.length;
   for (const f of gpx){
@@ -3977,12 +4042,12 @@ async function loadFiles(files, dirName){
   else renderTrackList();
   if (first) Keep.clean();                              // nothing done on them yet
   updateProjectInfo();
-  if (errors.length) toast(`${errors.length} file(s) skipped — ${errors[0]}`, true);
+  if (errors.length) toast(tr`${errors.length} file(s) skipped — ${errors[0]}`, true);
   else if (added.length === 1){
     const dd = U.dist(added[0].track.total);
-    toast(`Track loaded: ${added[0].title} · ${fmt(dd.v,1)} ${dd.u}`);
-  } else if (added.length) toast(`${added.length} tracks loaded`);
-  else toast('These tracks are already loaded.');
+    toast(tr`Track loaded: ${added[0].title} · ${fmt(dd.v,1)} ${dd.u}`);
+  } else if (added.length) toast(tr`${added.length} tracks loaded`);
+  else toast(tr('These tracks are already loaded.'));
 }
 
 /* Drop: files and folders (recursive walk). Entries must be
@@ -4144,14 +4209,14 @@ function buildProjectData(){
 }
 const saveProject = saveProjectFlow;
 function openProject(data, fromDir){
-  if (!data || data.format !== 'gpx-cinematic') throw new Error('This file is not a GPX Cinematic project.');
+  if (!data || data.format !== 'gpx-cinematic') throw new Error(tr('This file is not a GPX Cinematic project.'));
   let list, active = 0;
   if (Array.isArray(data.tracks) && data.tracks.length){ list = data.tracks; active = data.active|0; }
   else if (data.gpx && data.gpx.content){              // v1 format: a single track
     const st = data.settings || {};
     list = [{ gpx:data.gpx, title:st.title, subtitle:st.subtitle, dur:st.dur,
               startName:st.startName, endName:st.endName, waypoints:data.waypoints }];
-  } else throw new Error('Project has no GPX track.');
+  } else throw new Error(tr('Project has no GPX track.'));
 
   const built = list.map(it => buildEntry(it.gpx.content, it.gpx.filename, it));   // throws if a GPX is invalid
   // manual positions and remembered choices: applied when the folders are reloaded
@@ -4167,30 +4232,30 @@ function openProject(data, fromDir){
     projectDir = null; projectFileHandle = null; projectFilePath = '';
     const waiting = built.filter(e => e.expectedMedia).length;
     if (waiting) setTimeout(() => toast(HAS_FSA
-      ? `${waiting} track(s) have photos/videos: to reload them automatically, open the project folder instead (📂 Open).`
-      : `${waiting} track(s) have photos/videos: select each track (⚠) and choose its folder again.`), 800);
+      ? tr`${waiting} track(s) have photos/videos: to reload them automatically, open the project folder instead (📂 Open).`
+      : tr`${waiting} track(s) have photos/videos: select each track (⚠) and choose its folder again.`), 800);
   }
-  applySettings(migrateSettings(data.settings || {}));
+  applySettings(migrateSettings(data.settings || {})); followVideoLang(built);
   tracks.forEach(t => releaseMedia(t.media));
   tracks = built;
   projectBase = data.name || null; Keep.removed = Array.isArray(data.removed) ? data.removed.map(String) : [];
   activate(tracks[clamp(active, 0, tracks.length-1)].id);
   if (!fromDir) autoLoadPassages();
-  if (!fromDir) toast(`Project reloaded: ${tracks.length} track${tracks.length>1?'s':''}`);
+  if (!fromDir) toast(tr`Project reloaded: ${tracks.length} track${tracks.length>1?'s':''}`);
   updateProjectInfo();
 }
 
 function showTrackInfo(){
   const e = activeEntry();
-  if (!e){ $('#trackInfo').textContent = 'No track loaded.'; return; }
+  if (!e){ $('#trackInfo').textContent = tr('No track loaded.'); return; }
   const tk = e.track, d=U.dist(tk.total), el=U.elev(tk.gain);
   const rows = [
-    `Distance <b>${fmt(d.v,2)} ${d.u}</b>`,
-    tk.hasEle ? `Altitude <b>${fmt(U.elev(tk.minEle).v,0)}–${fmt(U.elev(tk.maxEle).v,0)} ${el.u}</b>` +
-                ($('#showGain').checked ? ` · Elevation gain <b>${fmt(el.v,0)} ${el.u}</b>` : '') : 'No elevation data',
-    tk.timed ? `Actual duration <b>${hms((tk.t1-tk.t0)/1000)}</b>` : 'No timestamps',
-    `${fmt(tk.pts.length,0)} points · ${e.g.waypoints.length} wpt tag(s)`,
-    `File <b>${e.gpxName.replace(/[<>&]/g,'')}</b>`
+    tr`Distance <b>${fmt(d.v,2)} ${d.u}</b>`,
+    tk.hasEle ? tr`Altitude <b>${fmt(U.elev(tk.minEle).v,0)}–${fmt(U.elev(tk.maxEle).v,0)} ${el.u}</b>` +
+                ($('#showGain').checked ? tr` · Elevation gain <b>${fmt(el.v,0)} ${el.u}</b>` : '') : tr('No elevation data'),
+    tk.timed ? tr`Actual duration <b>${hms((tk.t1-tk.t0)/1000)}</b>` : tr('No timestamps'),
+    tr`${fmt(tk.pts.length,0)} points · ${e.g.waypoints.length} wpt tag(s)`,
+    tr`File <b>${e.gpxName.replace(/[<>&]/g,'')}</b>`
   ];
   $('#trackInfo').innerHTML = rows.join('<br>');
 }
@@ -4208,10 +4273,10 @@ function renderRoadList(){
     const li = document.createElement('li');
     if (i === cur) li.className = 'cur';
     const go = document.createElement('button');
-    go.className = 'go'; go.textContent = '▸'; go.title = 'Go to the start of this road';
+    go.className = 'go'; go.textContent = '▸'; go.title = tr('Go to the start of this road');
     go.onclick = () => { setPlaying(false); curT = Math.min(TL.total, roadTime(r.d) + 0.7); renderPreview(); renderRoadList(); };
     const name = document.createElement('input');
-    name.type = 'text'; name.value = r.name; name.placeholder = '(nothing shown)';
+    name.type = 'text'; name.value = r.name; name.placeholder = tr('(nothing shown)');
     name.oninput = () => { r.name = name.value; if (!exporting) renderPreview(); };
     name.onchange = () => { if (editing) refreshRoadMarkers(); };
     const km = document.createElement('input');
@@ -4228,29 +4293,29 @@ function renderRoadList(){
     const unit = document.createElement('span');
     unit.textContent = U.dist(0).u; unit.style.cssText = 'color:#8b97ad;font-size:13px';
     const del = document.createElement('button');
-    del.className = 'del'; del.textContent = '×'; del.title = 'Delete';
+    del.className = 'del'; del.textContent = '×'; del.title = tr('Delete');
     del.onclick = () => { rs.splice(i, 1); lastDoneIdx = -1; renderRoadList(); refreshRoadMarkers(); renderPreview(); };
     // color of the track from this road on
     const tail = [];
     const sw = document.createElement('input');
     sw.type = 'color'; sw.className = 'wc' + (r.color ? '' : ' inh');
     sw.value = r.color || colorAt(r.d);
-    sw.title = r.color ? 'Track color from this road on' : 'Color inherited from the previous section — click to pick one';
+    sw.title = r.color ? tr('Track color from this road on') : tr('Color inherited from the previous section — click to pick one');
     sw.oninput = () => { r.color = sw.value; sw.classList.remove('inh'); lastDoneIdx = -1; if (!exporting) renderPreview(); };
     sw.onchange = () => { renderRoadList(); if (editing){ refreshMarkers(); refreshRoadMarkers(); } };
     tail.push(sw);
     if (r.color){
       const rst = document.createElement('button');
-      rst.className = 'rst'; rst.textContent = '↺'; rst.title = 'Revert to the inherited color';
+      rst.className = 'rst'; rst.textContent = '↺'; rst.title = tr('Revert to the inherited color');
       rst.onclick = () => { r.color = null; lastDoneIdx = -1; renderRoadList(); if (editing){ refreshMarkers(); refreshRoadMarkers(); } renderPreview(); };
       tail.push(rst);
     }
     const pin = document.createElement('button');
-    pin.className = 'go'; pin.textContent = '📍'; pin.title = 'Set this road’s start by clicking the map';
+    pin.className = 'go'; pin.textContent = '📍'; pin.title = tr('Set this road’s start by clicking the map');
     pin.onclick = () => { mapTab(); setClickMode({ type:'roadMove', road:r }); };
     li.append(go, name, km, unit, ...tail, pin, del); ul.appendChild(li);
   });
-  if (!rs.length) ul.innerHTML = '<li style="border:none;background:none;color:#8b97ad;font-size:13px;padding:2px 0">No roads entered.</li>';
+  if (!rs.length) ul.innerHTML = `<li style="border:none;background:none;color:#8b97ad;font-size:13px;padding:2px 0">${tr('No roads entered.')}</li>`;
 }
 /* A road placed by clicking the map (Photos & videos tab). */
 function addRoadAt(lon, lat){
@@ -4267,7 +4332,7 @@ function moveRoadTo(r, lon, lat){
   r.d = sn.d; r.lat = sn.lat; r.lon = sn.lon;
   curRoads().sort((a, b) => a.d - b.d);
   lastDoneIdx = -1; renderRoadList(); refreshRoadMarkers(); showRoad(r);
-  toast(`“${r.name || 'road'}” moved to km ${fmt(U.dist(r.d).v, 1)}`);
+  toast(tr`“${r.name || tr`road`}” moved to km ${fmt(U.dist(r.d).v, 1)}`);
 }
 /* Shows where a road now starts: on the interactive map, recenter on it and
    keep the user's zoom, heading and tilt; in the video tab, move the
@@ -4278,7 +4343,7 @@ function showRoad(r){
   renderPreview();
 }
 function addRoadHere(){
-  if (!track){ toast('Load a GPX track first.', true); return; }
+  if (!track){ toast(tr('Load a GPX track first.'), true); return; }
   const rs = curRoads(), d = frameAt(curT).d;
   let r = rs.find(x => Math.abs(x.d - d) < 1);
   if (!r){
@@ -4304,7 +4369,7 @@ function renderPlaces(){
   updatePanelCounts(); ChooseTab.badges(); if (tab === 'choose') ChooseTab.placesChanged();
   const ul = $('#placeList'); ul.replaceChildren();
   const pins = waypoints.filter(w => !w.kind);
-  $('#wpToPoi').hidden = pins.length < 2; $('#wpToPoi').textContent = `→ Turn the ${pins.length} pins into signs`;
+  $('#wpToPoi').hidden = pins.length < 2; $('#wpToPoi').textContent = tr`→ Turn the ${pins.length} pins into signs`;
   if (!track) return;
   const mid = [...pins.map(q => ({ q, d:q.d })), ...curPois().map(q => ({ q, d:snapToTrack(q.lon, q.lat).d }))].sort((a, b) => a.d - b.d);
   ul.append(endRow('start'), ...mid.map(x => placeRow(x.q)), endRow('end'));
@@ -4312,8 +4377,8 @@ function renderPlaces(){
 const renderWpList = renderPlaces, renderPoiList = renderPlaces;      // the connector calls them by these names
 const placeEl = (t, o) => Object.assign(document.createElement(t), o);
 function endRow(kind){
-  const w = endpointWp(kind), li = placeEl('li', {}), what = kind === 'start' ? 'Start' : 'Finish'; li._src = w;
-  const name = placeEl('input', { type:'text', value:w ? w.name : '', placeholder:`${what} (not shown)` });
+  const w = endpointWp(kind), li = placeEl('li', {}), what = kind === 'start' ? tr`Start` : tr`Finish`; li._src = w;
+  const name = placeEl('input', { type:'text', value:w ? w.name : '', placeholder:tr`${what} (not shown)` });
   name.setAttribute('aria-label', what);
   name.oninput = () => { if (!w) return; w.name = endpointInput(kind).value = name.value; rememberTrackFields(); if (!exporting) renderPreview(); };
   name.onchange = () => { endpointInput(kind).value = name.value.trim(); if (!w || !name.value.trim()) syncEndpoint(kind); else { refreshMarkers(); ChooseTab.badges(); } };
@@ -4322,18 +4387,18 @@ function endRow(kind){
 }
 function placeRow(q){
   const pin = isPin(q), li = placeEl('li', {}); li._src = q;
-  const go = placeEl('button', { className:'go', textContent:'▸', title:'Center the map on this place' });
+  const go = placeEl('button', { className:'go', textContent:'▸', title:tr('Center the map on this place') });
   go.onclick = () => { mapTab(); mapWhole = false; map.easeTo({ center:[q.lon, q.lat], zoom:Math.max(map.getZoom(), 13), duration:500 }); };
-  const name = placeEl('input', { type:'text', value:q.name, placeholder:'Name' });
+  const name = placeEl('input', { type:'text', value:q.name, placeholder:tr('Name') });
   name.oninput = () => { q.name = name.value; if (!exporting) renderPreview(); };
   name.onchange = () => { if (editing){ refreshMarkers(); refreshPoiMarkers(); } };
-  const ty = placeEl('select', { className:'ty', title:'How it shows in the video' });
-  for (const [k, v] of Object.entries(POI_TYPES)) ty.add(new Option(v.label, k, false, !pin && (q.type || 'custom') === k));
-  ty.add(new Option('Pin on track', 'pin', false, pin));
+  const ty = placeEl('select', { className:'ty', title:tr('How it shows in the video') });
+  for (const [k, v] of Object.entries(POI_TYPES)) ty.add(new Option(tr(v.label), k, false, !pin && (q.type || 'custom') === k));
+  ty.add(new Option(tr('Pin on track'), 'pin', false, pin));
   ty.onchange = () => setPlaceKind(q, ty.value);
   li.append(go, name, ty);
   if (pin){
-    const km = placeEl('input', { type:'text', className:'km', value:fmt(U.dist(q.d).v, 2), title:'Position along the track' });
+    const km = placeEl('input', { type:'text', className:'km', value:fmt(U.dist(q.d).v, 2), title:tr('Position along the track') });
     km.onchange = () => {
       const v = parseFloat(km.value.replace(',', '.'));
       if (!Number.isFinite(v)){ km.value = fmt(U.dist(q.d).v, 2); return; }
@@ -4342,15 +4407,15 @@ function placeRow(q){
       waypoints.sort((a, b) => a.d - b.d); placesMoved();
     };
     li.append(km, placeEl('span', { className:'un', textContent:U.dist(0).u }));
-  } else for (const [key, title] of [['bg', 'Background color'], ['fg', 'Text color']]){
+  } else for (const [key, title] of [['bg', tr('Background color')], ['fg', tr('Text color')]]){
     const c = placeEl('input', { type:'color', className:'wc', value:q[key] || (key === 'bg' ? POI_BG : POI_FG), title });
     c.oninput = () => { q[key] = c.value; q.type = 'custom'; if (!exporting) renderPreview(); };
     c.onchange = placesMoved;
     li.append(c);
   }
-  const at = placeEl('button', { className:'go', textContent:'📍', title:'Set its place by clicking the map' });
+  const at = placeEl('button', { className:'go', textContent:'📍', title:tr('Set its place by clicking the map') });
   at.onclick = () => { mapTab(); setClickMode({ type:'poiMove', poi:q }); };
-  const del = placeEl('button', { className:'del', textContent:'×', title:'Delete' });
+  const del = placeEl('button', { className:'del', textContent:'×', title:tr('Delete') });
   del.onclick = () => { const L = isPin(q) ? waypoints : curPois(); L.splice(L.indexOf(q), 1); placesMoved(); };
   li.append(at, del);
   return li;
@@ -4395,7 +4460,7 @@ function refreshPoiMarkers(){
     el.className = 'poi-marker';
     el.style.background = poi.bg || POI_BG; el.style.color = poi.fg || POI_FG;
     el.textContent = (poi.name || '').trim() || '▪';
-    el.title = (poi.name || 'sign') + ' — drag to move it';
+    el.title = (poi.name || tr`sign`) + tr(' — drag to move it');
     const m = new maplibregl.Marker({ element:el, draggable:true, anchor:'bottom' }).setLngLat([poi.lon, poi.lat]).addTo(map);
     m.on('dragend', () => { const p = m.getLngLat(); movePlace(poi, p.lng, p.lat); });
     el.addEventListener('click', ev => { ev.stopPropagation(); if (tab === 'places') focusPlace(poi); });
@@ -4417,7 +4482,7 @@ function renderNoteList(){
   const ns = curNotes();
   ns.forEach((n, i) => {
     const li = document.createElement('li');
-    li.innerHTML = `<div class="nr">
+    li.innerHTML = trh`<div class="nr">
         <button class="go" title="Go to this note">▸</button>
         <select class="st"><option value="band">Caption</option><option value="card">Story card</option></select>
         km <input class="km" type="text">
@@ -4452,10 +4517,10 @@ function renderNoteList(){
     li.querySelector('.del').onclick = () => { ns.splice(i, 1); renderNoteList(); notesChanged(true); };
     ul.appendChild(li);
   });
-  if (!ns.length) ul.innerHTML = '<li style="border:none;background:none;color:#8b97ad;font-size:13px;padding:2px 0">No notes yet.</li>';
+  if (!ns.length) ul.innerHTML = `<li style="border:none;background:none;color:#8b97ad;font-size:13px;padding:2px 0">${tr('No notes yet.')}</li>`;
 }
 function addNoteHere(){
-  if (!track){ toast('Load a GPX track first.', true); return; }
+  if (!track){ toast(tr('Load a GPX track first.'), true); return; }
   const f = frameAt(curT), d = f.phase === 'intro' ? 0 : f.phase === 'outro' ? track.total : f.d, s = stateAt(track, d);
   const n = { d, lat:s.lat, lon:s.lon, style:'band', title:'', text:'', dur:null };
   const ns = curNotes(); ns.push(n); ns.sort((a, b) => a.d - b.d);
@@ -4473,14 +4538,14 @@ function contentGaps(minLen = 12){
   return gaps;
 }
 function nextGap(){
-  if (!track){ toast('Load a GPX track first.', true); return; }
+  if (!track){ toast(tr('Load a GPX track first.'), true); return; }
   const gaps = contentGaps(), now = curT - TL.intro;
-  if (!gaps.length){ toast('No long stretch without photos or notes.'); return; }
+  if (!gaps.length){ toast(tr('No long stretch without photos or notes.')); return; }
   const g = gaps.find(([a, b]) => (a + b)/2 > now + 0.5) || gaps[0];
   setPlaying(false);
   curT = TL.intro + (g[0] + g[1])/2; renderPreview();
   const d0 = U.dist(distAtProgress(g[0]/TL.travel)), d1 = U.dist(distAtProgress(g[1]/TL.travel));
-  toast(`Gap of ${Math.round(g[1] - g[0])} s: km ${fmt(d0.v, 1)} → ${fmt(d1.v, 1)} (${gaps.length} in all). “+ At playhead” adds a note here.`);
+  toast(tr`Gap of ${Math.round(g[1] - g[0])} s: km ${fmt(d0.v, 1)} → ${fmt(d1.v, 1)} (${gaps.length} in all). “+ At playhead” adds a note here.`);
 }
 
 /* Detection from OpenStreetMap (Overpass): the ways near the track are
@@ -4502,7 +4567,7 @@ async function overpassWays(pts, onProgress){
       if (res.ok || ++tries > 2 || (res.status !== 429 && res.status < 500)) break;
       await delay(4000*tries);                          // server overloaded: retry
     }
-    if (!res.ok) throw new Error('OpenStreetMap unavailable (HTTP ' + res.status + ')');
+    if (!res.ok) throw new Error(tr('OpenStreetMap unavailable (HTTP ') + res.status + ')');
     const js = await res.json();
     for (const el of js.elements || []) if (el.type === 'way' && el.geometry) ways.set(el.id, el);
     onProgress && onProgress(Math.min(1, (i + CH)/pts.length));
@@ -4511,16 +4576,16 @@ async function overpassWays(pts, onProgress){
   return [...ways.values()];
 }
 async function detectRoads(){
-  if (!track){ toast('Load a GPX track first.', true); return; }
+  if (!track){ toast(tr('Load a GPX track first.'), true); return; }
   const e = activeEntry(), tk = track;
-  if (e.roads.length && !confirm(`Replace the ${e.roads.length} entered road(s) with OpenStreetMap detection?`)) return;
+  if (e.roads.length && !confirm(tr`Replace the ${e.roads.length} entered road(s) with OpenStreetMap detection?`)) return;
   const btn = $('#roadDetect'); btn.disabled = true;
   try {
     const q = [];
     for (let d=0; d<=tk.total; d += 150){ const s = stateAt(tk, d); q.push([s.lat, s.lon]); }
     const last = stateAt(tk, tk.total); q.push([last.lat, last.lon]);
     const ways = await overpassWays(q, p => { btn.textContent = `🛣 OSM… ${Math.round(p*100)}%`; });
-    if (!ways.length){ toast('No roads found along the track.', true); return; }
+    if (!ways.length){ toast(tr('No roads found along the track.'), true); return; }
 
     // spatial index of segments, in meters around the track center
     const lat0 = (tk.bounds[0][1] + tk.bounds[1][1])/2, kx = 111320*Math.cos(lat0*D2R), ky = 110540;
@@ -4596,11 +4661,11 @@ async function detectRoads(){
     }).filter((r, i, a) => i === 0 || r.name !== a[i-1].name);
     renderRoadList(); if (editing) refreshRoadMarkers(); renderPreview();
     const named = e.roads.filter(r => r.name).length;
-    toast(`${named} road(s) detected — check and correct the list if needed.`);
+    toast(tr`${named} road(s) detected — check and correct the list if needed.`);
   } catch(err){
-    console.error(err); toast('Detection failed: ' + (err.message || err), true);
+    console.error(err); toast(tr('Detection failed: ') + (err.message || err), true);
   } finally {
-    btn.disabled = false; btn.textContent = '🛣 Detect (OSM)';
+    btn.disabled = false; btn.textContent = tr('🛣 Detect (OSM)');
   }
 }
 
@@ -4612,7 +4677,7 @@ let wpMarkers=[];
 function waypointsToPois(){
   const L = waypoints.filter(w => !w.kind); if (!L.length) return;
   for (const w of L){ curPois().push({ lat:w.lat, lon:w.lon, name:w.name, type:'custom', bg:'#1a2130', fg:'#ffffff' }); waypoints.splice(waypoints.indexOf(w), 1); }
-  placesMoved(); toast(`${L.length} pins turned into signs.`);
+  placesMoved(); toast(tr`${L.length} pins turned into signs.`);
 }
 function refreshMarkers(){
   wpMarkers.forEach(m=>m.remove()); wpMarkers=[];
@@ -4640,14 +4705,14 @@ function refreshRoadMarkers(){
     el.className = 'road-marker';
     el.style.background = r.color || colorAt(r.d);
     el.textContent = parseRoad(r.name).ref || (r.name ? r.name.slice(0, 8) : '▪');
-    el.title = (r.name || '(nothing shown)') + ` — km ${fmt(U.dist(r.d).v, 1)} — drag to move it`;
+    el.title = (r.name || tr('(nothing shown)')) + tr` — km ${fmt(U.dist(r.d).v, 1)} — drag to move it`;
     const m = new maplibregl.Marker({ element:el, draggable:true, anchor:'bottom' }).setLngLat([r.lon, r.lat]).addTo(map);
     m.on('dragend', () => {
       const p = m.getLngLat(), sn = snapToTrack(p.lng, p.lat);
       r.d = sn.d; r.lon = sn.lon; r.lat = sn.lat;
       curRoads().sort((a, b) => a.d - b.d);
       lastDoneIdx = -1; renderRoadList(); refreshRoadMarkers(); renderPreview();
-      toast(`“${r.name || 'road'}” moved to km ${fmt(U.dist(r.d).v, 1)}`);
+      toast(tr`“${r.name || tr`road`}” moved to km ${fmt(U.dist(r.d).v, 1)}`);
     });
     el.addEventListener('click', ev => {
       ev.stopPropagation();
@@ -4661,7 +4726,7 @@ function refreshRoadMarkers(){
 /* Interactive map (“Photos & videos” tab): the real map replaces the
    composited preview; you can zoom, pan, place waypoints, roads and photos. */
 function setEditing(on){
-  if (!track && on){ toast('Load a GPX track first.', true); return; }
+  if (!track && on){ toast(tr('Load a GPX track first.'), true); return; }
   editing=on;
   $('#viewport').classList.toggle('editing', on);
   ['scrollZoom','dragPan','doubleClickZoom','touchZoomRotate','keyboard'].forEach(h=> map[h] && (on?map[h].enable():map[h].disable()));
@@ -4683,9 +4748,9 @@ function setClickMode(m){
   clickMode = m;
   const rd = !!(m && m.type === 'road'), po = !!(m && m.type === 'poi');
   $('#roadMap').classList.toggle('on', rd);
-  $('#roadMap').textContent = rd ? '✓ Finish placing' : '🖈 On map';
+  $('#roadMap').textContent = rd ? tr('✓ Finish placing') : tr('🖈 On map');
   $('#poiMap').classList.toggle('on', po);
-  $('#poiMap').textContent = po ? '✓ Finish placing' : '🖈 On map';
+  $('#poiMap').textContent = po ? tr('✓ Finish placing') : tr('🖈 On map');
   map.getCanvas().style.cursor = m ? 'crosshair' : '';
   $('#viewport').classList.toggle('placing', !!m && ['photo', 'poiMove', 'roadMove'].includes(m.type));
   $('#viewport').classList.toggle('roads', !!m && /^road/.test(m.type));
@@ -4696,11 +4761,11 @@ function updateEditBadge(){
   const m = clickMode;
   $('#editBadge').textContent =
       !m ? ''
-    : m.type === 'road' ? 'Click the map where a road starts · drag the badges to adjust · Esc to finish'
-    : m.type === 'roadMove' ? `Click the map where “${m.road.name || 'this road'}” starts · Esc to cancel`
-    : m.type === 'poi' ? 'Click the map to add a place · drag the places to adjust · Esc to finish'
-    : m.type === 'poiMove' ? `Click the map to move “${m.poi.name || 'this place'}” · Esc to cancel`
-    : `Click the map to place “${m.photo.name}” · Esc to cancel`;
+    : m.type === 'road' ? tr('Click the map where a road starts · drag the badges to adjust · Esc to finish')
+    : m.type === 'roadMove' ? tr`Click the map where “${m.road.name || tr('this road')}” starts · Esc to cancel`
+    : m.type === 'poi' ? tr('Click the map to add a place · drag the places to adjust · Esc to finish')
+    : m.type === 'poiMove' ? tr`Click the map to move “${m.poi.name || tr('this place')}” · Esc to cancel`
+    : tr`Click the map to place “${m.photo.name}” · Esc to cancel`;
 }
 map.on('click', e=>{
   if (!editing || !track) return;
@@ -4748,10 +4813,10 @@ function nearTrack(lon, lat){
   return Math.hypot(a.x - b.x, a.y - b.y) < 10 ? s : { lon, lat };
 }
 let tab = 'video';
-const MAP_TABS = ['choose', 'places'], TRACKLESS = ['track', 'video', 'look', 'export'];
+const MAP_TABS = ['choose', 'places'], TRACKLESS = ['track', 'video', 'look', 'export', 'config'];
 function setTab(t){
   if (t === tab || exporting) return;
-  if (!TRACKLESS.includes(t) && !track){ toast('Load a GPX track first.', true); return; }
+  if (!TRACKLESS.includes(t) && !track){ toast(tr('Load a GPX track first.'), true); return; }
   if (clickMode) setClickMode(null);
   if (tab === 'choose') ChooseTab.leave();
   if (tab === 'text') TextTab.leave();
@@ -4766,7 +4831,8 @@ function setTab(t){
   if (t === 'text') requestAnimationFrame(() => { layout(); renderTextPanel(); renderPreview(); });
   if (t === 'music') requestAnimationFrame(() => { layout(); renderMusicPanel(); renderPreview(); });
   if (t === 'track' || t === 'export') renderTrackList();
-  if (['track', 'look', 'export', 'video'].includes(t)){ layout(); if (t === 'video') renderPhotoStrip(); renderPreview(); refreshPreviewSoon(); }
+  if (t === 'config') showLangs();
+  if (['track', 'look', 'export', 'video', 'config'].includes(t)){ layout(); if (t === 'video') renderPhotoStrip(); renderPreview(); refreshPreviewSoon(); }
 }
 /* What the lists of the Places & roads tab do on the map. */
 const mapTab = () => { if (!editing) setTab('places'); };
@@ -5211,23 +5277,23 @@ function reelLabel(it){
   const p = it.photo;
   if (p.caption) return [p.caption];
   const dd = U.dist(it.d);
-  const when = p.date ? p.date.toLocaleDateString('en-GB', { day:'numeric', month:'long' }) + ' · ' +
-                        p.date.toLocaleTimeString('en-GB', { hour:'2-digit', minute:'2-digit' }) : '';
-  return [when, `${it.est ? '≈ ' : ''}km ${fmt(dd.v,1)}`].filter(Boolean);
+  const when = p.date ? vDate(p.date, { day:'numeric', month:'long' }) + ' · ' +
+                        vTime(p.date) : '';
+  return [when, `${it.est ? '≈ ' : ''}km ${vfmt(dd.v,1)}`].filter(Boolean);
 }
 /* Panel line: what the strip holds, and why the rest is not in it. */
 function updateReelInfo(){
   const el = $('#reelInfo'); if (!el) return;
   if (!reelOn() || !photos.length){ el.textContent = ''; return; }
-  const kinds = list => { const v = list.filter(p => p.kind === 'video').length; return `${list.length - v} photo(s), ${v} video(s)`; };
+  const kinds = list => { const v = list.filter(p => p.kind === 'video').length; return tr`${list.length - v} photo(s), ${v} video(s)`; };
   const out = photos.filter(p => !reelIncluded(p)), why = {};
   for (const p of out){
     const l = photoLink(p);
-    const k = p.bad ? 'unreadable' : !l ? 'no location, and no usable time (📍 to place, or set Clock − UTC)' : p.reel === false ? 'unticked' : 'off track (tick “strip” to add)';
+    const k = p.bad ? tr`unreadable` : !l ? tr('no location, and no usable time (📍 to place, or set Clock − UTC)') : p.reel === false ? tr`unticked` : tr('off track (tick “strip” to add)');
     (why[k] = why[k] || []).push(p);
   }
-  el.textContent = `In the strip: ${kinds(photos.filter(reelIncluded))}.` +
-    (out.length ? ' Left out — ' + Object.entries(why).map(([k, l]) => `${k}: ${kinds(l)}`).join(' · ') + '.' : '');
+  el.textContent = tr`In the strip: ${kinds(photos.filter(reelIncluded))}.` +
+    (out.length ? tr(' Left out — ') + Object.entries(why).map(([k, l]) => `${k}: ${kinds(l)}`).join(' · ') + '.' : '');
 }
 /* Put every media of the active track in the strip, or take them all out. */
 function reelSetAll(on){
@@ -5236,7 +5302,7 @@ function reelSetAll(on){
   writePhotoMemo(sel);
   reelDirty = true;
   refreshPhotos();
-  toast(`${sel.length} media ${on ? 'added to' : 'removed from'} the carousel.`);
+  toast(on ? tr`${sel.length} added to the carousel.` : tr`${sel.length} removed from the carousel.`);
 }
 
 /* Reads the useful metadata of an MP4/MOV video (position, date), reading
@@ -5375,7 +5441,7 @@ const MEDIA_ERR = { 1:'playback aborted', 2:'network error', 3:'decoding error',
 function markBadVideo(p, v){
   const e = v && v.error;
   p.bad = true;
-  p.badReason = e ? `${MEDIA_ERR[e.code] || 'error ' + e.code}${e.message ? ' — ' + e.message : ''}` : 'unknown error';
+  p.badReason = e ? `${tr(MEDIA_ERR[e.code] || '') || 'error ' + e.code}${e.message ? ' — ' + e.message : ''}` : tr('unknown error');
   console.warn('unreadable video', p.name, p.badReason);
   renderPhotoStrip(); updatePhotoInfo();
 }
@@ -5503,9 +5569,9 @@ async function dirAtPath(root, rel){
 function updateProjectInfo(){
   const el = $('#projectInfo');
   if (projectDir){
-    el.textContent = `📁 ${projectDir.name}` + (projectFilePath ? ` › ${projectFilePath}` : ' · not saved yet');
+    el.textContent = `📁 ${projectDir.name}` + (projectFilePath ? ` › ${projectFilePath}` : tr(' · not saved yet'));
     el.title = el.textContent;
-  } else el.textContent = tracks.length ? 'Unsaved project' : 'No project open';
+  } else el.textContent = tracks.length ? tr('Unsaved project') : tr('No project open');
   updateReopen();
 }
 
@@ -5591,7 +5657,7 @@ async function autoLoadMedia(){
       if (rec && rec.handle && await rec.handle.queryPermission({ mode:'read' }) === 'granted'){ h = rec.handle; rel = t.mediaFolder || h.name; }
     }
     if (!h) continue;
-    $('#projectInfo').textContent = `Loading media for “${t.title || t.gpxName}”…`;
+    $('#projectInfo').textContent = tr`Loading media for “${t.title || t.gpxName}”…`;
     fs = fs || await filesFromHandle(h);
     if (!fs.length) continue;
     await loadPhotos(fs, t, true);
@@ -5608,7 +5674,7 @@ async function openProjectDir(dir){
 }
 async function readProjectDir(dir){
   reopenCard();
-  $('#projectInfo').textContent = `Reading “${dir.name}”…`;
+  $('#projectInfo').textContent = tr`Reading “${dir.name}”…`;
   const projs = await findFiles(dir, /\.gpxcine\.json$/i, 2);
   let draft = null;
   if (projs.length){
@@ -5616,7 +5682,7 @@ async function readProjectDir(dir){
     projs.sort((a, b) => b.file.lastModified - a.file.lastModified);   // the most recent
     let data;
     try { data = JSON.parse(await projs[0].file.text()); }
-    catch(e){ toast('Unreadable project: ' + e.message, true); updateProjectInfo(); return; }
+    catch(e){ toast(tr('Unreadable project: ') + e.message, true); updateProjectInfo(); return; }
     const path = projs[0].path.join('/');
     draft = await Keep.draftFor(dir, path, data.savedAt || null);
     openProject(draft || data, true);
@@ -5625,7 +5691,7 @@ async function readProjectDir(dir){
   } else {
     // no project here yet: load the folder's GPX files
     const gpx = await findFiles(dir, /\.gpx$/i, 2);
-    if (!gpx.length){ toast('This folder contains neither a project (.gpxcine.json) nor a GPX track.', true); updateProjectInfo(); return; }
+    if (!gpx.length){ toast(tr('This folder contains neither a project (.gpxcine.json) nor a GPX track.'), true); updateProjectInfo(); return; }
     draft = await Keep.draftFor(dir, '', null);              // worked on, never saved
     if (draft) openProject(draft, true);
     else {
@@ -5645,16 +5711,16 @@ async function readProjectDir(dir){
   Keep.loaded();
   const quiet = tracks.reduce((n, t) => n + (t.music && t.music.items.length ? t.music.saved.length : 0) + (t.voice && t.voice.items.length ? t.voice.saved.length : 0), 0);
   const missing = tracks.filter(t => t.expectedMedia && !t.media.length).length;
-  toast(`Project “${dir.name}” opened · ${tracks.length} track(s)` +
-        (sync.updated.length ? ` · GPX updated: ${sync.updated.map(t => t.gpxName).join(', ')}` : '') +
-        (sync.added.length ? ` · new GPX: ${sync.added.join(', ')}` : '') +
-        (r.files ? ` · ${r.files} photo(s)/video(s) reloaded for ${r.tracks} track(s)` : '') +
-        (nm ? ` · music for ${nm} track(s)` : '') +
-        (nvo ? ` · voice comments for ${nvo} track(s)` : '') +
-        (missing ? ` · ⚠ folder not found for ${missing} track(s)` : '') +
-        (quiet ? ` · ⚠ ${quiet} sound file(s) missing, their settings are kept (see 🎵 Soundtrack)` : '') +
-        (sync.failed.length ? ` · unreadable GPX: ${sync.failed[0]}` : ''), !!(missing || quiet || sync.failed.length));
-  if (sync.updated.length || sync.added.length) $('#projectInfo').textContent += ' · modified, remember to save';
+  toast(tr`Project “${dir.name}” opened · ${tracks.length} track(s)` +
+        (sync.updated.length ? tr` · GPX updated: ${sync.updated.map(t => t.gpxName).join(', ')}` : '') +
+        (sync.added.length ? tr` · new GPX: ${sync.added.join(', ')}` : '') +
+        (r.files ? tr` · ${r.files} photo(s)/video(s) reloaded for ${r.tracks} track(s)` : '') +
+        (nm ? tr` · music for ${nm} track(s)` : '') +
+        (nvo ? tr` · voice comments for ${nvo} track(s)` : '') +
+        (missing ? tr` · ⚠ folder not found for ${missing} track(s)` : '') +
+        (quiet ? tr` · ⚠ ${quiet} sound file(s) missing, their settings are kept (see 🎵 Soundtrack)` : '') +
+        (sync.failed.length ? tr` · unreadable GPX: ${sync.failed[0]}` : ''), !!(missing || quiet || sync.failed.length));
+  if (sync.updated.length || sync.added.length) $('#projectInfo').textContent += tr(' · modified, remember to save');
 }
 /* Last project folder: a browser cannot target a path
    (“/Users/…/replay”) by itself, but it keeps the handle of the folder
@@ -5667,7 +5733,7 @@ async function updateReopen(){
   const h = await idb.get(LAST_PROJECT);
   const same = h && projectDir && await h.isSameEntry(projectDir).catch(() => false);
   b.style.display = h && !same ? 'block' : 'none';
-  if (h) b.textContent = `↻ Reopen “${h.name}”`;
+  if (h) b.textContent = tr`↻ Reopen “${h.name}”`;
 }
 /* Reading is enough to open a project: 💾 Save asks for the right to write. */
 async function dirAllowed(h, ask){
@@ -5681,9 +5747,9 @@ function reopenCard(name, refused){
   if (!name){ if (c) c.remove(); return; }
   if (!c){ c = document.createElement('div'); c.id = 'reopenCard'; $('#welcome').append(c); }
   c.innerHTML = '<b></b><span></span>';
-  c.firstChild.textContent = refused ? `“${name}” is not open` : `↻ Click to reopen “${name}”`;
-  c.lastChild.textContent = refused ? 'Chrome did not give access to this folder. Click 📂 Open and choose it again.'
-                                    : 'If Chrome asks, choose “Allow on every visit”: the project will then open by itself.';
+  c.firstChild.textContent = refused ? tr`“${name}” is not open` : tr`↻ Click to reopen “${name}”`;
+  c.lastChild.textContent = refused ? tr('Chrome did not give access to this folder. Click 📂 Open and choose it again.')
+                                    : tr('If Chrome asks, choose “Allow on every visit”: the project will then open by itself.');
 }
 async function reopenLastProject(){
   if (exporting) return;
@@ -5692,13 +5758,13 @@ async function reopenLastProject(){
   try {
     if (!await dirAllowed(h, true)){
       reopenCard(h.name, true); updateProjectInfo();
-      toast(`Chrome did not give access to “${h.name}”: click 📂 Open and choose this folder again.`, true); return;
+      toast(tr`Chrome did not give access to “${h.name}”: click 📂 Open and choose this folder again.`, true); return;
     }
     reopenCard();
     await openFolder(h);
   } catch(e){
     console.error('reopen', e); updateProjectInfo();
-    toast(e.name === 'NotFoundError' ? `“${h.name}” not found (moved or renamed?): use 📂 Open.` : `“${h.name}” could not be reopened (${e.message || e.name}): use 📂 Open.`, true);
+    toast(e.name === 'NotFoundError' ? tr`“${h.name}” not found (moved or renamed?): use 📂 Open.` : tr`“${h.name}” could not be reopened (${e.message || e.name}): use 📂 Open.`, true);
   }
 }
 /* On page load, reopens the last project. If Chrome kept the access (“Allow on
@@ -5716,7 +5782,7 @@ async function autoReopen(){
   if (allowed) return reopenLastProject();
   const b = $('#reopenProject');
   b.classList.add('pri');
-  $('#projectInfo').textContent = `Click anywhere to reopen “${h.name}”`;
+  $('#projectInfo').textContent = tr`Click anywhere to reopen “${h.name}”`;
   reopenCard(h.name);
   const onClick = e => {
     const own = e.target.closest('button, input, select, textarea, label, summary, a'), tb = own && own.closest('.tab');
@@ -5743,16 +5809,16 @@ let openRead = false;                                  // write access was not g
 /* Opens a project folder, showing what is going on and why it stops. */
 async function openFolder(dir){
   if (exporting || !await Keep.mayReplace()) return;
-  toast(`Opening “${dir.name}”…`);
+  toast(tr`Opening “${dir.name}”…`);
   const tick = setInterval(() => {
     const now = $('#projectInfo').textContent;
-    toast(/…$/.test(now) ? now : `Opening “${dir.name}”…`);
+    toast(/…$/.test(now) ? now : tr`Opening “${dir.name}”…`);
   }, 2000);
   try { await openProjectDir(dir); openRead = openPlain = false; }
   catch(e){
     console.error('open', e);
     updateProjectInfo();
-    toast(`“${dir.name}” could not be opened: ${e.message || e.name}`, true);
+    toast(tr`“${dir.name}” could not be opened: ${e.message || e.name}`, true);
   } finally { clearInterval(tick); }
 }
 async function openProjectFlow(){
@@ -5761,16 +5827,16 @@ async function openProjectFlow(){
   const last = openPlain ? null : await idb.get(LAST_PROJECT);
   let dir;
   const mode = openRead ? 'read' : 'readwrite';
-  const cancelled = () => { openRead = true; toast('No folder opened: the choice or the access was cancelled. Click 📂 Open to try again, or drop the folder onto the page.', true); };
+  const cancelled = () => { openRead = true; toast(tr('No folder opened: the choice or the access was cancelled. Click 📂 Open to try again, or drop the folder onto the page.'), true); };
   try { dir = await showDirectoryPicker({ id:'gpxcine-project', mode, ...(last ? { startIn:last } : {}) }); }
   catch(e){
     console.warn('open', e);
     if (e.name === 'AbortError') return cancelled();
     // remembered folder is gone: retry without a starting point
     openPlain = true;
-    if (needsClick('#openProject', 'The folder could not be opened. Click 📂 Open again.')) return;
+    if (needsClick('#openProject', tr('The folder could not be opened. Click 📂 Open again.'))) return;
     try { dir = await showDirectoryPicker({ id:'gpxcine-project', mode }); }
-    catch(e2){ if (e2.name === 'AbortError') cancelled(); else toast('Folder not accessible: ' + e2.message, true); return; }
+    catch(e2){ if (e2.name === 'AbortError') cancelled(); else toast(tr('Folder not accessible: ') + e2.message, true); return; }
   }
   await openFolder(dir);
 }
@@ -5787,18 +5853,18 @@ async function refreshMediaPaths(){
 let saving = null;                                     // one save at a time
 function saveProjectFlow(){ return saving = saving || saveNow().finally(() => { saving = null; }); }
 async function saveNow(){
-  if (!tracks.length){ toast('Load a GPX track first.', true); return; }
+  if (!tracks.length){ toast(tr('Load a GPX track first.'), true); return; }
   if (!HAS_FSA){
     const data = buildProjectData();
     download(new Blob([JSON.stringify(data, null, 1)], {type:'application/json'}), `${projectSlug()}.gpxcine.json`);
-    await Keep.saved(data, null); toast('Project downloaded ✔'); return;
+    await Keep.saved(data, null); toast(tr('Project downloaded ✔')); return;
   }
-  const ask = 'Chrome needs a click to give access to the folder: click 💾 Save.';
+  const ask = tr('Chrome needs a click to give access to the folder: click 💾 Save.');
   if (!projectDir){
     if (needsClick('#saveProject', ask)) return;
     let dir;
     try { dir = await showDirectoryPicker({ id:'gpxcine-project', mode:'readwrite' }); }
-    catch(e){ if (e.name !== 'AbortError') toast('Folder not accessible: ' + e.message, true); return; }
+    catch(e){ if (e.name !== 'AbortError') toast(tr('Folder not accessible: ') + e.message, true); return; }
     projectDir = dir; projectBase = projectDir.name; projectFileHandle = null;
     rememberProjectDir(projectDir);
   }
@@ -5806,11 +5872,11 @@ async function saveNow(){
     let perm = await projectDir.queryPermission({ mode:'readwrite' });
     if (perm !== 'granted' && needsClick('#saveProject', ask)) return;
     if (perm !== 'granted') perm = await projectDir.requestPermission({ mode:'readwrite' });
-    if (perm !== 'granted'){ Keep.failed(new Error('write access to the project folder was denied')); return; }
+    if (perm !== 'granted'){ Keep.failed(new Error(tr('write access to the project folder was denied'))); return; }
     await refreshMediaPaths();
     await flushPassages();
     const path = projectFileHandle ? projectFilePath : `${projectSlug()}.gpxcine.json`;
-    if (!await Keep.mayWrite(path)){ toast('Not saved.', true); return; }
+    if (!await Keep.mayWrite(path)){ toast(tr('Not saved.'), true); return; }
     const handle = projectFileHandle || await projectDir.getFileHandle(path, { create:true });
     const data = buildProjectData(), w = await handle.createWritable();
     try { await w.write(JSON.stringify(data, null, 1)); await w.close(); }
@@ -5823,21 +5889,21 @@ async function saveNow(){
     return;
   }
   updateProjectInfo();
-  toast(`Project saved ✔ ${projectDir.name}/${projectFilePath}`);
+  toast(tr`Project saved ✔ ${projectDir.name}/${projectFilePath}`);
 }
 /* Media for a single track. */
 async function pickTrackFolder(){
   const e = activeEntry();
-  if (!e){ toast('Select a track first.', true); return; }
+  if (!e){ toast(tr('Select a track first.'), true); return; }
   if (!HAS_FSA){ $('#photoDirInput').click(); return; }
   let dir;
   try { dir = await showDirectoryPicker({ id:'gpxcine-media', mode:'read', startIn: projectDir || 'pictures' }); }
-  catch(err){ if (err.name !== 'AbortError') toast('Folder not accessible: ' + err.message, true); return; }
+  catch(err){ if (err.name !== 'AbortError') toast(tr('Folder not accessible: ') + err.message, true); return; }
   await loadPhotos(await filesFromHandle(dir), e);
   e.mediaDir = dir; e.mediaFolder = dir.name;
   if (projectDir && !(await projectDir.resolve(dir))){
     await rememberDir(e, { handle:dir, mode:'dir' });
-    toast(`“${dir.name}” is not inside the project folder: it will be reloaded automatically as long as the browser keeps the permission. To be safe, move it into “${projectDir.name}”.`, true);
+    toast(tr`“${dir.name}” is not inside the project folder: it will be reloaded automatically as long as the browser keeps the permission. To be safe, move it into “${projectDir.name}”.`, true);
   }
 }
 
@@ -5855,19 +5921,19 @@ function metaFor(memo, owner, key, p){
 /* Loads photos and videos into the active track. */
 async function loadPhotos(files, owner, quiet, extra){
   owner = owner || activeEntry();
-  if (!owner){ toast('Select a track first: photos and videos are stored per track.', true); return; }
+  if (!owner){ toast(tr('Select a track first: photos and videos are stored per track.'), true); return; }
   files = [...files].filter(f => MEDIA_RE.test(f.name))
                     .sort((a,b) => a.name.localeCompare(b.name, 'en', {numeric:true}));
-  if (!files.length){ if (!quiet) toast('No photos or videos (jpg, png, webp, heic, mp4, mov) in this selection.', true); return; }
+  if (!files.length){ if (!quiet) toast(tr('No photos or videos (jpg, png, webp, heic, mp4, mov) in this selection.'), true); return; }
   if (!window.exifr){
     // full build: the “lite” build only reads JPEG and HEIC, not PNG
     try { await loadLib('exifr.full.umd.js', 'exifr@7.1.3/dist/full.umd.js', 'sha384-KrOocIA+lZcNUz2MDavnT/FuX+CbTREJihUi0bp8QUSwhE2AkGTNpv2b7yMbBkx5'); }
-    catch(e){ Keep.bar('The dates and positions of the photos could not be read: the “lib” folder is missing and the internet cannot be reached. Reload the page once it is back.', [['OK']], true); }
+    catch(e){ Keep.bar(tr('The dates and positions of the photos could not be read: the “lib” folder is missing and the internet cannot be reached. Reload the page once it is back.'), [['OK']], true); }
   }
   const memo = readPhotoMemo();
   let added = 0, unreadable = 0;
   const list = owner.media;
-  setPhotoInfo(`Reading ${files.length} file(s)…`);
+  setPhotoInfo(tr`Reading ${files.length} file(s)…`);
   for (const f of files){
     const key = photoKey(f);
     if (list.some(p => p.key === key)) continue;
@@ -5916,16 +5982,16 @@ async function loadPhotos(files, owner, quiet, extra){
   }
   owner.expectedMedia = 0;
   // videos need their duration before the timeline is computed
-  for (const p of list) if (p.kind === 'video' && !p.el && !p.bad){ setPhotoInfo(`Preparing ${p.name}…`); await probeVideo(p); }
+  for (const p of list) if (p.kind === 'video' && !p.el && !p.bad){ setPhotoInfo(tr`Preparing ${p.name}…`); await probeVideo(p); }
   if (owner === activeEntry()){ refreshPhotos(); makeThumbs(); }
   renderTrackList();
   if (quiet) return { added, unreadable };
   const geo = list.filter(p => p.lat != null).length, nv = list.filter(p => p.kind === 'video').length;
   const both = list.filter(p => p.manual && p.exifGeo).length;
-  toast(added ? `${added} media file(s) added to “${owner.title || owner.gpxName}” · ${nv ? nv + ' video(s) · ' : ''}${geo} geotagged` +
-                (unreadable ? ` · unreadable metadata for ${unreadable}` : '') +
-                (both ? ` · ${both} placed by hand even though they have GPS` : '')
-              : 'These files are already loaded for this track.', unreadable > 0);
+  toast(added ? tr`${added} media file(s) added to “${owner.title || owner.gpxName}” · ${nv ? nv + ' video(s) · ' : ''}${geo} geotagged` +
+                (unreadable ? tr` · unreadable metadata for ${unreadable}` : '') +
+                (both ? tr` · ${both} placed by hand even though they have GPS` : '')
+              : tr('These files are already loaded for this track.'), unreadable > 0);
 }
 /* ---------------------------------------------------------------------------
    Placement by time (suggestions to accept).
@@ -5959,11 +6025,11 @@ function offsets(){
 }
 function cameraOffset(cam, own = {}){
   const v = String((cam && own[cam]) || $('#photoClock').value).trim().replace(',', '.');
-  if (v !== '' && Number.isFinite(+v)) return { ms:+v*3600e3, how:'entered manually' };
+  if (v !== '' && Number.isFinite(+v)) return { ms:+v*3600e3, how:tr('entered manually') };
   const fitted = photos.filter(p => p.wall != null && p.gpsUtc != null), mine = cam ? fitted.filter(p => camOf(p) === cam) : fitted;
   const diffs = (mine.length ? mine : fitted).map(p => p.wall - p.gpsUtc).sort((a,b) => a-b);
   if (!diffs.length) return null;
-  return { ms: Math.round(diffs[diffs.length >> 1] / 900e3) * 900e3, how:`fitted to ${diffs.length} GPS photo(s)` };
+  return { ms: Math.round(diffs[diffs.length >> 1] / 900e3) * 900e3, how:tr`fitted to ${diffs.length} GPS photo(s)` };
 }
 const photoPos = p => p.lat != null ? { lat:p.lat, lon:p.lon } : p.proposal ? { lat:p.proposal.lat, lon:p.proposal.lon } : null;
 
@@ -5996,8 +6062,8 @@ function positionsFromTime(cands, strict){
       if (hit){
         const d = distAtTime(hit.track, clamp(utc, hit.track.t0, hit.track.t1)), s = stateAt(hit.track, d);
         found.set(p, { d, lat:s.lat, lon:s.lon, method:'gpx',
-          detail:`from the time of GPX “${hit.title || hit.gpxName}”` +
-                 (p.utc != null || p.tzMin != null ? ' (file time zone)' : ` (offset ${fmtOffset(offs(p).ms)}, ${offs(p).how})`) });
+          detail:tr`from the time of GPX “${hit.title || hit.gpxName}”` +
+                 (p.utc != null || p.tzMin != null ? tr(' (file time zone)') : tr` (offset ${fmtOffset(offs(p).ms)}, ${offs(p).how})`) });
         continue;
       }
     }
@@ -6009,15 +6075,15 @@ function positionsFromTime(cands, strict){
       if (i > 0){
         const a = anchors[i-1], b = anchors[i];
         d = lerp(a.d, b.d, (t - a.t) / ((b.t - a.t) || 1));
-        detail = 'interpolated between two geotagged photos';
+        detail = tr('interpolated between two geotagged photos');
       } else {
         const A = anchors[0], B = anchors[anchors.length-1], v = (B.d - A.d) / ((B.t - A.t) || 1);
         const ref = i === 0 ? A : B;
         if (strict && Math.abs(t - ref.t) > EST_REACH){ none++; continue; }     // another day, most likely
         d = clamp(ref.d + v*(t - ref.t), 0, track.total);
         method = 'extrapolated';
-        detail = i === 0 ? 'extrapolated: taken before the first geotagged photo'
-                         : 'extrapolated: taken after the last geotagged photo';
+        detail = i === 0 ? tr('extrapolated: taken before the first geotagged photo')
+                         : tr('extrapolated: taken after the last geotagged photo');
       }
       const s = stateAt(track, d);
       found.set(p, { d, lat:s.lat, lon:s.lon, method, detail });
@@ -6029,7 +6095,7 @@ function positionsFromTime(cands, strict){
 }
 function proposePhotoPositions(){
   const cands = photos.filter(p => p.lat == null && !p.bad);
-  if (!cands.length){ toast('All photos already have a position.'); return; }
+  if (!cands.length){ toast(tr('All photos already have a position.')); return; }
   const { found, noDate, none } = positionsFromTime(cands);
   let byGpx = 0, byPhotos = 0, extrap = 0;
   for (const p of cands){
@@ -6040,13 +6106,13 @@ function proposePhotoPositions(){
   const n = byGpx + byPhotos + extrap;
   refreshPhotoMarkers(); renderPhotoStrip();
   const parts = [];
-  if (byGpx) parts.push(`${byGpx} from GPX time`);
-  if (byPhotos) parts.push(`${byPhotos} between geotagged photos`);
-  if (extrap) parts.push(`${extrap} extrapolated, to check`);
-  if (noDate) parts.push(`${noDate} undated`);
-  if (none) parts.push(`${none} without reference (track not timestamped and fewer than 2 geotagged photos)`);
-  toast(n ? `${n} position(s) suggested — ${parts.join(', ')}. Accept them in the Photos & videos tab.`
-          : `No suggestions possible — ${parts.join(', ')}.`, !n);
+  if (byGpx) parts.push(tr`${byGpx} from GPX time`);
+  if (byPhotos) parts.push(tr`${byPhotos} between geotagged photos`);
+  if (extrap) parts.push(tr`${extrap} extrapolated, to check`);
+  if (noDate) parts.push(tr`${noDate} undated`);
+  if (none) parts.push(tr`${none} without reference (track not timestamped and fewer than 2 geotagged photos)`);
+  toast(n ? tr`${n} position(s) suggested — ${parts.join(', ')}. Accept them in the Photos & videos tab.`
+          : tr`No suggestions possible — ${parts.join(', ')}.`, !n);
   if (n && tab !== 'choose') setTab('choose');
 }
 function acceptProposals(list){
@@ -6054,7 +6120,7 @@ function acceptProposals(list){
   for (const p of list){ p.lat = p.proposal.lat; p.lon = p.proposal.lon; p.manual = true; p.proposal = null; p.est = null; }
   writePhotoMemo(list);
   refreshPhotos();
-  toast(`${list.length} position(s) accepted`);
+  toast(tr`${list.length} position(s) accepted`);
 }
 function rejectProposals(list){
   list.forEach(p => { p.proposal = null; });
@@ -6067,26 +6133,26 @@ function useGps(list){
   for (const p of list){ p.lat = p.exifLat; p.lon = p.exifLon; p.manual = false; }
   writePhotoMemo(list);
   refreshPhotos();
-  toast(`${list.length} photo(s) moved back to their GPS position`);
+  toast(tr`${list.length} photo(s) moved back to their GPS position`);
 }
 function setPhotoInfo(txt){ $('#photoInfo').textContent = txt; }
 function updateGpsButton(){
   const n = photos.filter(p => p.manual && p.exifGeo).length;
   const b = $('#photoUseGps');
   b.style.display = n ? '' : 'none';
-  b.textContent = `⌖ Restore GPS positions (${n} placed by hand)`;
+  b.textContent = tr`⌖ Restore GPS positions (${n} placed by hand)`;
 }
 function updatePhotoInfo(){
   updateGpsButton();
   const e = activeEntry();
-  if (!e){ setPhotoInfo('Each track has its own photos and videos: select a track, then load its folder.'); return; }
-  if (!photos.length){ setPhotoInfo(`No media for “${e.title || e.gpxName}”. Load this track’s photo/video folder.`); return; }
+  if (!e){ setPhotoInfo(tr('Each track has its own photos and videos: select a track, then load its folder.')); return; }
+  if (!photos.length){ setPhotoInfo(tr`No media for “${e.title || e.gpxName}”. Load this track’s photo/video folder.`); return; }
   const geo = photos.filter(p => p.lat != null && !p.est).length, est = photos.filter(p => p.est).length;
   const near = photos.filter(p => { const l = photoLink(p); return l && l.near; }).length;
   const inc = photoPlan.length;
   const nv = photos.filter(p => p.kind === 'video').length;
-  setPhotoInfo(`“${e.title || e.gpxName}”: ${photos.length - nv} photo(s)${nv ? `, ${nv} video(s)` : ''} · ${geo} geotagged${est ? ` · ${est} placed by time` : ''} · ` +
-               `${near} near the track · ${inc} in the video` + (warp && warp.extra ? ` (+${fmt(warp.extra,1)} s of stops)` : ''));
+  setPhotoInfo(tr`“${e.title || e.gpxName}”: ${photos.length - nv} photo(s)${nv ? tr`, ${nv} video(s)` : ''} · ${geo} geotagged${est ? tr` · ${est} placed by time` : ''} · ` +
+               tr`${near} near the track · ${inc} in the video` + (warp && warp.extra ? tr` (+${fmt(warp.extra,1)} s of stops)` : ''));
 }
 /* Everything that depends on the photos: timeline, camera, strip, markers. */
 /* A stop added or removed shifts everything after it: the playhead stays at
@@ -6131,7 +6197,7 @@ function placeAt(p, d){
     curT = e ? TL.intro + Math.min(e.t1, e.t0 + FEATURE_FADE) : Math.min(TL.total, roadTime(photoLink(p) ? photoLink(p).d : d));
     renderPreview();
   }
-  toast(`“${p.name}” placed at km ${fmt(U.dist(d).v, 1)} · ⌘Z to undo`);
+  toast(tr`“${p.name}” placed at km ${fmt(U.dist(d).v, 1)} · ⌘Z to undo`);
 }
 function placeHere(p){
   if (!p || !track || exporting) return;
@@ -6140,7 +6206,7 @@ function placeHere(p){
   const next = list[list.indexOf(p) + 1] || null;
   placeAt(p, frameAt(curT).d);
   pickMedia(next);
-  if (next) toast(`“${p.name}” placed · ⌘Z to undo · P now places “${next.name}”`);
+  if (next) toast(tr`“${p.name}” placed · ⌘Z to undo · P now places “${next.name}”`);
 }
 function gotoMedia(p){
   const l = photoLink(p); if (!l || exporting) return;
@@ -6168,11 +6234,11 @@ function renderMediaLane(){
     const l = photoLink(p);
     if (!l || p.bad || !(l.near || at.has(p) || reelIncluded(p))) continue;
     const e = at.get(p), el = document.createElement('div');
-    el.className = 'm' + (p.est ? ' est' : '') + (p.kind === 'video' ? ' v' : '') + (e ? '' : ' off') + (picked === p ? ' sel' : '');
+    el.className = 'm' + (p.est ? ' est' : '') + (p.kind === 'video' ? ' v' : '') + (e ? '' : tr(' off')) + (picked === p ? ' sel' : '');
     el.dataset.key = p.key;
     el.style.left = (e ? TL.intro + e.t0 : roadTime(l.d))/TL.total*100 + '%';
     if (p.thumb) el.style.backgroundImage = `url("${p.thumb}")`;
-    el.title = `${p.name} · ${p.est ? '≈ ' : ''}km ${fmt(U.dist(l.d).v, 1)} — drag to move it, click to go there`;
+    el.title = tr`${p.name} · ${p.est ? '≈ ' : ''}km ${fmt(U.dist(l.d).v, 1)} — drag to move it, click to go there`;
     el.addEventListener('pointerdown', ev => laneGrab(ev, p, el));
     box.appendChild(el);
   }
@@ -6227,7 +6293,7 @@ function placePhoto(p, lon, lat, quiet, d){
   writePhotoMemo([p]);
   refreshPhotos();
   flashPhoto(p);
-  if (!quiet) toast(`Position of “${p.name}” saved`);
+  if (!quiet) toast(tr`Position of “${p.name}” saved`);
 }
 
 /* ---- thumbnails and images for the video ---- */
@@ -6254,7 +6320,7 @@ async function makeThumbs(){
         p.thumb = url;
         updateThumbImg(p);
       } catch(e){                            // format this browser cannot decode (HEIC outside Safari…)
-        p.bad = true; p.badReason = 'image this browser cannot decode';
+        p.bad = true; p.badReason = tr('image this browser cannot decode');
         refreshPhotos();
       }
     }
@@ -6392,14 +6458,14 @@ const ChooseTab = (() => {
   const btn = (t, f, title = '', on = false) => mk('button', { textContent:t, title, className:on ? 'on' : '', onclick:ev => { ev.currentTarget.blur(); f(); } });
   const vid = () => $('#chStage video');
   const kmOf = p => {
-    const l = photoLink(p); if (!l) return p.proposal ? 'position suggested from time' : 'no position';
-    const off = l.near ? '' : ` · ${p.include ? 'detour' : 'off track,'} ${fmt(U.dist(l.off).v, l.off < 10000 ? 1 : 0)} ${U.dist(l.off).u}`;
+    const l = photoLink(p); if (!l) return p.proposal ? tr('position suggested from time') : tr('no position');
+    const off = l.near ? '' : ` · ${p.include ? tr`detour` : tr('off track,')} ${fmt(U.dist(l.off).v, l.off < 10000 ? 1 : 0)} ${U.dist(l.off).u}`;
     // a hand-set place far from the file's own GPS is worth a look: often a slip
     const gap = p.manual && p.exifGeo ? haversine({ lon:p.lon, lat:p.lat }, { lon:p.exifLon, lat:p.exifLat }) : 0;
-    const far = gap > 1000 ? ` · placed by hand, ${fmt(U.dist(gap).v, gap < 10000 ? 1 : 0)} ${U.dist(gap).u} from its GPS` : '';
+    const far = gap > 1000 ? tr` · placed by hand, ${fmt(U.dist(gap).v, gap < 10000 ? 1 : 0)} ${U.dist(gap).u} from its GPS` : '';
     return `${p.est ? '≈ ' : ''}km ${fmt(U.dist(l.d).v, 1)}${off}${far}`;
   };
-  const hour = p => p.date ? p.date.toLocaleTimeString('en-GB', { hour:'2-digit', minute:'2-digit' }) : p.name;
+  const hour = p => p.date ? p.date.toLocaleTimeString(uiLocale(), { hour:'2-digit', minute:'2-digit' }) : p.name;
   const byTime = (a, b) => ((a.date?.getTime() ?? Infinity) - (b.date?.getTime() ?? Infinity)) || a.name.localeCompare(b.name, 'en', { numeric:true });
 
   /* ---- where a medium stands ---- */
@@ -6415,14 +6481,14 @@ const ChooseTab = (() => {
   const KINDS = [['photo', 'Photos'], ['video', 'Videos']], listed = { photo:true, video:true };
   const kindOf = p => p.kind === 'video' ? 'video' : 'photo', toSort = () => inPlace('sort').filter(p => listed[kindOf(p)]);
   function sortHead(all, shown){
-    const h = head('To sort', activeEntry()?.extraJob ? 'reading the other photos of this day…' : !all.length ? 'no photo waiting. To see those of another folder: ＋ Other photos…'
-      : shown.length < all.length ? `${shown.length} shown of ${all.length} not in the video yet` : `${all.length} not in the video yet`, '');
+    const h = head(tr('To sort'), activeEntry()?.extraJob ? tr('reading the other photos of this day…') : !all.length ? tr('no photo waiting. To see those of another folder: ＋ Other photos…')
+      : shown.length < all.length ? tr`${shown.length} shown of ${all.length} not in the video yet` : tr`${all.length} not in the video yet`, '');
     h.lastChild.className = 'chKinds';
     h.lastChild.append(...KINDS.map(([k, name]) => {
       const c = mk('input', { type:'checkbox', checked:listed[k] });
       c.dataset.kind = k;
       c.onchange = () => { listed[k] = c.checked; render(); $('#chSort .zz').scrollTop = 0; $(`#chSort [data-kind=${k}]`).focus({ preventScroll:true }); };
-      return mk('label', {}, c, `${name} (${all.filter(p => kindOf(p) === k).length})`);
+      return mk('label', {}, c, `${tr(name)} (${all.filter(p => kindOf(p) === k).length})`);
     }));
     return h;
   }
@@ -6501,7 +6567,7 @@ const ChooseTab = (() => {
       return show(p);
     }
     if (to !== 'sort'){ decide(p, to, true); return show(p); }
-    if (photoLink(p)?.near && !waits(p)){ toast('Already on the track: choose a stop, the strip or “Left out”.', true); return; }
+    if (photoLink(p)?.near && !waits(p)){ toast(tr('Already on the track: choose a stop, the strip or “Left out”.'), true); return; }
     change(several, () => several.forEach(x => { if (!photoLink(x)?.near || waits(x)) x.include = x.reel = x.ord = null; }));
   }
 
@@ -6520,11 +6586,11 @@ const ChooseTab = (() => {
   /* ---- list ---- */
   const CW = 116, CH = 87;
   function card(p, stop){
-    const b = mk('div', { className:'cc' + (p === cur ? ' sel' : '') + (marks.has(p) ? ' mark' : '') + (mode === 'sort' ? ' is-' + place(p) : ''), draggable:true, tabIndex:0, title:p.name + (p.extra ? ` · ${p.extra}` : '') + (p.bad ? ' · unreadable' : '') });
+    const b = mk('div', { className:'cc' + (p === cur ? ' sel' : '') + (marks.has(p) ? ' mark' : '') + (mode === 'sort' ? ' is-' + place(p) : ''), draggable:true, tabIndex:0, title:p.name + (p.extra ? ` · ${p.extra}` : '') + (p.bad ? tr(' · unreadable') : '') });
     b.dataset.key = p.key; b.setAttribute('role', 'button');
     const im = mk('img', { alt:'', draggable:false }); im.onload = () => fit(im, CW, CH, p.crop, true);
     if (p.thumb) im.src = p.thumb;
-    b.append(im, mk('span', { textContent:(p.kind === 'video' ? '▶ ' : '') + hour(p) + (stop ? ' · ' + fmtS(mediaDur(p)) : p.bad || photoLink(p) ? '' : p.proposal ? ' · place?' : ' · no place') }));
+    b.append(im, mk('span', { textContent:(p.kind === 'video' ? '▶ ' : '') + hour(p) + (stop ? ' · ' + fmtS(mediaDur(p)) : p.bad || photoLink(p) ? '' : p.proposal ? tr(' · place?') : tr(' · no place')) }));
     b.onclick = ev => {
       if (ev.shiftKey && cur){                                // from the current one to this one
         const C = cards(), a = C.indexOf(cur.key), z = C.indexOf(p.key);
@@ -6590,7 +6656,7 @@ const ChooseTab = (() => {
   function nameStop(s, stops, v){
     const q = s.places[0]?.q, e = activeEntry();
     if (!e || v === (q?.name || '')) return;
-    if (!v){ toast('To remove a place, delete it in the 📍 Places & roads tab.'); placesChanged(); return; }
+    if (!v){ toast(tr('To remove a place, delete it in the 📍 Places & roads tab.')); placesChanged(); return; }
     const others = q ? stops.filter(x => x !== s && x.places.some(y => y.q === q)) : [];
     e.pois = e.pois || [];
     const sign = (x, name, like) => { const c = like?.bg ? like : POI_TYPES.viewpoint; e.pois.push({ lon:x.at.lon, lat:x.at.lat, name, type:like?.type || 'viewpoint', bg:c.bg, fg:c.fg }); };
@@ -6598,20 +6664,20 @@ const ChooseTab = (() => {
       const w = q.src, set = n => { w.name = n; if (w.kind){ endpointInput(w.kind).value = n; rememberTrackFields(); } };
       for (const x of others) sign(x, q.name, w);
       set(v); placesMoved();
-      if (others.length) toast(`Stop ${others.map(x => x.n).join(', ')} keeps the name “${q.name}”, with its own sign.`);
+      if (others.length) toast(tr`Stop ${others.map(x => x.n).join(', ')} keeps the name “${q.name}”, with its own sign.`);
     } else {
       sign(s, v);
-      placesMoved(); toast(`“${v}” added to the places: its sign also shows on the map of the video.`);
+      placesMoved(); toast(tr`“${v}” added to the places: its sign also shows on the map of the video.`);
     }
   }
   function stopHead(s, stops, km){
-    const i = mk('input', { type:'text', className:'chName', value:s.names[0] || '', placeholder:'Name this stop', title:'Name of this stop: it is also a place of the Places & roads tab', spellcheck:false });
-    i.dataset.key = s.g[0].key; i.setAttribute('aria-label', `Name of stop ${s.n}`);
+    const i = mk('input', { type:'text', className:'chName', value:s.names[0] || '', placeholder:tr('Name this stop'), title:tr('Name of this stop: it is also a place of the Places & roads tab'), spellcheck:false });
+    i.dataset.key = s.g[0].key; i.setAttribute('aria-label', tr`Name of stop ${s.n}`);
     const size = () => { i.size = Math.max(6, (i.value || i.placeholder).length); }; size(); i.oninput = size;
     i.onchange = () => nameStop(s, stops, i.value.trim());
     i.onkeydown = ev => { if (ev.key === 'Enter') i.blur(); else if (ev.key === 'Escape'){ i.value = s.names[0] || ''; i.blur(); } };
     const more = s.names.slice(1).map(n => ' · ' + n).join('');
-    return mk('h3', {}, mk('b', { textContent:`Stop ${s.n}` }), i, mk('span', { textContent:more ? `${more}, ${km}` : km }), mk('i', { textContent:fmtS(s.g.reduce((a, p) => a + mediaDur(p), 0)) }));
+    return mk('h3', {}, mk('b', { textContent:tr`Stop ${s.n}` }), i, mk('span', { textContent:more ? `${more}, ${km}` : km }), mk('i', { textContent:fmtS(s.g.reduce((a, p) => a + mediaDur(p), 0)) }));
   }
   /* The number of the stop in front of its place, in the Places & roads tab. */
   let badgesT = 0;
@@ -6622,7 +6688,7 @@ const ChooseTab = (() => {
     for (const li of $('#placeList').children){
       const n = li._src && of.get(li._src), go = li.querySelector('.go');      // the number stands in for ▸
       li.querySelector('.stopNo')?.remove();
-      if (n) li.prepend(mk('span', { className:'stopNo', textContent:n.join('·'), title:`Stop ${n.join(', ')} of the video` + (go ? ' · click: center the map on this place' : ''), onclick:() => go?.click() }));
+      if (n) li.prepend(mk('span', { className:'stopNo', textContent:n.join('·'), title:tr`Stop ${n.join(', ')} of the video` + (go ? tr(' · click: center the map on this place') : ''), onclick:() => go?.click() }));
     }
   }
   let placesT = 0, pressed = false;                           // no redraw under a pressed mouse: the click would be lost
@@ -6646,19 +6712,19 @@ const ChooseTab = (() => {
       box.querySelector('#chSort .zz').scrollTop = zy;
     }
     const props = photos.filter(p => p.proposal);
-    if (props.length) box.append(mk('div', { className:'propbar' }, mk('div', { textContent:`${props.length} position(s) suggested from time: dashed circles on the map` }),
-      mk('div', { className:'row' }, btn('✓ Accept all', () => acceptProposals(props)), btn('✗ Reject all', () => rejectProposals(props)))));
-    if (!photos.length) box.append(mk('p', { className:'hint', textContent:'No photos or videos for this track yet: load its folder with 📁 Folder & positions, above.' }));
-    else if (!$('#showPhotos').checked) box.append(mk('p', { className:'hint', textContent:'“Photos and videos in the video” is unticked in the 🎨 Look tab: no stop is shown.' }));
+    if (props.length) box.append(mk('div', { className:'propbar' }, mk('div', { textContent:tr`${props.length} position(s) suggested from time: dashed circles on the map` }),
+      mk('div', { className:'row' }, btn(tr('✓ Accept all'), () => acceptProposals(props)), btn(tr('✗ Reject all'), () => rejectProposals(props)))));
+    if (!photos.length) box.append(mk('p', { className:'hint', textContent:tr('No photos or videos for this track yet: load its folder with 📁 Folder & positions, above.') }));
+    else if (!$('#showPhotos').checked) box.append(mk('p', { className:'hint', textContent:tr('“Photos and videos in the video” is unticked in the 🎨 Look tab: no stop is shown.') }));
     if (track && photos.length && $('#showPhotos').checked){
       const { stops, empty } = withPlaces(groups), km = d => `km ${fmt(U.dist(d).v, 1)}`;
       const rows = stops.map(s => ({ d:s.d, el:() => mk('section', {}, stopHead(s, stops, km(s.d)), zone(s.g, s.g)) }));
-      for (const q of empty) rows.push({ d:q.d, el:() => mk('section', { className:'chPlace' }, head('', `${q.name}, ${km(q.d)}`, 'no stop'), zone([], { d:q.d })) });
+      for (const q of empty) rows.push({ d:q.d, el:() => mk('section', { className:'chPlace' }, head('', `${q.name}, ${km(q.d)}`, tr('no stop')), zone([], { d:q.d })) });
       box.append(...rows.sort((a, b) => a.d - b.d).map(x => x.el()));
     }
     if (photos.length) box.append(
-      mk('section', { className:'chStrip' }, head('', reelOn() ? 'Only in the strip' : 'Only in the strip (the carousel is off)', String(strip.length)), zone(strip, 'strip')),
-      mk('section', { className:'chOut' }, head('', 'Left out, never shown', String(out.length)), zone(out, 'out')));
+      mk('section', { className:'chStrip' }, head('', reelOn() ? tr('Only in the strip') : tr('Only in the strip (the carousel is off)'), String(strip.length)), zone(strip, 'strip')),
+      mk('section', { className:'chOut' }, head('', tr('Left out, never shown'), String(out.length)), zone(out, 'out')));
     if (typed){                                               // a name being typed stays under the fingers
       const i = box.querySelector(`.chName[data-key="${CSS.escape(typed.key)}"]`);
       if (i){ const was = i.value; i.focus({ preventScroll:true }); i.value = typed.v; i.oninput(); i.setSelectionRange(typed.a, typed.b); const f = i.onchange; i.onblur = () => { if (i.value !== was) f(); }; i.onchange = null; }
@@ -6666,8 +6732,8 @@ const ChooseTab = (() => {
     box.style.scrollPaddingTop = ($('#chSort')?.offsetHeight || 0) + 8 + 'px';
     box.scrollTop = y;
     const at = photoPlan.reduce((s, e) => s + e.t1 - e.t0, 0);
-    $('#chInfo').textContent = track ? `Video ${mmss(TL.total)}, ${mmss(at)} of it on photos and videos` : '';
-    const wait = extraWaiting(); $('#chAgain').hidden = !wait; $('#chAgain').textContent = wait ? `↻ Reload “${wait.name}”` : '';
+    $('#chInfo').textContent = track ? tr`Video ${mmss(TL.total)}, ${mmss(at)} of it on photos and videos` : '';
+    const wait = extraWaiting(); $('#chAgain').hidden = !wait; $('#chAgain').textContent = wait ? tr`↻ Reload “${wait.name}”` : '';
     if (!cur && photos.length) return show(groups[0]?.[0] || sort[0] || photos[0]);
     controls(); drawStops(groups); markCur(false);
   }
@@ -6703,7 +6769,7 @@ const ChooseTab = (() => {
     z.scrollTop = y;
     const n = photos.filter(p => !p.bad), done = n.filter(p => !undecided(p)).length;
     $('#chInfo').textContent = track ? tr`${done} of ${n.length} decided` + ` · ` + tr`video ${mmss(TL.total)}` : '';
-    const wait = extraWaiting(); $('#chAgain').hidden = !wait; $('#chAgain').textContent = wait ? `↻ Reload “${wait.name}”` : '';
+    const wait = extraWaiting(); $('#chAgain').hidden = !wait; $('#chAgain').textContent = wait ? tr`↻ Reload “${wait.name}”` : '';
     if (!cur && L.length) return show(L[0]);
     if (!cur) $('#chStage').replaceChildren(), $('#chStage').dataset.key = '';
     controls(); drawStops(photoGroups().groups); markCur(false);
@@ -6727,7 +6793,7 @@ const ChooseTab = (() => {
     if (!same){
       st.dataset.key = p.key;
       const old = vid(); if (old){ old.pause(); old.removeAttribute('src'); old.load(); }
-      if (p.bad) st.replaceChildren(mk('div', { className:'msg', textContent:`Unreadable: ${p.badReason || ''}` }));
+      if (p.bad) st.replaceChildren(mk('div', { className:'msg', textContent:tr`Unreadable: ${p.badReason || ''}` }));
       else {
         p.url = p.url || URL.createObjectURL(p.file);
         if (p.kind === 'video'){
@@ -6797,29 +6863,29 @@ const ChooseTab = (() => {
     box.replaceChildren();
     if (p.bad){ box.append(row(note(p.name))); return; }
     const key = (b, c) => { b.append(mk('kbd', { textContent:c })); return b; }, many = chosen(p).length;
-    const choice = row(key(btn(tr`Keep`, () => decide(p, 'keep'), 'Key G', w === 'keep'), 'G'), key(btn(tr`Strip only`, () => decide(p, 'strip'), 'Key B', w === 'strip'), 'B'),
-                   key(btn(tr`Leave out`, () => decide(p, 'out'), 'Key E', w === 'out'), 'E'), note(many > 1 ? tr`${many} selected: the choice applies to all of them` : `${hour(p)}, ${kmOf(p)}${p.extra ? ` · ${p.extra}` : ''}`));
+    const choice = row(key(btn(tr`Keep`, () => decide(p, 'keep'), tr('Key G'), w === 'keep'), 'G'), key(btn(tr`Strip only`, () => decide(p, 'strip'), tr('Key B'), w === 'strip'), 'B'),
+                   key(btn(tr`Leave out`, () => decide(p, 'out'), tr('Key E'), w === 'out'), 'E'), note(many > 1 ? tr`${many} selected: the choice applies to all of them` : `${hour(p)}, ${kmOf(p)}${p.extra ? ` · ${p.extra}` : ''}`));
     choice.classList.add('choice'); box.append(choice);
-    const cr = cropping ? [btn('Done', () => crop(false), 'Esc', true), note('Pull the corners of the yellow frame, or move it.')]
-                        : [btn(p.crop ? 'Change the crop' : 'Crop', () => crop(true))];
-    if (p.crop) cr.push(btn('Remove the crop', () => { cropping = false; setCrop(p, null); }));
+    const cr = cropping ? [btn(tr('Done'), () => crop(false), tr('Esc'), true), note(tr('Pull the corners of the yellow frame, or move it.'))]
+                        : [btn(p.crop ? tr('Change the crop') : tr('Crop'), () => crop(true))];
+    if (p.crop) cr.push(btn(tr('Remove the crop'), () => { cropping = false; setCrop(p, null); }));
     if (!cropping) cr.push(...position(p));
     if (w !== 'keep'){ box.append(row(...(w === 'strip' ? cr : position(p)))); return; }
-    const cap = mk('input', { type:'text', className:'cap', placeholder:'Caption (otherwise date and km)', value:p.caption || '' });
-    cap.setAttribute('aria-label', 'Caption');
+    const cap = mk('input', { type:'text', className:'cap', placeholder:tr('Caption (otherwise date and km)'), value:p.caption || '' });
+    cap.setAttribute('aria-label', tr('Caption'));
     cap.onchange = () => change([p], () => { p.caption = cap.value.trim() || null; });
     if (p.kind !== 'video'){
       const d = mk('input', { type:'number', min:1, max:60, step:.5, value:mediaDur(p) });
       d.onchange = () => { const v = clamp(+d.value || photoSeconds(), 1, 60); change([p], () => { p.dur = v === photoSeconds() ? null : v; }); };
-      box.append(row(mk('label', {}, 'Duration ', d, ' s'), cap), row(...cr)); return;
+      box.append(row(mk('label', {}, tr('Duration '), d, ' s'), cap), row(...cr)); return;
     }
     if (p.duration){
       const S = effSegs(p);
-      box.append(bar(p), row(btn(tr`Start here`, () => edge('a'), 'Key I'), btn(tr`End here`, () => edge('b'), 'Key O'), btn(tr`✂ Split here`, split, 'Key S'),
-        btn(tr`Add an extract`, addSeg, 'From the picture shown, outside the other extracts'),
-        Object.assign(btn(tr`Remove the extract`, delSeg, 'Key Delete'), { disabled:!isTrimmed(p) }), Object.assign(btn(tr`Whole video`, () => { k = 0; segs(S => { S.length = 0; }); }), { disabled:!isTrimmed(p) }),
-        btn('−', () => step(-.1), '0.1 s back, key ,'), mk('span', { id:'chPos', className:'mu' }), btn('+', () => step(.1), '0.1 s forward, key .')));
-      const line = row(btn(tr`▶ The extract`, () => { const s = effSegs(p)[k]; play(s.a, s.b); }), Object.assign(btn(mont ? tr`■ Stop` : tr`▶ The edit`, playEdit, 'Extracts and transitions, as in the video (key M)'), { id:'chEdit' }));
+      box.append(bar(p), row(btn(tr`Start here`, () => edge('a'), tr('Key I')), btn(tr`End here`, () => edge('b'), tr('Key O')), btn(tr`✂ Split here`, split, tr('Key S')),
+        btn(tr`Add an extract`, addSeg, tr('From the picture shown, outside the other extracts')),
+        Object.assign(btn(tr`Remove the extract`, delSeg, tr('Key Delete')), { disabled:!isTrimmed(p) }), Object.assign(btn(tr`Whole video`, () => { k = 0; segs(S => { S.length = 0; }); }), { disabled:!isTrimmed(p) }),
+        btn('−', () => step(-.1), tr('0.1 s back, key ,')), mk('span', { id:'chPos', className:'mu' }), btn('+', () => step(.1), tr('0.1 s forward, key .'))));
+      const line = row(btn(tr`▶ The extract`, () => { const s = effSegs(p)[k]; play(s.a, s.b); }), Object.assign(btn(mont ? tr`■ Stop` : tr`▶ The edit`, playEdit, tr('Extracts and transitions, as in the video (key M)')), { id:'chEdit' }));
       S.forEach((g, i) => {
         if (i){
           const sel = mk('select', { title:tr`Transition between extracts ${i} and ${i+1}` });
@@ -6844,14 +6910,14 @@ const ChooseTab = (() => {
 
   /* where it is: on the map, by the other pass, by its GPS, by the time */
   function position(p){
-    if (p.proposal) return [btn('✓ Accept this place', () => acceptProposals([p])), btn('✗ Reject', () => rejectProposals([p])), mk('span', { className:'mu', textContent:p.proposal.detail || '' })];
+    if (p.proposal) return [btn(tr('✓ Accept this place'), () => acceptProposals([p])), btn(tr('✗ Reject'), () => rejectProposals([p])), mk('span', { className:'mu', textContent:p.proposal.detail || '' })];
     const on = clickMode?.photo === p, info = passInfo(p), L = [];
-    L.push(btn(on ? 'Cancel' : p.lat == null ? '📍 Place on the map' : '📍 Move on the map', () => setClickMode(on ? null : { type:'photo', photo:p }), 'Then click the map. You can also drag its card or its circle.', on));
-    L.push(btn('⏱ Place while watching', () => { setTab('video'); pickMedia(p); toast(`Play the video, then press P when the marker reaches the spot of “${p.name}”.`); }, 'In the Preview tab: key P places it where the marker is, then moves on to the next one'));
-    if (p.est) L.push(btn('✓ Confirm the place', () => placePhoto(p, p.lon, p.lat), `Position estimated ${p.est}`));
-    if (info) L.push(btn('⇄ Other pass', () => swapPass(p), `The track passes here several times. Now km ${fmt(U.dist(info.l.d).v, 1)}, other: ${info.others.join(', ')}`));
-    if (p.manual && p.exifGeo) L.push(btn('⌖ Back to its GPS', () => useGps([p])));
-    if (photoLink(p)) L.push(btn('▸ In the video', () => { setTab('video'); gotoMedia(p); }, 'Go to this moment in the Preview tab'));
+    L.push(btn(on ? tr('Cancel') : p.lat == null ? tr('📍 Place on the map') : tr('📍 Move on the map'), () => setClickMode(on ? null : { type:'photo', photo:p }), tr('Then click the map. You can also drag its card or its circle.'), on));
+    L.push(btn(tr('⏱ Place while watching'), () => { setTab('video'); pickMedia(p); toast(tr`Play the video, then press P when the marker reaches the spot of “${p.name}”.`); }, tr('In the Preview tab: key P places it where the marker is, then moves on to the next one')));
+    if (p.est) L.push(btn(tr('✓ Confirm the place'), () => placePhoto(p, p.lon, p.lat), tr`Position estimated ${p.est}`));
+    if (info) L.push(btn(tr('⇄ Other pass'), () => swapPass(p), tr`The track passes here several times. Now km ${fmt(U.dist(info.l.d).v, 1)}, other: ${info.others.join(', ')}`));
+    if (p.manual && p.exifGeo) L.push(btn(tr('⌖ Back to its GPS'), () => useGps([p])));
+    if (photoLink(p)) L.push(btn(tr('▸ In the video'), () => { setTab('video'); gotoMedia(p); }, tr('Go to this moment in the Preview tab')));
     return L;
   }
 
@@ -6867,15 +6933,15 @@ const ChooseTab = (() => {
     const t = here(); if (hover) hover.back = t;
     segs(S => {
       const s = S[k], lo = k ? S[k-1].b : 0, hi = S[k+1] ? S[k+1].a : cur.duration;
-      if (side === 'a'){ if (t > s.b - CLIP_MIN) return 'The start has to come before the end.'; s.a = Math.max(lo, t); }
-      else { if (t < s.a + CLIP_MIN) return 'The end has to come after the start.'; s.b = Math.min(hi, t); }
+      if (side === 'a'){ if (t > s.b - CLIP_MIN) return tr('The start has to come before the end.'); s.a = Math.max(lo, t); }
+      else { if (t < s.a + CLIP_MIN) return tr('The end has to come after the start.'); s.b = Math.min(hi, t); }
     });
   }
   const addSeg = () => segs(S => {
     const t = here(), D = cur.duration;
-    if (segAt(S, t) >= 0) return 'This picture is already in an extract: shorten it first, or go further in the video.';
+    if (segAt(S, t) >= 0) return tr('This picture is already in an extract: shorten it first, or go further in the video.');
     const n = S.find(g => g.a > t), b = Math.min(t + 3, n ? n.a : D);
-    if (b - t < CLIP_MIN) return 'Not enough room here for an extract.';
+    if (b - t < CLIP_MIN) return tr('Not enough room here for an extract.');
     S.push({ a:t, b, tr:'fade' }); S.sort((x, y) => x.a - y.a); k = S.findIndex(g => g.a === t);
   });
   const delSeg = () => { if (cur && isTrimmed(cur)) segs(S => { S.splice(k, 1); if (S[k] && S[k].tr === 'cut') S[k].tr = 'fade'; k = Math.max(0, k - (S[k] ? 0 : 1)); }); };
@@ -6917,7 +6983,7 @@ const ChooseTab = (() => {
     if (p.strip) requestAnimationFrame(() => { const b = $('#chBar'); if (b && cur === p) b.style.backgroundImage = `url(${p.strip})`; });
     else clipStrip(p, () => { const b = $('#chBar'); if (b && cur === p) b.style.backgroundImage = `url(${p.strip})`; });
     const D = p.duration, S = effSegs(p), pc = t => 100*t/D + '%'; k = clamp(k, 0, S.length - 1);
-    const B = mk('div', { id:'chBar', title:'Move the mouse to see and hear, click to stay there' }, mk('canvas', { id:'chWave' }));
+    const B = mk('div', { id:'chBar', title:tr('Move the mouse to see and hear, click to stay there') }, mk('canvas', { id:'chWave' }));
     const at = ev => { const r = B.getBoundingClientRect(); return clamp((ev.clientX - r.left)/r.width, 0, 1)*D; };
     S.forEach((s, i) => {
       const e = mk('div', { className:'ex' + (i === k ? ' on' : '') }, mk('i'), mk('i'));
@@ -6985,7 +7051,7 @@ const ChooseTab = (() => {
     stopMarks.forEach(m => m.remove()); stopMarks = [];
     if (!editing || !track) return;
     for (const s of withPlaces(groups).stops){
-      const el = mk('div', { className:'stop-marker' + (s.g.includes(cur) ? ' sel' : ''), textContent:s.n, title:[`Stop ${s.n}`, ...s.names, `km ${fmt(U.dist(s.d).v, 1)}`].join(', ') });
+      const el = mk('div', { className:'stop-marker' + (s.g.includes(cur) ? ' sel' : ''), textContent:s.n, title:[tr`Stop ${s.n}`, ...s.names, `km ${fmt(U.dist(s.d).v, 1)}`].join(', ') });
       el.addEventListener('click', ev => { ev.stopPropagation(); show(s.g[0]); });
       const m = new maplibregl.Marker({ element:el }).setLngLat([s.at.lon, s.at.lat]).addTo(map); m._at = s.at; stopMarks.push(m);
     }
@@ -7011,7 +7077,7 @@ const ChooseTab = (() => {
     for (const m of photoMarkers) m.getElement().classList.toggle('cur', m._photo === cur);
     const q = pan && cur && photoPos(cur); if (q && !map.getBounds().contains([q.lon, q.lat])) mapWhole = false, map.easeTo({ center:[q.lon, q.lat], duration:400 });
   }
-  function bigMap(on){ $('#chSide').classList.toggle('big', on); $('#chBig').textContent = on ? '⤡ Smaller map' : '⤢ Larger map'; if (!on) frame(); }
+  function bigMap(on){ $('#chSide').classList.toggle('big', on); $('#chBig').textContent = on ? tr('⤡ Smaller map') : tr('⤢ Larger map'); if (!on) frame(); }
   /* Placing something: the map takes the room of the picture until it is done. */
   function mapFor(m){
     const big = $('#chSide').classList.contains('big');
@@ -7101,7 +7167,7 @@ async function pickedFiles(e){
     s.wait = await s.handle.queryPermission({ mode:'read' }).catch(() => 'denied') !== 'granted';
     if (s.wait){
       const n = (e.savedMedia || []).filter(m => m.extra === s.name && (m.include || m.reel)).length;
-      if (n) toast(`${n} chosen file(s) of “${s.name}” are missing from the video until you click ↻ in 📷 Photos & videos.`, true);
+      if (n) toast(tr`${n} chosen file(s) of “${s.name}” are missing from the video until you click ↻ in 📷 Photos & videos.`, true);
       continue;
     }
     const files = [];
@@ -7117,7 +7183,7 @@ async function servedFiles(e){
   if (!r || !r.ok || !/json/.test(r.headers.get('Content-Type') || '')) return;
   for (const s of await r.json()){
     if (e.extraDone.has(s.name)) continue;
-    if (!s.found){ toast(`The folder “${s.name}” of other-photos.txt was not found.`, true); continue; }
+    if (!s.found){ toast(tr`The folder “${s.name}” of other-photos.txt was not found.`, true); continue; }
     const day = s.files.filter(f => f.path.split('/').slice(0, -1).some(d => trackMatchesName(e, d))), files = [];
     let i = 0, lost = 0;
     await Promise.all([0, 1, 2, 3].map(async () => {
@@ -7130,7 +7196,7 @@ async function servedFiles(e){
       }
     }));
     if (files.length) await loadPhotos(files, e, true, s.name);
-    if (lost) toast(`${lost} file(s) of “${s.name}” could not be read.`, true); else e.extraDone.add(s.name);
+    if (lost) toast(tr`${lost} file(s) of “${s.name}” could not be read.`, true); else e.extraDone.add(s.name);
   }
 }
 function loadExtras(e = activeEntry()){
@@ -7139,15 +7205,15 @@ function loadExtras(e = activeEntry()){
     e.extraDone = e.extraDone || new Set();
     ChooseTab.render();
     try { await servedFiles(e); await pickedFiles(e); }
-    catch(err){ toast('Other photos not read: ' + err.message, true); }
+    catch(err){ toast(tr('Other photos not read: ') + err.message, true); }
     e.extraJob = null;
     ChooseTab.render();
   })();
 }
 async function addSource(){
-  const e = activeEntry(); if (!e){ toast('Select a track first.', true); return; }
+  const e = activeEntry(); if (!e){ toast(tr('Select a track first.'), true); return; }
   let dir; try { dir = await showDirectoryPicker({ id:'gpxcine-source', mode:'read' }); }
-  catch(err){ if (err.name !== 'AbortError') toast('Folder not accessible: ' + err.message, true); return; }
+  catch(err){ if (err.name !== 'AbortError') toast(tr('Folder not accessible: ') + err.message, true); return; }
   await readSources();
   const old = sources.find(s => s.name === dir.name);
   if (old){ old.handle = dir; old.wait = false; if (e.extraDone) e.extraDone.delete(dir.name); }
@@ -7156,7 +7222,7 @@ async function addSource(){
   await e.extraJob;
   const n = e.media.length; await loadExtras(e);
   const got = e.media.length - n;
-  toast(got ? `${got} file(s) of “${dir.name}” to sort for this day` : `No new photo in “${dir.name}” for this day: its subfolders must bear the date, like 20260814.`, !got);
+  toast(got ? tr`${got} file(s) of “${dir.name}” to sort for this day` : tr`No new photo in “${dir.name}” for this day: its subfolders must bear the date, like 20260814.`, !got);
 }
 async function allowSources(){
   for (const s of sources) if (s.wait) s.wait = await s.handle.requestPermission({ mode:'read' }).catch(() => 'denied') !== 'granted';
@@ -7197,7 +7263,7 @@ function swapPass(p){
   const info = passInfo(p); if (!info) return;
   p.passD = info.ps[(info.i + 1) % info.ps.length].d;
   writePhotoMemo([p]); refreshPhotos();
-  toast(`“${p.name}”: pass at km ${fmt(U.dist(p.passD).v, 1)}`);
+  toast(tr`“${p.name}”: pass at km ${fmt(U.dist(p.passD).v, 1)}`);
 }
 /* ---- spheres on the interactive map ---- */
 let photoMarkers = [];
@@ -7209,8 +7275,8 @@ function refreshPhotoMarkers(){
     if (!pos) continue;
     const l = photoLink(p);
     const el = document.createElement('div');
-    el.className = 'photo-marker' + (p.proposal || p.est ? ' prop' : p.manual ? ' man' : '') + (p.proposal || (l && l.near) ? '' : ' out') + (p.kind === 'video' ? ' vid' : '') + (photoIncluded(p) || p.proposal ? '' : ' dim') + (ChooseTab.is(p) ? ' cur' : '');
-    el.title = p.name + (p.proposal ? ' (suggested)' : p.est ? ' (estimated from time)' : '') + ' — drag to move it';
+    el.className = 'photo-marker' + (p.proposal || p.est ? ' prop' : p.manual ? ' man' : '') + (p.proposal || (l && l.near) ? '' : tr(' out')) + (p.kind === 'video' ? ' vid' : '') + (photoIncluded(p) || p.proposal ? '' : ' dim') + (ChooseTab.is(p) ? ' cur' : '');
+    el.title = p.name + (p.proposal ? tr(' (suggested)') : p.est ? tr(' (estimated from time)') : '') + tr(' — drag to move it');
     let moved = false;
     el.addEventListener('click', ev => {
       ev.stopPropagation();
@@ -7224,7 +7290,7 @@ function refreshPhotoMarkers(){
       const ll = mk.getLngLat();
       placePhoto(p, ll.lng, ll.lat, true);           // the strip and the markers are rebuilt
       const l = photoLink(p);
-      toast(`“${p.name}” moved${l ? (l.near ? ` · km ${fmt(U.dist(l.d).v, 1)}` : ` · off track, ${fmt(U.dist(l.off).v, 1)} ${U.dist(0).u} away`) : ''}`);
+      toast(tr`“${p.name}” moved${l ? (l.near ? tr` · km ${fmt(U.dist(l.d).v, 1)}` : tr` · off track, ${fmt(U.dist(l.off).v, 1)} ${U.dist(0).u} away`) : ''}`);
     });
     photoMarkers.push(mk);
   }
@@ -7238,7 +7304,7 @@ let cancelFlag=false;
 const loadLib = (file, npm, sum) => loadScript('lib/' + file).catch(() => loadScript('https://cdn.jsdelivr.net/npm/' + npm, sum));
 function loadScript(src, sum){
   return new Promise((res,rej)=>{
-    const s=document.createElement('script'); if (sum){ s.integrity=sum; s.crossOrigin='anonymous'; } s.src=src; s.onload=res; s.onerror=()=>rej(new Error('Failed to load: '+src));
+    const s=document.createElement('script'); if (sum){ s.integrity=sum; s.crossOrigin='anonymous'; } s.src=src; s.onload=res; s.onerror=()=>rej(new Error(tr('Failed to load: ')+src));
     document.head.appendChild(s);
   });
 }
@@ -7246,7 +7312,7 @@ function setExportUI(on, pct, label){
   if (on){ const d = document.querySelector('.pan[data-pan="export"]'); if (d && !d.open) d.open = true; }   // progress must stay visible
   $('#export').disabled=on; $('#cancelExport').style.display=on?'':'none';
   $('#expBar').style.width=(pct||0)+'%';
-  $('#expHint').textContent = label || 'Frame-by-frame rendering: each tile is awaited before capture. Export continues if you switch windows.';
+  $('#expHint').textContent = label || tr('Frame-by-frame rendering: each tile is awaited before capture. Export continues if you switch windows.');
   $$('#panel input:not(#expDays input),#panel select,#notesPanel input,#notesPanel select,#chOpts input,#trackSel').forEach(el=>el.disabled=on);
   $('#cancelExport').disabled=false;
   $('#play').disabled=on; $('#scrub').disabled=on; $('#rewind').disabled=on; $('#prefetch').disabled=on;
@@ -7282,7 +7348,7 @@ async function filmSink(file, name){
   }
   const out = await file.createWritable();
   let chain = Promise.resolve(), waiting = 0, err = null;
-  const check = () => { if (err) throw new Error(err.name === 'QuotaExceededError' ? 'the disk is full.' : `the file could not be written (${err.message || err.name}).`); };
+  const check = () => { if (err) throw new Error(err.name === 'QuotaExceededError' ? tr('the disk is full.') : tr`the file could not be written (${err.message || err.name}).`); };
   const target = new Mp4Muxer.StreamTarget({ chunked:true, chunkSize:4*2**20, onData:(data, position) => {
     waiting += data.byteLength;
     chain = chain.then(() => err ? null : out.write({ type:'write', position, data })).catch(e => { err = err || e; }).then(() => { waiting -= data.byteLength; });
@@ -7319,7 +7385,7 @@ async function exportSize(k){
 /* Exports the active track. file: handle of the MP4 to write (asked for when
    missing). Returns 'done', 'canceled' or 'failed'. */
 async function exportVideo({ file } = {}){
-  if (!track) { toast('Load a GPX track.', true); return 'failed'; }
+  if (!track) { toast(tr('Load a GPX track.'), true); return 'failed'; }
   if (exporting) return 'failed';
   setTab('export');                                    // its progress and its Cancel button
   setPlaying(false);
@@ -7327,7 +7393,7 @@ async function exportVideo({ file } = {}){
   const fps=+$('#fps').value, k = +$('#outSize').value === 2 ? 2 : 1, bitrate=(+$('#bitrate').value)*1e6*(k > 1 ? 2.5 : 1);
   const frames=Math.round(TL.total*fps), name = `${slug()}-${W*k}x${H*k}.mp4`;
   let letGo = () => {}, sink = null, encoder = null, aenc = null, done = false;
-  const canceled = () => { toast('Export canceled.'); return 'canceled'; };
+  const canceled = () => { toast(tr('Export canceled.')); return 'canceled'; };
 
   try {
     if (!('VideoEncoder' in window)) { await exportRealtime(fps, bitrate, frames); return cancelFlag ? 'canceled' : 'done'; }
@@ -7339,28 +7405,28 @@ async function exportVideo({ file } = {}){
       const cfg={codec:c, width:W*k, height:H*k, bitrate, framerate:fps, latencyMode:'quality', avc:{format:'avc'}};
       try { if ((await VideoEncoder.isConfigSupported(cfg)).supported){ codec=c; break; } } catch(e){}
     }
-    if (!codec && k > 1) throw new Error('this browser cannot make 4K videos. Choose 1080p.');
-    if (!codec) { toast('H.264 not supported here — falling back to WebM capture.', true); await exportRealtime(fps,bitrate,frames); return cancelFlag ? 'canceled' : 'done'; }
+    if (!codec && k > 1) throw new Error(tr('this browser cannot make 4K videos. Choose 1080p.'));
+    if (!codec) { toast(tr('H.264 not supported here — falling back to WebM capture.'), true); await exportRealtime(fps,bitrate,frames); return cancelFlag ? 'canceled' : 'done'; }
     if (file === undefined) file = await askFilmFile(name);       // right after the click: the browser requires it
     if (file === false) return canceled();
     letGo = await Exp.hold();
     if (!window.Mp4Muxer) await loadLib('mp4-muxer.js', 'mp4-muxer@5.2.1/build/mp4-muxer.js', 'sha384-wr0AQH9RBAKio/g7bHM5245MBCU5B/b0Y9u42cTxRYQQJXKEijZvWEJKL9JG26hs');
     closePhotos(photos); still.ok = false; still.sig = '';
     await exportSize(k);
-    if (track.camHJob){ setExportUI(true, 0, 'Reading the terrain…'); await Promise.race([track.camHJob, delay(60000)]); }
+    if (track.camHJob){ setExportUI(true, 0, tr('Reading the terrain…')); await Promise.race([track.camHJob, delay(60000)]); }
 
     if ($('#prefetchExport').checked){
       await prefetchTiles((p, total, got) => setExportUI(true, (0.3*p + 0.7*(total ? got/total : 0))*100,
-        `Preloading tiles · ${fmt(got,0)} / ${fmt(total,0)}`));
+        tr`Preloading tiles · ${fmt(got,0)} / ${fmt(total,0)}`));
       if (cancelFlag) return canceled();
     }
     if ($('#showMinimap').checked && !mini){
-      setExportUI(true, 0, 'Preparing the minimap…');
+      setExportUI(true, 0, tr('Preparing the minimap…'));
       await buildMinimap();
     }
     const clips = [...new Set(photoPlan.map(e => e.photo).filter(p => p.kind === 'video'))];
     for (let i=0; i<clips.length && !cancelFlag; i++){
-      setExportUI(true, i/clips.length*100, `Preparing videos · ${i+1} / ${clips.length}`);
+      setExportUI(true, i/clips.length*100, tr`Preparing videos · ${i+1} / ${clips.length}`);
       await photoBitmap(clips[i]);
     }
     if (cancelFlag) return canceled();
@@ -7368,7 +7434,7 @@ async function exportVideo({ file } = {}){
       // the strip's layout comes from the photos' aspect ratios: settle them
       // all now, so it cannot shift between two frames
       await reelMeasure((i, n) => {
-        setExportUI(true, i/n*100, `Measuring the carousel photos · ${i+1} / ${n}`);
+        setExportUI(true, i/n*100, tr`Measuring the carousel photos · ${i+1} / ${n}`);
         return !cancelFlag;
       });
       if (cancelFlag) return canceled();
@@ -7376,13 +7442,13 @@ async function exportVideo({ file } = {}){
     // soundtrack: mixed first, encoded along with the frames (AAC, or Opus)
     let sound = null, acodec = null;
     if (hasSound()){
-      setExportUI(true, 0, 'Mixing the soundtrack…');
+      setExportUI(true, 0, tr('Mixing the soundtrack…'));
       acodec = await audioCodecFor(48000);
-      if (!acodec) toast('This browser cannot encode audio: the MP4 will be silent.', true);
+      if (!acodec) toast(tr('This browser cannot encode audio: the MP4 will be silent.'), true);
       else sound = await renderSoundtrack(48000);
       if (cancelFlag) return canceled();
     }
-    setExportUI(true, 0, 'Preparing the render…');
+    setExportUI(true, 0, tr('Preparing the render…'));
     if (document.fonts) await Promise.all(['500 40px Caveat', '700 40px Caveat'].map(ff => document.fonts.load(ff))).catch(() => {});
     sink = await filmSink(file, name);
     const muxer = new Mp4Muxer.Muxer({
@@ -7407,7 +7473,7 @@ async function exportVideo({ file } = {}){
     const t0 = performance.now();
     for (let i=0;i<frames;i++){
       if (cancelFlag || encError) break;
-      if (Exp.lost) throw new Error('the graphics card was reset. Start the export again.');
+      if (Exp.lost) throw new Error(tr('the graphics card was reset. Start the export again.'));
       curT = i/fps;
       if (feedSound) feedSound(curT + 1);
       await renderFrame(curT, true);
@@ -7424,23 +7490,23 @@ async function exportVideo({ file } = {}){
       await sink.flush();
       const pct=Exp.pct=(i+1)/frames*100, el=(performance.now()-t0)/1000;
       const eta = el/(i+1)*(frames-i-1);
-      setExportUI(true, pct, `Frame ${i+1}/${frames} · ${pct.toFixed(0)}% · ~${mmss(eta)} left`);
+      setExportUI(true, pct, tr`Frame ${i+1}/${frames} · ${pct.toFixed(0)}% · ~${mmss(eta)} left`);
       await uiYield();
     }
     if (encError) throw encError;
     pauseAllVideos();
     if (cancelFlag) return canceled();
 
-    setExportUI(true, 100, 'Finalizing the MP4 file…');
+    setExportUI(true, 100, tr('Finalizing the MP4 file…'));
     await encoder.flush();
     if (feedSound){ feedSound(Infinity); await aenc.flush(); }
     if (encError) throw encError;
     muxer.finalize();
     await sink.close(); done = true;
-    const holes = Exp.report(); toast(holes ? `MP4 exported, but ${holes}` : 'MP4 exported ✔', !!holes);
+    const holes = Exp.report(); toast(holes ? tr`MP4 exported, but ${holes}` : tr('MP4 exported ✔'), !!holes);
     return 'done';
   } catch(err){
-    console.error(err); toast('Export interrupted: '+(err.message||err), true);
+    console.error(err); toast(tr('Export interrupted: ')+(err.message||err), true);
     return 'failed';
   } finally {
     for (const e of [encoder, aenc]) try { if (e && e.state !== 'closed') e.close(); } catch(x){}
@@ -7503,10 +7569,10 @@ async function runPrefetch(){
   const t0 = performance.now();
   try {
     const r = await prefetchTiles((p, total, got) =>
-      setExportUI(true, (0.3*p + 0.7*(total ? got/total : 0))*100, `Preloading · ${fmt(got,0)} / ${fmt(total,0)} tiles`));
+      setExportUI(true, (0.3*p + 0.7*(total ? got/total : 0))*100, tr`Preloading · ${fmt(got,0)} / ${fmt(total,0)} tiles`));
     if ($('#showMinimap').checked && !mini) await buildMinimap();
-    toast(cancelFlag ? 'Preloading interrupted.'
-                     : `${fmt(r.tiles,0)} tiles ready in ${Math.round((performance.now()-t0)/1000)} s`);
+    toast(cancelFlag ? tr('Preloading interrupted.')
+                     : tr`${fmt(r.tiles,0)} tiles ready in ${Math.round((performance.now()-t0)/1000)} s`);
   } finally {
     exporting = false; setExportUI(false, 0); updateCacheInfo(); renderPreview(); refreshPreviewSoon();
   }
@@ -7514,24 +7580,24 @@ async function runPrefetch(){
 function updateCacheInfo(){
   const el = $('#cacheInfo'); if (!el) return;
   el.textContent = tileStore.size
-    ? `Tile cache: ${fmt(tileStore.size,0)} tiles · ${fmt(tileBytes/1048576,0)} MB` +
-      (tileActive || tileQueue.length ? ` · ${tileActive + tileQueue.length} in progress` : '')
-    : 'Tile cache: empty';
+    ? tr`Tile cache: ${fmt(tileStore.size,0)} tiles · ${fmt(tileBytes/1048576,0)} MB` +
+      (tileActive || tileQueue.length ? tr` · ${tileActive + tileQueue.length} in progress` : '')
+    : tr('Tile cache: empty');
 }
 
 /* Real-time fallback (browsers without WebCodecs) */
 async function exportRealtime(fps, bitrate, frames){
   const mimes=['video/mp4;codecs=avc1.640028','video/mp4','video/webm;codecs=vp9','video/webm'];
   const mime = mimes.find(m=>window.MediaRecorder && MediaRecorder.isTypeSupported(m));
-  if (!mime){ toast('No video encoder available in this browser.', true); return; }
+  if (!mime){ toast(tr('No video encoder available in this browser.'), true); return; }
   if (reel()){
     // nothing can be awaited once a live capture is running: settle the
     // strip's layout and warm its first thumbnails beforehand
-    await reelMeasure((i, n) => { setExportUI(true, i/n*100, `Measuring the carousel photos · ${i+1} / ${n}`); return !cancelFlag; });
-    if (cancelFlag){ toast('Export canceled.'); return; }
+    await reelMeasure((i, n) => { setExportUI(true, i/n*100, tr`Measuring the carousel photos · ${i+1} / ${n}`); return !cancelFlag; });
+    if (cancelFlag){ toast(tr('Export canceled.')); return; }
     const w = reelPrefetch(0); if (w) await w;
   }
-  setExportUI(true, 0, 'Real-time capture (don’t switch tabs)…');
+  setExportUI(true, 0, tr('Real-time capture (don’t switch tabs)…'));
   const stream = view.captureStream(fps);
   // soundtrack: played live into the recording
   let actx = null, adest = null;
@@ -7554,7 +7620,7 @@ async function exportRealtime(fps, bitrate, frames){
       curT = Math.min(TL.total, el);
       renderPreview();
       reelPrefetch(Math.min(TL.total, curT + 2.5));     // keep the strip a couple of seconds ahead
-      setExportUI(true, curT/TL.total*100, `Capturing ${mmss(curT)} / ${mmss(TL.total)}`);
+      setExportUI(true, curT/TL.total*100, tr`Capturing ${mmss(curT)} / ${mmss(TL.total)}`);
       if (cancelFlag || curT>=TL.total) return res();
       requestAnimationFrame(loop);
     };
@@ -7562,10 +7628,10 @@ async function exportRealtime(fps, bitrate, frames){
   });
   for (const nd of anodes) try { nd.stop(); } catch(e){}
   rec.stop(); await done;
-  if (cancelFlag){ toast('Export canceled.'); return; }
+  if (cancelFlag){ toast(tr('Export canceled.')); return; }
   const ext = mime.startsWith('video/mp4') ? 'mp4' : 'webm';
   download(new Blob(chunks,{type:mime}), `${slug()}-${W}x${H}.${ext}`);
-  toast(ext==='mp4' ? 'MP4 exported ✔' : 'WebM exported (MP4 unavailable in this browser).');
+  toast(ext==='mp4' ? tr('MP4 exported ✔') : tr('WebM exported (MP4 unavailable in this browser).'));
 }
 </script>
 
@@ -7584,7 +7650,7 @@ async function exportRealtime(fps, bitrate, frames){
   const seen = e => {
     if (!e || e.name === 'AbortError' || e.name === 'NotAllowedError' || Date.now() - last < 10000) return;
     if (/maplibre/.test(e.stack || '')) return;            // a frame drawn while the map changes style: the next one is right
-    last = Date.now(); toast(`Unexpected problem: ${String(e.message || e).slice(0, 140)}. If something looks wrong, save the project and reload the page.`, true);
+    last = Date.now(); toast(tr`Unexpected problem: ${String(e.message || e).slice(0, 140)}. If something looks wrong, save the project and reload the page.`, true);
   };
   addEventListener('error', e => seen(e.error));
   addEventListener('unhandledrejection', e => seen(e.reason)); }
@@ -7616,7 +7682,7 @@ const Keep = (() => {
   const dirty = () => !off && tracks.length > 0 && sigNow() !== cleanSig;
   const key = () => DRAFT + (projectDir ? projectDir.name + '/' + projectFilePath : '');
   const show = d => { const b = $('#saveProject'); if (b) b.classList.toggle('dirty', d); };
-  const when = iso => new Date(iso).toLocaleString([], { day:'numeric', month:'long', hour:'2-digit', minute:'2-digit' });
+  const when = iso => new Date(iso).toLocaleString(uiLocale(), { day:'numeric', month:'long', hour:'2-digit', minute:'2-digit' });
 
   /* ---- messages that stay until answered ---- */
   function bar(text, buttons, err){
@@ -7636,7 +7702,7 @@ const Keep = (() => {
     }));
     const ok = data.tracks.every(t => kept.has(t.gpx.ref)) && await idb.set(k, { at:data.savedAt, base, dir:projectDir, data }) != null;
     if (ok){ lastSig = sig; told = false; }
-    else if (!told){ told = true; bar('The automatic safety copy could not be written (browser storage full?). Click 💾 Save often.', [['OK']], true); }
+    else if (!told){ told = true; bar(tr('The automatic safety copy could not be written (browser storage full?). Click 💾 Save often.'), [['OK']], true); }
   }
   /* A copy of the current state if it changed; waits for the one in progress. */
   async function flush(){
@@ -7682,20 +7748,20 @@ const Keep = (() => {
     loading = false; if (off) return;
     if (restored){
       const d = restored; restored = null; cleanSig = null; lastSig = sigNow(); show(true);
-      bar(`Your changes of ${when(d.at)}, not saved in the project file, have been put back.`, [['💾 Save', saveProjectFlow],
-        ['Go back to the saved file', async () => { if (!confirm(`Lose the changes of ${when(d.at)} that are not in the project file?`)) return loadedAgain(d); await reopen(); }], ['OK']]);
+      bar(tr`Your changes of ${when(d.at)}, not saved in the project file, have been put back.`, [[tr('💾 Save'), saveProjectFlow],
+        [tr('Go back to the saved file'), async () => { if (!confirm(tr`Lose the changes of ${when(d.at)} that are not in the project file?`)) return loadedAgain(d); await reopen(); }], ['OK']]);
     } else {
       clean();
       if (offered){ const { d, k } = offered; offered = null;
-        bar(`Changes of ${when(d.at)} were never saved, but the project file has changed since. Which version do you want?`, [
-          ['The project file', () => drop(k + OTHER)],
-          ['The unsaved changes', async () => { const w = await whole(d); if (!w){ toast('This safety copy is incomplete.', true); return; }
+        bar(tr`Changes of ${when(d.at)} were never saved, but the project file has changed since. Which version do you want?`, [
+          [tr('The project file'), () => drop(k + OTHER)],
+          [tr('The unsaved changes'), async () => { const w = await whole(d); if (!w){ toast(tr('This safety copy is incomplete.'), true); return; }
             const dir = projectDir, h = projectFileHandle, p = projectFilePath;
             if (!await mayReplace()) return;
             openProject(w, true); projectDir = dir; projectFileHandle = h; projectFilePath = p; projectBase = dir.name;
             const ds = await listDirs(dir, 3); await autoLoadMedia(); await autoLoadMusic(ds); await autoLoadVoice(ds); await autoLoadPassages();
             cleanSig = null; lastSig = null; await flush(); await drop(k + OTHER); updateProjectInfo(); loadExtras();
-            toast('Unsaved changes put back: check them, then click 💾 Save.'); }]]); }
+            toast(tr('Unsaved changes put back: check them, then click 💾 Save.')); }]]); }
       else loose();
     }
   }
@@ -7712,9 +7778,9 @@ const Keep = (() => {
   }
   function failed(e){
     if (off) return;
-    const why = e.name === 'QuotaExceededError' ? 'the disk is full' : e.name === 'NotFoundError' ? 'the folder or the file was moved or renamed' : e.message || e.name;
-    bar(`The project was NOT saved: ${why}. Your changes are kept in this browser for now.`, [['Try again', saveProjectFlow],
-      ['⤓ Download a copy', () => download(new Blob([JSON.stringify(buildProjectData(), null, 1)], { type:'application/json' }), `${projectSlug()}.gpxcine.json`)], ['Close']], true);
+    const why = e.name === 'QuotaExceededError' ? tr('the disk is full') : e.name === 'NotFoundError' ? tr('the folder or the file was moved or renamed') : e.message || e.name;
+    bar(tr`The project was NOT saved: ${why}. Your changes are kept in this browser for now.`, [[tr('Try again'), saveProjectFlow],
+      [tr('⤓ Download a copy'), () => download(new Blob([JSON.stringify(buildProjectData(), null, 1)], { type:'application/json' }), `${projectSlug()}.gpxcine.json`)], [tr('Close')]], true);
     flush();
   }
   /* Before writing: is the file still the one opened here? Its previous version
@@ -7725,7 +7791,7 @@ const Keep = (() => {
     try { f = await (projectFileHandle || await projectDir.getFileHandle(path)).getFile(); } catch(e){ if (e.name !== 'NotFoundError') throw e; }
     if (!f) return true;
     const other = f.lastModified !== mtime;
-    if (other && !confirm(`“${path}” has been changed since it was opened here, probably in another window. Replace it with this version? The other one will be kept as “${path}.bak”.`)) return false;
+    if (other && !confirm(tr`“${path}” has been changed since it was opened here, probably in another window. Replace it with this version? The other one will be kept as “${path}.bak”.`)) return false;
     try {
       const parts = path.split('/'), dir = await dirAtPath(projectDir, parts.slice(0, -1).join('/')), w = await (await dir.getFileHandle(parts.at(-1) + '.bak', { create:true })).createWritable();
       try { await w.write(f); await w.close(); } catch(e){ if (w.abort) await w.abort().catch(() => {}); throw e; }
@@ -7738,15 +7804,15 @@ const Keep = (() => {
     let d = await idb.get(DRAFT);
     if (d){ if (await idb.set(DRAFT + OTHER, d) != null) await idb.del(DRAFT); } else d = await idb.get(DRAFT + OTHER);
     const w = d && await whole(d); if (!w || !$('#keepBar').hidden) return;
-    bar(`Work of ${when(d.at)} was never saved in a folder.`, [
-      ['Open it', async () => { if (!await mayReplace()) return; openProject(w); opened(null, null); cleanSig = null; show(true); await flush(); await drop(DRAFT + OTHER); }],
-      ['Delete it', () => { if (confirm('Delete this work for good?')) drop(DRAFT + OTHER); }], ['Later', () => { later = true; }]]);
+    bar(tr`Work of ${when(d.at)} was never saved in a folder.`, [
+      [tr('Open it'), async () => { if (!await mayReplace()) return; openProject(w); opened(null, null); cleanSig = null; show(true); await flush(); await drop(DRAFT + OTHER); }],
+      [tr('Delete it'), () => { if (confirm(tr('Delete this work for good?'))) drop(DRAFT + OTHER); }], [tr('Later'), () => { later = true; }]]);
   }
   /* Before another project takes the place of this one. */
   async function mayReplace(){
     if (!dirty()) return true;
     await flush();
-    return confirm('This project has changes that are not saved in its file. Open anyway? They stay in this browser and come back when you open this project again.');
+    return confirm(tr('This project has changes that are not saved in its file. Open anyway? They stay in this browser and come back when you open this project again.'));
   }
   function leaving(e){ if (exporting && !off || dirty()){ flush(); e.preventDefault(); e.returnValue = ''; } }
 
@@ -7854,7 +7920,7 @@ async function decodeClipSound(p){
   if (p.snd && p.snd.key === key) return false;
   const snd = { key, parts:[] };
   try {
-    if (p.file.size > CLIP_SOUND_MAX) throw new Error('file too big');
+    if (p.file.size > CLIP_SOUND_MAX) throw new Error(tr('file too big'));
     const all = await new OfflineAudioContext(2, 1, 48000).decodeAudioData(await p.file.arrayBuffer());
     for (const s of clipPlan(p).segs){                 // only the extracts are kept
       const a = Math.round(s.a*48000), n = Math.min(Math.round(s.len*48000), all.length - a);
@@ -8423,16 +8489,16 @@ async function loadMusic(e, files, dir, rel, keep){
 }
 async function pickMusicFolder(){
   const e = activeEntry();
-  if (!e){ toast('Load a GPX track first.', true); return; }
+  if (!e){ toast(tr('Load a GPX track first.'), true); return; }
   if (!HAS_FSA){ $('#musicDirInput').click(); return; }
   let dir;
   try { dir = await showDirectoryPicker({ id:'gpxcine-music', mode:'read', startIn: projectDir || 'music' }); }
-  catch(err){ if (err.name !== 'AbortError') toast('Folder not accessible: ' + err.message, true); return; }
+  catch(err){ if (err.name !== 'AbortError') toast(tr('Folder not accessible: ') + err.message, true); return; }
   const files = await audioFilesFromHandle(dir);
-  if (!files.length){ toast(`No audio files (mp3, m4a, wav, ogg…) in “${dir.name}”.`, true); return; }
+  if (!files.length){ toast(tr`No audio files (mp3, m4a, wav, ogg…) in “${dir.name}”.`, true); return; }
   const rel = projectDir ? await projectDir.resolve(dir) : null;
   const n = await loadMusic(e, files, dir, rel ? rel.join('/') : dir.name);
-  toast(`${n} song(s) for “${e.title || e.gpxName}”` + (projectDir && !rel ? ` — tip: put “${dir.name}” inside the project folder so it reloads automatically` : ''));
+  toast(tr`${n} song(s) for “${e.title || e.gpxName}”` + (projectDir && !rel ? tr` — tip: put “${dir.name}” inside the project folder so it reloads automatically` : ''));
 }
 /* Folders: music under music/ (or musique, songs, soundtrack…), voice
    comments under audio/ (or voice, voix, comments, narration…). */
@@ -8482,16 +8548,16 @@ async function loadVoice(e, files, dir, rel, keep){
 }
 async function pickVoiceFolder(){
   const e = activeEntry();
-  if (!e){ toast('Load a GPX track first.', true); return; }
+  if (!e){ toast(tr('Load a GPX track first.'), true); return; }
   if (!HAS_FSA){ $('#voiceDirInput').click(); return; }
   let dir;
   try { dir = await showDirectoryPicker({ id:'gpxcine-voice', mode:'read', startIn: projectDir || 'music' }); }
-  catch(err){ if (err.name !== 'AbortError') toast('Folder not accessible: ' + err.message, true); return; }
+  catch(err){ if (err.name !== 'AbortError') toast(tr('Folder not accessible: ') + err.message, true); return; }
   const files = await audioFilesFromHandle(dir);
-  if (!files.length){ toast(`No audio files (mp3, m4a, wav…) in “${dir.name}”.`, true); return; }
+  if (!files.length){ toast(tr`No audio files (mp3, m4a, wav…) in “${dir.name}”.`, true); return; }
   const rel = projectDir ? await projectDir.resolve(dir) : null;
   const n = await loadVoice(e, files, dir, rel ? rel.join('/') : dir.name);
-  toast(`${n} voice comment(s) for “${e.title || e.gpxName}” — put the playhead where you want each one, then click “⤓ Here”.`);
+  toast(tr`${n} voice comment(s) for “${e.title || e.gpxName}” — put the playhead where you want each one, then click “⤓ Here”.`);
 }
 async function autoLoadVoice(dirs){
   let n = 0;
@@ -8518,18 +8584,18 @@ function renderVoiceList(){
   $('#voiceMix').textContent = !v || !v.items.length ? tr`No voice for this day.` : tr`${v.items.length} voice file(s)` + (off ? ' · ' + tr`⚠ ${off} not placed in the video` : '');
   $('#cVol').value = Math.round((v ? v.clips : VOICE_DEFAULTS.clips)*100); $('#cVolV').textContent = $('#cVol').value + '%';
   $('#voiceInfo').textContent = !v || !rec.length
-    ? (v && v.saved.length ? `⚠ ${v.saved.length} comment(s) in the project: choose the folder${v.folder ? ' “' + v.folder + '”' : ''} again` : 'No voice comments yet.')
-    : `${rec.length} comment(s) · ${rec.filter(i => i.d != null).length} placed` + (v.folder ? ` · folder “${v.folder}”` : '');
+    ? (v && v.saved.length ? tr`⚠ ${v.saved.length} comment(s) in the project: choose the folder${v.folder ? ' “' + v.folder + '”' : ''} again` : tr('No voice comments yet.'))
+    : tr`${rec.length} comment(s) · ${rec.filter(i => i.d != null).length} placed` + (v.folder ? tr` · folder “${v.folder}”` : '');
   box.innerHTML = '';
   (v ? v.items : []).forEach((it, i) => {
     if (own.has(it.name)) return;                        // spoken from a passage: it has its row above
     const row = document.createElement('div');
-    row.className = 'mrow vrow' + (i === voiceSel ? ' sel' : '') + (it.on ? '' : ' off');
+    row.className = 'mrow vrow' + (i === voiceSel ? ' sel' : '') + (it.on ? '' : tr(' off'));
     const placed = it.d != null, t = placed ? anchorTime(it) : 0;
-    row.innerHTML = `      <input type="checkbox" title="Use this comment" ${it.on ? 'checked' : ''}>
+    row.innerHTML = trh`      <input type="checkbox" title="Use this comment" ${it.on ? 'checked' : ''}>
       <span class="nm"></span>
-      <span class="du">${it.bad ? 'unreadable' : fmtS(it.dur)}</span>
-      <span class="at">${placed ? `▶ ${mmss(t)} · km ${fmt(U.dist(it.d).v, 1)}` + (it.on && t + it.dur > TL.total + 0.05 ? ` <b style="color:var(--err)" title="The film ends before this comment: place it earlier, or lengthen the outro">⚠ cut ${fmtS(t + it.dur - TL.total)} before its end</b>` : '') : 'not placed'}</span>
+      <span class="du">${it.bad ? tr`unreadable` : fmtS(it.dur)}</span>
+      <span class="at">${placed ? `▶ ${mmss(t)} · km ${fmt(U.dist(it.d).v, 1)}` + (it.on && t + it.dur > TL.total + 0.05 ? trh` <b style="color:var(--err)" title="The film ends before this comment: place it earlier, or lengthen the outro">${tr`⚠ cut ${fmtS(t + it.dur - TL.total)} before its end`}</b>` : '') : tr('not placed')}</span>
       <button class="here" title="Place at the playhead">⤓ Here</button>
       <label title="Comment volume">Vol <input type="range" class="v" min="0" max="200" value="${Math.round((it.vol ?? 1)*100)}"><b>${Math.round((it.vol ?? 1)*100)}%</b></label>
       <button class="go" title="Go to this comment" ${placed ? '' : 'disabled'}>▸</button>
@@ -8553,8 +8619,8 @@ function renderVoiceList(){
 function missingSounds(box, s){
   if (s && s.items.length) for (const x of s.saved){
     const row = document.createElement('div'), b = document.createElement('button');
-    row.className = 'mnote'; row.textContent = `⚠ “${x.name}” is missing: put the file back in the folder, its settings are kept. `;
-    b.textContent = 'Forget it'; b.onclick = () => { s.saved = s.saved.filter(y => y !== x); renderMusicPanel(); };
+    row.className = 'mnote'; row.textContent = tr`⚠ “${x.name}” is missing: put the file back in the folder, its settings are kept. `;
+    b.textContent = tr('Forget it'); b.onclick = () => { s.saved = s.saved.filter(y => y !== x); renderMusicPanel(); };
     row.append(b); box.append(row);
   }
 }
@@ -8562,7 +8628,7 @@ function missingSounds(box, s){
 /* Same loudness for every song: energy of its louder half, brought to the quietest one's. */
 async function evenOut(){
   const m = curMusic(), L = m ? m.items.filter(i => i.on && !i.bad) : [];
-  if (L.length < 2){ toast('Two songs at least are needed.', true); return; }
+  if (L.length < 2){ toast(tr('Two songs at least are needed.'), true); return; }
   $('#mEven').disabled = true;
   try {
     await Promise.all(L.map(decodeItem));
@@ -8574,7 +8640,7 @@ async function evenOut(){
     });
     const low = Math.min(...lv.map(x => x.l));
     for (const { it, l } of lv) it.vol = Math.max(0.1, Math.round(low/l*100)/100);
-    renderMusicPanel(); musicRestart(); toast('Song volumes evened out. Raise the overall volume if needed.');
+    renderMusicPanel(); musicRestart(); toast(tr('Song volumes evened out. Raise the overall volume if needed.'));
   } finally { $('#mEven').disabled = false; }
 }
 
@@ -8590,21 +8656,21 @@ function renderMusicPanel(){
   $('#mEnd').value = fmt(m ? m.endFade : MUSIC_DEFAULTS.endFade, 1);
   $('#mShort').value = m && m.loop ? 'loop' : !m || m.extend ? 'extend' : 'stop';
   $('#musicInfo').textContent = !m || !m.items.length
-    ? (m && m.saved.length ? `⚠ ${m.saved.length} song(s) in the project: choose the folder${m.folder ? ' “' + m.folder + '”' : ''} again` : 'No music for this track yet.')
-    : `${m.items.length} song(s)` + (m.folder ? ` · folder “${m.folder}”` : '');
+    ? (m && m.saved.length ? tr`⚠ ${m.saved.length} song(s) in the project: choose the folder${m.folder ? ' “' + m.folder + '”' : ''} again` : tr('No music for this track yet.'))
+    : tr`${m.items.length} song(s)` + (m.folder ? tr` · folder “${m.folder}”` : '');
   box.innerHTML = '';
   const plan = musicPlan(m), T = TL.total;
   (m ? m.items : []).forEach((it, i) => {
     const row = document.createElement('div');
-    row.className = 'mrow' + (i === musicSel ? ' sel' : '') + (it.on ? '' : ' off');
+    row.className = 'mrow' + (i === musicSel ? ' sel' : '') + (it.on ? '' : tr(' off'));
     row.draggable = true; row.dataset.i = i;
     const ps = plan.filter(s => s.it === it && s.start < T);
-    const when = !it.on ? 'off' : ps.length ? ps.map(s => mmss(s.start)).join(', ') : 'not reached';
-    row.innerHTML = `<span class="grip" title="Drag to reorder">≡</span>
+    const when = !it.on ? tr`off` : ps.length ? ps.map(s => mmss(s.start)).join(', ') : tr('not reached');
+    row.innerHTML = trh`<span class="grip" title="Drag to reorder">≡</span>
       <span class="sw" style="background:${MUSIC_COLORS[i % MUSIC_COLORS.length]}"></span>
       <input type="checkbox" title="Use this song" ${it.on ? 'checked' : ''}>
       <span class="nm"></span>
-      <span class="du">${it.bad ? 'unreadable' : mmss(it.dur)}</span>
+      <span class="du">${it.bad ? tr`unreadable` : mmss(it.dur)}</span>
       <span class="at" title="Starts at (video time)">▶ ${when}</span>
       <label title="Song volume">Vol <input type="range" class="v" min="0" max="150" value="${Math.round((it.vol ?? 1)*100)}"><b>${Math.round((it.vol ?? 1)*100)}%</b></label>
       <label title="Fade in (s)">Fade in <input type="text" class="fi" value="${fmt(it.fin || 0, 1)}"></label>
@@ -8641,12 +8707,12 @@ function renderMusicPanel(){
   if (m && m.items.length){
     const used = plan.filter(s => s.start < T), end = used.length ? Math.min(T, used[used.length-1].end) : 0;
     const note = document.createElement('div'); note.className = 'mnote';
-    note.textContent = !used.length ? 'No song enabled.'
-      : plan.need ? `The music is ${mmss(plan.need.miss)} too short: extending “${plan.need.it.name.replace(/\.[^.]+$/, '')}”…`
-      : plan.ext ? `The music covers the whole video (${mmss(T)}): “${plan.extIt.name.replace(/\.[^.]+$/, '')}” was ${mmss(plan.miss)} too short and is extended, joined at ${plan.ext.joins.map(j => mmss(j + plan.find(s => s.src === plan.ext).start)).join(', ')} (red marks${plan.ext.d > 0.78 ? '; one join is not perfect, listen to it' : ''}).`
-      : plan.again ? `The music covers the whole video (${mmss(T)}): no good join was found in the song, so it starts again with a crossfade.`
-      : end < T - 0.5 ? `The music stops at ${mmss(end)}, before the end of the video (${mmss(T)}): add songs or choose “Extend to the end”.`
-      : `The music covers the whole video (${mmss(T)}), with a ${fmt(m.endFade, 1)} s fade-out at the end.`;
+    note.textContent = !used.length ? tr('No song enabled.')
+      : plan.need ? tr`The music is ${mmss(plan.need.miss)} too short: extending “${plan.need.it.name.replace(/\.[^.]+$/, '')}”…`
+      : plan.ext ? tr`The music covers the whole video (${mmss(T)}): “${plan.extIt.name.replace(/\.[^.]+$/, '')}” was ${mmss(plan.miss)} too short and is extended, joined at ${plan.ext.joins.map(j => mmss(j + plan.find(s => s.src === plan.ext).start)).join(', ')} (red marks${plan.ext.d > 0.78 ? tr('; one join is not perfect, listen to it') : ''}).`
+      : plan.again ? tr`The music covers the whole video (${mmss(T)}): no good join was found in the song, so it starts again with a crossfade.`
+      : end < T - 0.5 ? tr`The music stops at ${mmss(end)}, before the end of the video (${mmss(T)}): add songs or choose “Extend to the end”.`
+      : tr`The music covers the whole video (${mmss(T)}), with a ${fmt(m.endFade, 1)} s fade-out at the end.`;
     box.appendChild(note);
   }
   renderVoiceList();
@@ -8692,7 +8758,7 @@ function drawMusicTimeline(rebuild){
     const vy = 30, vh = 50;
     const phase = (a, b, c) => { g.fillStyle = c; g.fillRect(X(a), vy, X(b) - X(a), vh); };
     phase(0, TL.intro, '#5a6a8655'); phase(TL.intro, TL.intro + TL.travel, ACCENT() + '44'); phase(TL.intro + TL.travel, T, '#5a6a8655');
-    g.fillStyle = txt; g.font = '600 13px system-ui'; g.fillText('VIDEO', X(0) + 4, vy + 12);
+    g.fillStyle = txt; g.font = '600 13px system-ui'; g.fillText(tr('VIDEO'), X(0) + 4, vy + 12);
     for (const w of wpTimes()){
       if (!Number.isFinite(w.tReach)) continue;
       g.fillStyle = colorAt(w.d); g.fillRect(X(w.tReach) - 1, vy, 2, vh);
@@ -8732,7 +8798,7 @@ function drawMusicTimeline(rebuild){
     for (const y of ly){ g.fillStyle = line; g.fillRect(8, y + lh/2, Wc - 16, 1); }
     if (!plan.length){
       g.fillStyle = muted; g.font = '13px system-ui';
-      g.fillText(m && m.items.length ? 'No song enabled.' : 'No music: choose this track’s music folder (📁 Music folder).', 16, ly[0] + 26);
+      g.fillText(m && m.items.length ? tr('No song enabled.') : tr('No music: choose this track’s music folder (📁 Music folder).'), 16, ly[0] + 26);
     }
     const vp = voicePlan(), cp = clipSounds();
     plan.forEach((s, i) => {
@@ -8750,7 +8816,7 @@ function drawMusicTimeline(rebuild){
           const amp = pk[j] * Math.min(1.5, segGain(m, s, tt, vp, cp)) / 1.5 * (lh/2 - 3);
           g.fillRect(x, y + lh/2 - amp, 1, Math.max(1, 2*amp));
         }
-      } else { g.fillStyle = muted; g.font = '13px system-ui'; g.fillText(s.it.bad ? 'unreadable' : 'decoding…', a + 6, y + lh - 6); }
+      } else { g.fillStyle = muted; g.font = '13px system-ui'; g.fillText(s.it.bad ? tr`unreadable` : tr('decoding…'), a + 6, y + lh - 6); }
       g.strokeStyle = txt; g.lineWidth = 1.2; g.beginPath();          // volume envelope
       for (let x = Math.floor(a); x <= b; x += 2){
         const v = Math.min(1.5, segGain(m, s, Tt(x), vp, cp)) / 1.5, yy = y + lh - 2 - v*(lh - 4);
@@ -8764,10 +8830,10 @@ function drawMusicTimeline(rebuild){
     // voice lane
     const vly = ly[1] + 52, vc = '#f06292', vo = curVoice();
     g.fillStyle = line; g.fillRect(8, vly + lh/2, Wc - 16, 1);
-    g.fillStyle = muted; g.font = '600 13px system-ui'; g.textAlign = 'left'; g.fillText('VOICE', 10, vly + 12);
+    g.fillStyle = muted; g.font = '600 13px system-ui'; g.textAlign = 'left'; g.fillText(tr('VOICE'), 10, vly + 12);
     if (!vp.length){
       g.font = '13px system-ui';
-      g.fillText(vo && vo.items.length ? 'No comment placed yet: open ✍ Text & voice and click “⤓ Here” on each one.' : 'No voice yet: ✍ Text & voice.', 60, vly + 27);
+      g.fillText(vo && vo.items.length ? tr('No comment placed yet: open ✍ Text & voice and click “⤓ Here” on each one.') : tr('No voice yet: ✍ Text & voice.'), 60, vly + 27);
     }
     for (const p of vp){
       const a = X(p.start), b = X(Math.min(p.end, T)), sel = vo.items.indexOf(p.it) === voiceSel;
@@ -8868,14 +8934,14 @@ function initMusicTab(){
     const e = activeEntry(); if (!e) return;
     const files = [...ev.target.files]; ev.target.value = '';
     const rel = files[0] && files[0].webkitRelativePath ? files[0].webkitRelativePath.split('/')[0] : '';
-    toast(`${await loadVoice(e, files, null, rel)} voice comment(s) for “${e.title || e.gpxName}”`);
+    toast(tr`${await loadVoice(e, files, null, rel)} voice comment(s) for “${e.title || e.gpxName}”`);
   };
   $('#musicDirInput').onchange = async ev => {
     const e = activeEntry(); if (!e) return;
     const files = [...ev.target.files]; ev.target.value = '';
     const rel = files[0] && files[0].webkitRelativePath ? files[0].webkitRelativePath.split('/')[0] : '';
     const n = await loadMusic(e, files, null, rel);
-    toast(`${n} song(s) for “${e.title || e.gpxName}”`);
+    toast(tr`${n} song(s) for “${e.title || e.gpxName}”`);
   };
   $('#mute').onclick = () => setMuted(!Music.muted);
   new ResizeObserver(() => drawMusicTimeline(true)).observe(cv.parentElement);
@@ -8933,7 +8999,7 @@ async function flushPassages(){
     const it = passageItem(t, p);
     if (p.path || !it || !it.file) continue;
     try { await mp3ToProject(t, p, it.file); await idb.del(mp3Key(t, p)); }
-    catch(err){ console.warn('voice', p.file, err); toast(`“${p.file}” could not be written in the project folder: ${err.message}`, true); }
+    catch(err){ console.warn('voice', p.file, err); toast(tr`“${p.file}” could not be written in the project folder: ${err.message}`, true); }
   }
 }
 /* On opening a project: the MP3s the voice folder did not already bring. */
@@ -8982,19 +9048,19 @@ const TextTab = (() => {
   async function call(path, opt = {}){
     let r;
     try { r = await fetch(API + path, { ...opt, cache:'no-store', headers:{ ...opt.headers, Authorization:'Bearer ' + key } }); }
-    catch(e){ if (e.name === 'AbortError') throw e; throw new Error('fish.audio cannot be reached: check your connection'); }
+    catch(e){ if (e.name === 'AbortError') throw e; throw new Error(tr('fish.audio cannot be reached: check your connection')); }
     if (r.ok) return r;
     let m = ''; try { m = (await r.json()).message || ''; } catch(e){}
-    const known = { 401:'API key refused by fish.audio', 402:'not enough API credit on fish.audio (the credits of the Plus and Pro plans do not pay for the API)',
-                    429:'too many requests, try again in a moment', 503:'fish.audio is overloaded, try again in a moment' };
-    const err = new Error(known[r.status] || (/reference not found/i.test(m) ? 'voice not found on fish.audio' : `fish.audio error ${r.status}${m ? ': ' + String(m).slice(0, 160) : ''}`));
+    const known = { 401:tr('API key refused by fish.audio'), 402:tr('not enough API credit on fish.audio (the credits of the Plus and Pro plans do not pay for the API)'),
+                    429:tr('too many requests, try again in a moment'), 503:tr('fish.audio is overloaded, try again in a moment') };
+    const err = new Error(known[r.status] || (/reference not found/i.test(m) ? tr('voice not found on fish.audio') : tr`fish.audio error ${r.status}${m ? ': ' + String(m).slice(0, 160) : ''}`));
     err.status = r.status; throw err;
   }
 
   /* ---- signing in: OAuth in a small window, then MCP calls ---- */
   const fail = (m, status) => Object.assign(new Error(m), { status });
   const net = (url, opt) => fetch(url, { cache:'no-store', credentials:'omit', ...opt })
-    .catch(e => { throw e.name === 'AbortError' ? e : new Error('fish.audio cannot be reached: check your connection'); });
+    .catch(e => { throw e.name === 'AbortError' ? e : new Error(tr('fish.audio cannot be reached: check your connection')); });
   const b64url = u8 => btoa(String.fromCharCode(...u8)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   const rnd = () => b64url(crypto.getRandomValues(new Uint8Array(32)));
   const redirect = () => location.origin + location.pathname;
@@ -9009,14 +9075,14 @@ const TextTab = (() => {
     const j = await r.json().catch(() => ({}));
     if (!r.ok || !j.access_token){
       if (j.error === 'invalid_client') store(localStorage, CLIENT, null);
-      throw fail('fish.audio refused the sign-in' + (j.error_description ? ': ' + String(j.error_description).slice(0, 160) : ''), 401);
+      throw fail(tr('fish.audio refused the sign-in') + (j.error_description ? ': ' + String(j.error_description).slice(0, 160) : ''), 401);
     }
     return j;
   }
   async function signIn(){
     if (signing || connecting || busy) return;
     const w = window.open('', 'gpxcine-fish', 'popup,width=520,height=760');     // now, while the click still counts
-    if (!w){ toast('The browser blocked the sign-in window: allow pop-ups for this page.', true); return; }
+    if (!w){ toast(tr('The browser blocked the sign-in window: allow pop-ups for this page.'), true); return; }
     const keep = $('#txRemember').checked, state = 'gpxfish-' + rnd(), verifier = rnd(), bus = new BroadcastChannel('gpxcine.fish');
     let done; const answer = new Promise(res => done = res);
     const timer = setTimeout(() => done({ error:'timeout' }), 5*60e3);
@@ -9029,7 +9095,7 @@ const TextTab = (() => {
           client_name:'GPX Cinematic', redirect_uris:[redirect()], grant_types:['authorization_code', 'refresh_token'],
           response_types:['code'], token_endpoint_auth_method:'none', scope:'mcp' }) });
         const j = await r.json().catch(() => ({}));
-        if (!r.ok || !j.client_id) throw new Error('fish.audio does not accept this page' + (j.error_description ? ': ' + String(j.error_description).slice(0, 160) : ''));
+        if (!r.ok || !j.client_id) throw new Error(tr('fish.audio does not accept this page') + (j.error_description ? ': ' + String(j.error_description).slice(0, 160) : ''));
         c = { id:j.client_id, redirect:redirect() }; store(localStorage, CLIENT, JSON.stringify(c));
       }
       const challenge = b64url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))));
@@ -9039,9 +9105,9 @@ const TextTab = (() => {
       if (a.error || !a.code){
         store(localStorage, CLIENT, null);
         if (a.error === 'cancelled') return;
-        throw new Error(a.error === 'timeout' ? 'the sign-in took too long, try again' : a.error === 'access_denied' ? 'access was refused in the fish.audio window' : 'fish.audio sign-in failed: ' + String(a.error).slice(0, 80));
+        throw new Error(a.error === 'timeout' ? tr('the sign-in took too long, try again') : a.error === 'access_denied' ? tr('access was refused in the fish.audio window') : tr('fish.audio sign-in failed: ') + String(a.error).slice(0, 80));
       }
-      if (a.iss && a.iss !== API) throw new Error('unexpected answer to the sign-in');
+      if (a.iss && a.iss !== API) throw new Error(tr('unexpected answer to the sign-in'));
       const j = await tokenCall({ grant_type:'authorization_code', code:a.code, client_id:c.id, code_verifier:verifier, redirect_uri:redirect() });
       forget(); saveTok({ ...j, client:c.id, keep });
     } catch(e){ connErr = e.message; }
@@ -9050,13 +9116,13 @@ const TextTab = (() => {
   }
   let renewing = null;
   async function access(force){
-    if (!tok) throw fail('sign in to fish.audio again', 401);
+    if (!tok) throw fail(tr('sign in to fish.audio again'), 401);
     if (!force && Date.now() < tok.until - 60e3) return tok.access;
-    if (!tok.refresh) throw fail('sign in to fish.audio again', 401);
+    if (!tok.refresh) throw fail(tr('sign in to fish.audio again'), 401);
     renewing = renewing || tokenCall({ grant_type:'refresh_token', refresh_token:tok.refresh, client_id:tok.client })
       .then(j => { if (tok) saveTok(j); }).finally(() => renewing = null);
     await renewing;
-    if (!tok) throw fail('sign in to fish.audio again', 401);
+    if (!tok) throw fail(tr('sign in to fish.audio again'), 401);
     return tok.access;
   }
   /* fish.audio's MCP server does not answer web pages: serve.py, the app's local
@@ -9077,9 +9143,9 @@ const TextTab = (() => {
     if (r.status === 401 && !retry){ await access(true); return rpc(method, params, signal, true); }     // refused before doing anything
     if (!r.ok){
       if (r.status === 404) mcp = null;
-      if (r.status === 403 && !local) throw fail('fish.audio does not answer web pages directly for plans: start the app with “python3 serve.py” (see README)', 403);
+      if (r.status === 403 && !local) throw fail(tr('fish.audio does not answer web pages directly for plans: start the app with “python3 serve.py” (see README)'), 403);
       const reason = await why(r);
-      throw fail({ 401:'sign in to fish.audio again', 402:'no credits left on your fish.audio plan', 429:'too many requests, try again in a moment' }[r.status] || `fish.audio error ${r.status}${reason ? ': ' + reason : ''}`, r.status);
+      throw fail({ 401:tr('sign in to fish.audio again'), 402:tr('no credits left on your fish.audio plan'), 429:tr('too many requests, try again in a moment') }[r.status] || tr`fish.audio error ${r.status}${reason ? ': ' + reason : ''}`, r.status);
     }
     if (method === 'initialize') mcp = { session:r.headers.get('Mcp-Session-Id'), version:'2025-06-18', tools:{} };
     if (id === undefined) return null;
@@ -9097,7 +9163,7 @@ const TextTab = (() => {
       }
       rd.cancel().catch(() => {});
     } else msg = await r.json().catch(() => null);
-    if (!msg) throw new Error('no answer from fish.audio');
+    if (!msg) throw new Error(tr('no answer from fish.audio'));
     if (msg.error) throw new Error('fish.audio: ' + String(msg.error.message || 'error').slice(0, 200));
     return msg.result;
   }
@@ -9116,7 +9182,7 @@ const TextTab = (() => {
   /* Calls a tool; returns { data, text }: its JSON answer if any, and its words. */
   async function tool(name, args, signal){
     await openMcp();
-    if (!mcp.tools[name]) throw new Error(`fish.audio no longer offers “${name}”`);
+    if (!mcp.tools[name]) throw new Error(tr`fish.audio no longer offers “${name}”`);
     const r = await rpc('tools/call', { name, arguments:args }, signal);
     const text = (r.content || []).map(c => c.text || c.uri || (c.resource && c.resource.uri) || '').join('\n');
     let data = r.structuredContent; if (!data) try { data = JSON.parse(text); } catch(e){}
@@ -9145,7 +9211,7 @@ const TextTab = (() => {
     await openMcp();
     const props = mcp.tools.text_to_speech || {}, args = { text };
     const vk = ['voice_id', 'reference_id', 'voice', 'model_id'].find(k => props[k]);
-    if (!vk) throw new Error('fish.audio changed how a voice is chosen: nothing was generated');       // never another voice
+    if (!vk) throw new Error(tr('fish.audio changed how a voice is chosen: nothing was generated'));       // never another voice
     args[vk] = pref.voice;
     if (props.format) args.format = 'mp3';
     if (props.model) args.model = model();
@@ -9157,9 +9223,9 @@ const TextTab = (() => {
                || found.find(u => /\.(mp3|wav|opus|ogg)(\?|$)/i.test(u)) || found[0];
       if (url) return url;
       const id = deep(r.data, (k, v) => k === 'task_id' && typeof v === 'string') || (r.text.match(/task_id\W+([\w-]{6,})/) || [])[1];
-      if (!id && !args.task_id) throw new Error('fish.audio returned no audio');
+      if (!id && !args.task_id) throw new Error(tr('fish.audio returned no audio'));
       if (id) args.task_id = id;
-      if (Date.now() - t0 > 6*60e3) throw new Error('fish.audio is taking too long: the audio will be in your fish.audio history');
+      if (Date.now() - t0 > 6*60e3) throw new Error(tr('fish.audio is taking too long: the audio will be in your fish.audio history'));
       await wait(clamp(+deep(r.data, k => k === 'poll_after_seconds') || 4, 1, 30)*1000, signal);
       r = await tool('get_speech', { task_id:args.task_id }, signal);
     }
@@ -9168,7 +9234,7 @@ const TextTab = (() => {
     const url = await planSpeech(text, signal);
     links.set(p, url);                                            // already paid for: reachable even if the page cannot read it
     let r; try { r = await (relay ? fetch('fish/audio', { method:'POST', body:url, signal }) : fetch(url, { credentials:'omit', signal })); } catch(e){ if (e.name === 'AbortError') throw e; }
-    if (!r || !r.ok) throw fail('the MP3 is ready, but the page cannot fetch it: open it, save it, then “Import”', 400);
+    if (!r || !r.ok) throw fail(tr('the MP3 is ready, but the page cannot fetch it: open it, save it, then “Import”'), 400);
     return r.blob();
   }
   /* The default voice by its exact name: among your own, else in the library if
@@ -9195,7 +9261,7 @@ const TextTab = (() => {
         const v = await defaultVoice(mine);
         if (now() !== used) return;
         if (!pref.voice && v){ pref.voice = v.id; pref.voiceName = v.title; store(localStorage, PREFS, JSON.stringify(pref)); }
-        else if (!pref.voice) toast(`Voice “${DEF.voiceName}” not found on fish.audio: choose a voice in the list.`, true);
+        else if (!pref.voice) toast(tr`Voice “${DEF.voiceName}” not found on fish.audio: choose a voice in the list.`, true);
       }
       readCredit();
     } catch(e){
@@ -9260,7 +9326,7 @@ const TextTab = (() => {
   async function keep(e, p, blob, sig){
     const name = p.file || `${slug(p.text)}-${p.id}${(/\.(m4a|aac|wav|ogg|opus|flac)$/i.exec(blob.name || '') || ['.mp3'])[0]}`, file = new File([blob], name, { type:blob.type || 'audio/mpeg' });
     const fresh = { name, file, dur:await audioDuration(file) };
-    if (!(fresh.dur > 0)) throw new Error('this MP3 cannot be read');
+    if (!(fresh.dur > 0)) throw new Error(tr('this MP3 cannot be read'));
     if (!list(e).includes(p)) return;                             // deleted meanwhile
     const v = e.voice || (e.voice = voiceFromSaved()), old = passageItem(e, p);
     p.file = name; p.sig = sig; links.delete(p); errs.delete(p);
@@ -9276,8 +9342,8 @@ const TextTab = (() => {
   async function run(ps){
     const e = activeEntry();
     if (!e || busy || exporting) return;
-    if (!linked()){ toast('Sign in to fish.audio first.', true); return; }
-    if (!pref.voice){ toast('Choose your voice first.', true); return; }
+    if (!linked()){ toast(tr('Sign in to fish.audio first.'), true); return; }
+    if (!pref.voice){ toast(tr('Choose your voice first.'), true); return; }
     ps = ps.filter(p => p.text.trim());
     if (!ps.length) return;
     abort = new AbortController(); stopListening();
@@ -9298,7 +9364,7 @@ const TextTab = (() => {
     }
     busy = null; abort = null; refresh();
     if (linked() && n) readCredit();
-    if (n) toast(`${n} passage(s) spoken ✔` + (projectDir ? '' : ' Save the project (💾) to keep the MP3 in its folder.'));
+    if (n) toast(tr`${n} passage(s) spoken ✔` + (projectDir ? '' : tr(' Save the project (💾) to keep the MP3 in its folder.')));
   }
 
   function stopListening(){ if (player){ player.pause(); URL.revokeObjectURL(player.src); } player = playing_ = null; }
@@ -9318,7 +9384,7 @@ const TextTab = (() => {
   /* ---- the panel ---- */
   function row(e, p){
     const el = document.createElement('div'); el.className = 'tx';
-    el.innerHTML = `<textarea placeholder="What you say here…" spellcheck="true"></textarea>
+    el.innerHTML = trh`<textarea placeholder="What you say here…" spellcheck="true"></textarea>
       <div class="ln"><span class="at"></span><span class="st"></span></div>
       <div class="ln">
         <button class="gen"></button><button class="play" title="Listen to this passage alone"></button>
@@ -9363,7 +9429,7 @@ const TextTab = (() => {
     q('.del').onclick = ev => {
       const b = ev.currentTarget;
       if (p.text.trim() && !b.classList.contains('sure')){
-        b.classList.add('sure'); b.textContent = 'Delete?';
+        b.classList.add('sure'); b.textContent = tr('Delete?');
         setTimeout(() => { b.classList.remove('sure'); b.textContent = '✕'; }, 3000); return;
       }
       if (playing_ === p) stopListening();
@@ -9374,20 +9440,20 @@ const TextTab = (() => {
     rows.set(p, () => {
       const it = passageItem(e, p), t = startOf(e, p), dur = durOf(e, p), text = p.text.trim(), st = q('.st');
       el.classList.toggle('busy', busy === p);
-      q('.at').textContent = (t == null ? 'not placed' : `▶ ${mmss(t)} · km ${fmt(U.dist(place(e, p).d).v, 1)}`) + (text ? ` · ${it ? '' : '≈ '}${fmtS(dur)}` : '');
+      q('.at').textContent = (t == null ? tr('not placed') : `▶ ${mmss(t)} · km ${fmt(U.dist(place(e, p).d).v, 1)}`) + (text ? ` · ${it ? '' : '≈ '}${fmtS(dur)}` : '');
       const next = t == null ? null : list(e).filter(x => x !== p && x.text.trim()).map(x => startOf(e, x)).filter(x => x != null && x > t).sort((a, b) => a - b)[0];
       const say = (c, s) => { st.className = 'st ' + c; st.textContent = s; };
-      if (busy === p) say('warn', 'fish.audio is speaking…');
+      if (busy === p) say('warn', tr('fish.audio is speaking…'));
       else if (errs.has(p)) say('err', '⚠ ' + errs.get(p));
       else if (!text) say('', '');
-      else if (p.file && !it) say('warn', 'MP3 not found: generate it again');
-      else if (it && p.sig !== sigOf(p)) say('warn', 'text or voice changed since the MP3');
-      else if (text && t != null && next != null && next < t + dur) say('warn', `overlaps the next one by ${fmtS(t + dur - next)}`);
-      else if (text && t != null && t + dur > TL.total + 0.05) say('warn', 'cut by the end of the video');
-      else if (it && t == null) say('warn', 'MP3 ready, but not in the video: click ⤓ Here');
-      else say(it ? 'ok' : '', it ? '✓ MP3 ready' : 'no MP3 yet');
-      q('.gen').textContent = it ? '↻ Again' : '🎙 Generate'; q('.gen').disabled = !!busy || !text;
-      q('.play').textContent = playing_ === p ? '⏹ Stop' : '▶ Listen'; q('.play').disabled = !it;
+      else if (p.file && !it) say('warn', tr('MP3 not found: generate it again'));
+      else if (it && p.sig !== sigOf(p)) say('warn', tr('text or voice changed since the MP3'));
+      else if (text && t != null && next != null && next < t + dur) say('warn', tr`overlaps the next one by ${fmtS(t + dur - next)}`);
+      else if (text && t != null && t + dur > TL.total + 0.05) say('warn', tr('cut by the end of the video'));
+      else if (it && t == null) say('warn', tr('MP3 ready, but not in the video: click ⤓ Here'));
+      else say(it ? 'ok' : '', it ? tr('✓ MP3 ready') : tr('no MP3 yet'));
+      q('.gen').textContent = it ? tr('↻ Again') : tr('🎙 Generate'); q('.gen').disabled = !!busy || !text;
+      q('.play').textContent = playing_ === p ? tr('⏹ Stop') : tr('▶ Listen'); q('.play').disabled = !it;
       q('.use').hidden = q('.vol').hidden = !it; if (it){ q('.use input').checked = it.on !== false; q('.vol input').value = Math.round((it.vol ?? 1)*100); el.classList.toggle('off', it.on === false); }
       q('.imp').disabled = !!busy; q('.lnk').hidden = !links.has(p); if (links.has(p)) q('.lnk').href = links.get(p);
       q('.go').disabled = t == null; q('.mp3').hidden = !it;
@@ -9402,15 +9468,15 @@ const TextTab = (() => {
     $('#txPlanLn').hidden = !!tok || !!signing; $('#txKeyBox').hidden = linked() || !!signing; $('#txLoginOpt').hidden = !!tok || !!signing;
     $('#txCancel').hidden = !signing; $('#txPlan').disabled = connecting || !!busy;
     st.className = connErr ? 'err' : on ? 'ok' : '';
-    st.textContent = signing ? 'Sign in and accept in the fish.audio window…' : connecting ? 'Connecting to fish.audio…' : connErr ? '⚠ ' + connErr
-      : on ? 'Connected to fish.audio' + (tok ? ' with your plan' + (credit == null ? '' : ` · ${fmt(credit)} credits left`) : ' with an API key' + (credit == null ? '' : ` · API credit $${fmt(credit, 2)}`)) : 'Not connected to fish.audio.';
+    st.textContent = signing ? tr('Sign in and accept in the fish.audio window…') : connecting ? tr('Connecting to fish.audio…') : connErr ? '⚠ ' + connErr
+      : on ? tr('Connected to fish.audio') + (tok ? tr(' with your plan') + (credit == null ? '' : tr` · ${fmt(credit)} credits left`) : tr(' with an API key') + (credit == null ? '' : tr` · API credit $${fmt(credit, 2)}`)) : tr('Not connected to fish.audio.');
     $('#txConnect').disabled = connecting || !!busy; $('#txRefresh').hidden = $('#txLogout').hidden = !linked();
     $('#txRefresh').disabled = $('#txLogout').disabled = connecting || !!busy;
     // voices
     const sel = $('#txVoice'), opts = (voices || []).map(v => [v.id, v.title || v.id]);
-    if (pref.voice && !opts.some(o => o[0] === pref.voice)) opts.push([pref.voice, pref.voiceName || `Voice ${pref.voice.slice(0, 8)}…`]);
-    if (!pref.voice) opts.unshift(['', voices && !voices.length ? 'No voice of your own on this account' : 'Choose a voice…']);
-    opts.push(['*', 'Other voice (ID)…']);
+    if (pref.voice && !opts.some(o => o[0] === pref.voice)) opts.push([pref.voice, pref.voiceName || tr`Voice ${pref.voice.slice(0, 8)}…`]);
+    if (!pref.voice) opts.unshift(['', voices && !voices.length ? tr('No voice of your own on this account') : tr('Choose a voice…')]);
+    opts.push(['*', tr('Other voice (ID)…')]);
     const sig = JSON.stringify(opts);
     if (sel._sig !== sig){ sel._sig = sig; sel.replaceChildren(...opts.map(([v, t]) => new Option(t, v))); }
     sel.value = otherId ? '*' : pref.voice; $('#txVoiceId').hidden = !otherId;
@@ -9421,10 +9487,10 @@ const TextTab = (() => {
     for (const f of rows.values()) f();
     const left = e ? todo(e) : [], b = left.reduce((s, p) => s + bytes(p.text.trim()), 0), cost = b*PRICE[model()]/1e6;
     $('#txAll').hidden = !!busy; $('#txStop').hidden = !busy;
-    $('#txAll').disabled = !left.length; $('#txAll').textContent = left.length ? `🎙 Generate all (${left.length})` : '🎙 Generate all';
-    $('#txInfo').textContent = !e || !list(e).length ? 'Nothing is sent to fish.audio until you click Generate.'
-      : left.length ? `${left.length} passage(s) to generate · ${tok ? `about ${fmt(b)} credits of your plan` : cost ? 'about $' + (cost < 0.01 ? '0.01 or less' : fmt(cost, 2)) : 'free model'}. Only the text is sent.`
-      : 'Every passage has its MP3. The level of the music under the voice is in 🎵 Soundtrack.';
+    $('#txAll').disabled = !left.length; $('#txAll').textContent = left.length ? tr`🎙 Generate all (${left.length})` : tr('🎙 Generate all');
+    $('#txInfo').textContent = !e || !list(e).length ? tr('Nothing is sent to fish.audio until you click Generate.')
+      : left.length ? tr`${left.length} passage(s) to generate · ${tok ? tr`about ${fmt(b)} credits of your plan` : cost ? tr('about $') + (cost < 0.01 ? tr('0.01 or less') : fmt(cost, 2)) : tr('free model')}. Only the text is sent.`
+      : tr('Every passage has its MP3. The level of the music under the voice is in 🎵 Soundtrack.');
   }
   function render(){
     const e = activeEntry(), box = $('#txList'), top = box.scrollTop;
@@ -9435,7 +9501,7 @@ const TextTab = (() => {
       list(e).forEach(p => box.appendChild(row(e, p)));
       if (!list(e).length){
         const h = document.createElement('p'); h.className = 'hint';
-        h.textContent = 'Put the playhead where you want to speak, then add a passage. You can also paste a whole text and split it by paragraph. Cues such as [break], [long-break] or [whispering] are acted, not read.';
+        h.textContent = tr('Put the playhead where you want to speak, then add a passage. You can also paste a whole text and split it by paragraph. Cues such as [break], [long-break] or [whispering] are acted, not read.');
         box.appendChild(h);
       }
     }
@@ -9446,7 +9512,7 @@ const TextTab = (() => {
   function init(){
     const login = () => {
       const k = $('#txKey').value.trim();
-      if (!/^[\x21-\x7e]{8,}$/.test(k)){ toast('Paste your fish.audio API key first.', true); return; }
+      if (!/^[\x21-\x7e]{8,}$/.test(k)){ toast(tr('Paste your fish.audio API key first.'), true); return; }
       $('#txKey').value = ''; forget(); key = k;
       store($('#txRemember').checked ? localStorage : sessionStorage, KEY, k); connect();
     };
@@ -9454,7 +9520,7 @@ const TextTab = (() => {
     $('#txKey').onkeydown = ev => { if (ev.key === 'Enter') login(); };
     $('#txRefresh').onclick = () => { connErr = ''; connect(); };
     // online, the browser's storage is shared with the other sites of the same address
-    if (!/^(localhost|127\.0\.0\.1)$/.test(location.hostname)){ const c = $('#txRemember'); c.checked = false; c.disabled = true; c.parentElement.title = 'Only when the app runs on your own computer (python3 serve.py).'; }
+    if (!/^(localhost|127\.0\.0\.1)$/.test(location.hostname)){ const c = $('#txRemember'); c.checked = false; c.disabled = true; c.parentElement.title = tr('Only when the app runs on your own computer (python3 serve.py).'); }
     $('#txLogout').onclick = logout;
     $('#txPlan').onclick = signIn;
     $('#txCancel').onclick = () => { if (signing) signing(); };
@@ -9464,7 +9530,7 @@ const TextTab = (() => {
       pref.voice = v; pref.voiceName = ev.target.selectedOptions[0].text; savePref();
     };
     $('#txVoiceId').onchange = ev => {
-      const m = ev.target.value.match(/[0-9a-f]{32}/i); if (!m){ toast('This is not a fish.audio voice ID (32 characters).', true); return; }
+      const m = ev.target.value.match(/[0-9a-f]{32}/i); if (!m){ toast(tr('This is not a fish.audio voice ID (32 characters).'), true); return; }
       pref.voice = m[0].toLowerCase(); pref.voiceName = ''; otherId = false; ev.target.value = ''; savePref();
     };
     $('#txModel').onchange = ev => { pref.model = ev.target.value; savePref(); };
@@ -9599,7 +9665,7 @@ const Undo = (() => {
     return touched;
   }
   function names(step){
-    const L = [...new Set(step.map(s => s.part === 'settings' ? 'settings' : s.part === 'tracks' ? 'days of the project' : (LISTS[s.part] || VALUES[s.part]).name))];
+    const L = [...new Set(step.map(s => s.part === 'settings' ? 'settings' : s.part === 'tracks' ? tr('days of the project') : (LISTS[s.part] || VALUES[s.part]).name))];
     return L.map(x => tr(x)).join(', ');
   }
   function go(back){
@@ -9661,7 +9727,7 @@ const Undo = (() => {
     }, true);
     reset();
   }
-  return { init, check, reset, undo:() => go(true), redo:() => go(false), get size(){ return [past.length, future.length]; }, get steps(){ return past; } };
+  return { init, check, reset, undo:() => go(true), redo:() => go(false), get size(){ return [past.length, future.length]; }, get steps(){ return past; }, relabel:buttons };
 })();
 </script>
 
@@ -9678,7 +9744,7 @@ function syncLabels(){
   $('#inertiaV').textContent= (+$('#inertia').value).toFixed(1)+' s';
   $('#maxrotV').textContent = $('#maxrot').value+' °/s';
   $('#trackWidthV').textContent = (+$('#trackWidth').value).toFixed(1)+'×';
-  $('#freedomV').textContent = +$('#freedom').value ? $('#freedom').value+'%' : 'none';
+  $('#freedomV').textContent = +$('#freedom').value ? $('#freedom').value+'%' : tr`none`;
   $('#durV').textContent    = $('#dur').value+' s';
   $('#exagV').textContent   = (+$('#exag').value).toFixed(1)+'×';
 }
@@ -9686,7 +9752,7 @@ const PERSIST = ['title','subtitle','accent','units','showProfile','showGain','s
                  'photoDur','photoMaxDist','photoSlow','showPhotos','photoStyle','photoClock','photoClocks','basemap','terrain','relief','exag',
                  'showReel','reelW','reelFocus','reelDates',
                  'zoom','pitch','anchor','ahead','smooth','inertia','maxrot','freedom',
-                 'dur','intro','outro','pace','fps','bitrate','outSize'];
+                 'dur','intro','outro','pace','fps','bitrate','outSize','videoLang'];
 /* Settings saved before the half-screen style existed: Spotlight, the default
    back then, becomes the new default. The corner frame, a choice, is kept. */
 function migrateSettings(o){
@@ -9710,8 +9776,8 @@ function restoreSettings(){
 $('#file').addEventListener('change', e=>{ if (e.target.files.length) loadFiles(e.target.files); e.target.value=''; });
 $('#clearTracks').onclick = ()=>{
   if (!tracks.length || exporting) return;
-  if (Keep.dirty() ? !confirm('This project has changes that are not saved. Clear the list and lose them?')
-                   : tracks.length > 1 && !confirm(`Remove the ${tracks.length} tracks from the list?`)) return;
+  if (Keep.dirty() ? !confirm(tr('This project has changes that are not saved. Clear the list and lose them?'))
+                   : tracks.length > 1 && !confirm(tr`Remove the ${tracks.length} tracks from the list?`)) return;
   Keep.forget();
   pauseAllVideos();
   tracks = []; projectBase = null; projectDir = null; projectFileHandle = null; projectFilePath = '';
@@ -9725,7 +9791,7 @@ $('#clearTracks').onclick = ()=>{
 }));
 document.addEventListener('drop', e=>{
   if (!e.dataTransfer) return;
-  if (exporting){ toast('Wait for the end of the export, or cancel it, before opening something else.', true); return; }
+  if (exporting){ toast(tr('Wait for the end of the export, or cancel it, before opening something else.'), true); return; }
   // a single dropped folder is a project, opened as with “📂 Open”
   const items = [...(e.dataTransfer.items || [])];
   if (HAS_FSA && items.length === 1 && items[0].getAsFileSystemHandle && items[0].webkitGetAsEntry && items[0].webkitGetAsEntry()?.isDirectory){
@@ -9737,7 +9803,7 @@ document.addEventListener('drop', e=>{
   (async ()=>{
     const { files, dirName } = entries.length ? await filesFromEntries(entries) : { files:plain, dirName:null };
     if (files.some(f => /\.(gpx|json)$/i.test(f.name) || MEDIA_RE.test(f.name))) loadFiles(files, dirName);
-    else if (files.length) toast('Drop .gpx files, photos/videos, a folder or a .json project', true);
+    else if (files.length) toast(tr('Drop .gpx files, photos/videos, a folder or a .json project'), true);
   })();
 });
 
@@ -9759,6 +9825,26 @@ onChange(['pitch','anchor']);
 onChange(['zoom'], computeCameraTrackSafe);          // the freedom radius depends on the zoom
 onChange(['ahead','smooth','inertia','maxrot','freedom'], rebuildMotion);
 onChange(['dur','intro','outro','pace'], ()=>{ rememberTrackFields(); rebuildMotion(); curT=Math.min(curT, TL.total); });
+/* ---- the two languages ---- */
+function showLangs(){
+  const d = new Date(2026, 7, 13, 14, 32);
+  $('#uiLang').value = uiLang;
+  $('#langEx').textContent = `${V('SPEED')} ${vfmt(62.5, 1)} km/h · ${V('MAX ALT.')} ${vfmt(1240)} m · ${vDate(d, { weekday:'long', day:'numeric', month:'long' })} · ${V('start')}, ${V('finish')}`;
+}
+function setUiLang(l){
+  if (!LANGS[l]) return;
+  uiLang = l; try { localStorage.setItem(UI_LANG, l); } catch(e){}
+  if (!tracks.length) $('#videoLang').value = l;       // nothing open yet: the next project starts in this language
+  DEFAULTS.videoLang = l; Ui.apply();
+  // everything the code writes itself
+  applyTheme(theme); syncLabels(); updateReopen(); updateProjectInfo(); updateCacheInfo(); renderTrackList(); renderScopes(); showTrackInfo(); updatePanelCounts(); updatePhotoInfo(); updateReelInfo();
+  renderWpList(); renderRoadList(); renderPoiList(); renderNoteList(); renderMusicPanel(); Undo.relabel(); showLangs(); updateClock(); $('#chBig').textContent = tr`⤢ Larger map`; renderPreview();
+}
+$('#uiLang').onchange = ev => setUiLang(ev.target.value);
+onChange(['videoLang'], () => {
+  followVideoLang(); const e = activeEntry(); showLangs(); if (!e) return;
+  fillTrackFields(e); reelDirty = true; renderWpList(); renderTrackList(); if (editing) refreshMarkers();
+});
 onChange(['units'], ()=>{ renderTrackList(); if (track){ renderWpList(); showTrackInfo(); } });
 onChange(['terrain','relief','exag'], ()=>{ applyTerrain(); computeCameraTrackSafe(); invalidateOverview(); });
 $('#basemap').addEventListener('change', ()=>{ saveSettings(); setBasemap($('#basemap').value); });
@@ -9778,14 +9864,14 @@ document.addEventListener('keydown', e=>{
   if (e.code==='ArrowRight'){ setPlaying(false); curT=Math.min(TL.total,curT+1); renderPreview(); }
   if (e.metaKey || e.ctrlKey) return;
   if (e.key.toLowerCase() === 'p' && !e.altKey && tab === 'video' && !e.repeat){
-    if (picked && photos.includes(picked)) placeHere(picked); else toast('Click a photo of the strip above the time bar first.', true);
+    if (picked && photos.includes(picked)) placeHere(picked); else toast(tr('Click a photo of the strip above the time bar first.'), true);
   }
 });
 
 /* ---- the shortcuts, the same everywhere ---- */
 const KEYS = () => [
-  [tr`Everywhere`, [['⌘S', tr`Save`], ['⌘Z / ⇧⌘Z', tr`Undo / redo`], ['1 … 9', tr`Go to a tab, in their order`], ['Page ↑ / Page ↓', tr`Previous day / next day`], ['?', tr`This list`], ['Esc', tr`Close, or stop what is in progress`]]],
-  [tr`Photos & videos`, [['G', tr`Keep`], ['B', tr`Strip only`], ['E', tr`Leave out`], ['← / →', tr`Previous / next (with ⇧: select several)`], ['⇧ click, ⌘ click', tr`Select several`], ['T', tr`Sort the day / stops of the video`]]],
+  [tr`Everywhere`, [['⌘S', tr`Save`], ['⌘Z / ⇧⌘Z', tr`Undo / redo`], ['1 … 9', tr`Go to a tab, in their order`], [tr('Page ↑ / Page ↓'), tr`Previous day / next day`], ['?', tr`This list`], [tr('Esc'), tr`Close, or stop what is in progress`]]],
+  [tr`Photos & videos`, [['G', tr`Keep`], ['B', tr`Strip only`], ['E', tr`Leave out`], ['← / →', tr`Previous / next (with ⇧: select several)`], [tr('⇧ click, ⌘ click'), tr`Select several`], ['T', tr`Sort the day / stops of the video`]]],
   [tr`Cutting a video`, [[tr`Space`, tr`Play / pause`], ['I / O', tr`Start here / end here`], ['S', tr`Split here`], [tr`Delete`, tr`Remove the extract`], ['M', tr`Play the edit`], [', / .', tr`0.1 s back / forward`]]],
   [tr`Preview`, [[tr`Space`, tr`Play / pause`], ['← / →', tr`1 s back / forward`], ['P', tr`Place the picked photo where the marker is`]]],
 ];
@@ -9816,7 +9902,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && clickMode)
 $('#openPhotos').onclick = pickTrackFolder;
 $('#photoUseGps').onclick = () => useGps(photos.filter(p => p.manual));
 setupMediaDrop();
-$('#photoByTime').onclick = () => { if (!photos.length) toast('Load a photo folder first.', true); else proposePhotoPositions(); };
+$('#photoByTime').onclick = () => { if (!photos.length) toast(tr('Load a photo folder first.'), true); else proposePhotoPositions(); };
 $('#photoDirInput').addEventListener('change', e => {
   const files = [...e.target.files]; e.target.value = '';
   if (!files.length) return;
@@ -9830,22 +9916,22 @@ $('#clearPhotos').onclick = () => {
   e.media = []; photos = e.media; e.savedMedia = []; e.expectedMedia = 0; e.mediaFolder = '';
   forgetDir(e);
   refreshPhotos(); renderTrackList();
-  toast('Track media removed (hand-placed positions remain remembered).');
+  toast(tr('Track media removed (hand-placed positions remain remembered).'));
 };
 $('#wpToPoi').onclick = waypointsToPois;
 $('#placeHere').onclick = () => {
-  if (!track){ toast('Load a GPX track first.', true); return; }
+  if (!track){ toast(tr('Load a GPX track first.'), true); return; }
   const s = stateAt(track, frameAt(curT).d); addPoiAt(s.lon, s.lat);
 };
 $('#poiMap').onclick = () => {
-  if (!track){ toast('Load a GPX track first.', true); return; }
+  if (!track){ toast(tr('Load a GPX track first.'), true); return; }
   if (clickMode && clickMode.type === 'poi'){ setClickMode(null); return; }
   mapTab();
   setClickMode({ type:'poi' });
 };
 $('#roadHere').onclick = addRoadHere;
 $('#roadMap').onclick = () => {
-  if (!track){ toast('Load a GPX track first.', true); return; }
+  if (!track){ toast(tr('Load a GPX track first.'), true); return; }
   if (clickMode && clickMode.type === 'road'){ setClickMode(null); return; }
   mapTab();
   setClickMode({ type:'road' });
@@ -9864,7 +9950,7 @@ const THEMES = { auto:'◐ Auto', light:'☀ Light', dark:'☾ Dark' };
 function applyTheme(t){
   const dark = t === 'dark' || (t === 'auto' && !matchMedia('(prefers-color-scheme: light)').matches);
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-  $('#themeBtn').textContent = THEMES[t];
+  $('#themeBtn').textContent = tr(THEMES[t]);
 }
 let theme = 'auto';
 try { theme = THEMES[localStorage.getItem('gpxcine.theme')] ? localStorage.getItem('gpxcine.theme') : 'auto'; } catch(e){}
@@ -9896,14 +9982,14 @@ function updateZoomHint(){
   const px = track ? track.total/TL.travelBase/(+$('#fps').value || 30)/mpp : 0, best = Math.max(11, Math.floor((z - Math.log2(px/RUSH))*10)/10);
   el.hidden = !(px > RUSH && best < z); if (el.hidden || +el.dataset.z === best) return;
   el.dataset.z = best;
-  const b = document.createElement('button'); b.textContent = `Zoom ${best.toFixed(1)}`; b.style.cssText = 'padding:1px 7px;margin-left:4px';
+  const b = document.createElement('button'); b.textContent = tr`Zoom ${best.toFixed(1)}`; b.style.cssText = 'padding:1px 7px;margin-left:4px';
   b.onclick = () => { $('#zoom').value = best; $('#zoom').dispatchEvent(new Event('input')); };
-  el.replaceChildren('The ground goes by very fast for this distance: farther away, the film is smoother.', b);
+  el.replaceChildren(tr('The ground goes by very fast for this distance: farther away, the film is smoother.'), b);
 }
 function updatePanelCounts(){
   updateZoomHint();
   const e = activeEntry(), set = (k, v) => { const el = document.querySelector(`.cnt[data-cnt="${k}"]`); if (el) el.textContent = v || ''; };
-  set('track', tracks.length ? `${tracks.length} track${tracks.length > 1 ? 's' : ''}` : '');
+  set('track', tracks.length ? tr`${tracks.length} track${tracks.length > 1 ? 's' : ''}` : '');
   set('spots', waypoints.length + (e && e.pois ? e.pois.length : 0) || '');
   set('roads', e && e.roads && e.roads.length ? String(e.roads.length) : '');
   set('notes', e && e.notes ? String(e.notes.filter(noteHasText).length || '') : '');
@@ -9911,7 +9997,7 @@ function updatePanelCounts(){
   const na = e && e.music ? e.music.items.length : 0, nvo = e && e.voice ? e.voice.items.length : 0;
   const nr = reelOn() ? reelCount() : 0;
   set('media', [np ? `📷 ${np}` : '', nv ? `🎬 ${nv}` : '', nr ? `🎞 ${nr}` : '', na ? `🎵 ${na}` : '', nvo ? `🎙 ${nvo}` : ''].filter(Boolean).join(' '));
-  set('export', track ? `${mmss(TL.total)} · ${$('#fps').value} fps` : '');
+  set('export', track ? tr`${mmss(TL.total)} · ${$('#fps').value} fps` : '');
 }
 initMusicTab();
 TextTab.init();
@@ -9954,6 +10040,7 @@ function layout(){
 new ResizeObserver(layout).observe(wrap);
 layout();
 
+$('#videoLang').value = uiLang;                        // a new project speaks like the interface, until told otherwise
 DEFAULTS = collectSettings();
 restoreSettings();
 renderWpList();
