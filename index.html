@@ -3,6 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- The sites this page may talk to. A new map, relief or service must be added here, or the browser refuses it. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' blob: https://cdn.jsdelivr.net; worker-src blob:; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' data: blob:; connect-src 'self' data: blob: https://server.arcgisonline.com https://*.tile.opentopomap.org https://s3.amazonaws.com https://demotiles.maplibre.org https://overpass-api.de https://fish.audio https://*.fish.audio; object-src 'none'; base-uri 'none'">
 <script>
 /* Theme applied before the page is drawn (no flash): 'auto' follows the system. */
 (function(){
@@ -26,7 +28,7 @@
   setTimeout(() => window.close(), 300);
 })();
 </script>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.1/dist/maplibre-gl.css">
+<link rel="stylesheet" href="lib/maplibre-gl.css" onerror="this.onerror=null;this.integrity='sha384-Nq6PQ+9vJPvw7U/VfDELyrWoGQMsy0gi6QShhaSrGzkpF5KkM40csg2leky+YMTd';this.crossOrigin='anonymous';this.href='https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.1/dist/maplibre-gl.css'">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&display=swap">
 <style>
 :root{
@@ -350,6 +352,10 @@ body.tab-clips #clipEditor{display:flex}
 }
 #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 #toast.err{border-color:var(--err);color:var(--errTxt)}
+#keepBar{position:fixed;left:50%;top:56px;transform:translateX(-50%);z-index:98;max-width:min(760px,92vw);display:flex;flex-wrap:wrap;gap:8px;align-items:center;
+  background:var(--prop);color:var(--propTxt);border:1px solid var(--propLine);border-radius:9px;padding:9px 12px;font-size:13px;box-shadow:0 6px 20px #0006}
+#keepBar[hidden]{display:none}#keepBar.err{border-color:var(--err)}#keepBar span{flex:1 1 260px}
+#saveProject.dirty::after{content:' •';color:var(--accent)}
 .maplibregl-ctrl-attrib{display:none!important}
 #musicPanel{display:none;flex:0 0 auto;flex-direction:column;gap:8px;max-height:52%;min-height:0}
 body.tab-music #musicPanel{display:flex}
@@ -804,10 +810,18 @@ body.tab-text #textCol{display:flex}
   </div>
 </main>
 <div id="toast"></div>
+<div id="keepBar" role="status" hidden></div>
 <!-- map dedicated to the minimap: off-screen, rendered on demand -->
 <div id="miniWrap" style="position:fixed;left:-10000px;top:0;width:320px;height:200px"><div id="mini" style="width:100%;height:100%"></div></div>
 
-<script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.1/dist/maplibre-gl.js"></script>
+<script src="lib/maplibre-gl.js"></script>
+<script>window.maplibregl || document.write('<script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.1/dist/maplibre-gl.js" integrity="sha384-/L1njH4bbgNt9Uk3HwJ272N9fxJzRBQCxhtwGkZiqgl+Nxpq2ETUNZhNMNV1RgyW" crossorigin="anonymous"><\/script>');</script>
+<script>
+if (!window.maplibregl){
+  document.body.textContent = 'GPX Cinematic cannot start: the map library is missing. Check that the “lib” folder is next to index.html, or your internet connection, then reload the page.';
+  document.body.style.cssText = 'display:block;padding:40px;font-size:16px';
+}
+</script>
 <script>
 "use strict";
 /* ==========================================================================
@@ -3406,7 +3420,7 @@ function updateClock(f){
   if (document.activeElement !== $('#scrub')) $('#scrub').value = Math.round(clamp(curT/TL.total,0,1)*1000);
 }
 function setPlaying(v){
-  if (!track || editing) v=false;
+  if (!track || editing || exporting) v=false;
   playing=v; $('#play').textContent = v ? '❚❚' : '▶';
   if (v){
     if (curT >= TL.total-0.01) curT = 0;
@@ -3710,8 +3724,11 @@ function removeTrack(id){
   if (exporting) return;
   const i = tracks.findIndex(t => t.id === id);
   if (i < 0) return;
-  releaseMedia(tracks[i].media); releaseMusic(tracks[i].music);
+  const gone = tracks[i];
+  if (!confirm(`Remove “${gone.title || gone.gpxName}” from the project? Its places, notes and choices go with it. Your files stay on the computer.`)) return;
+  pauseAllVideos();
   tracks.splice(i, 1);
+  Keep.trackRemoved(gone);
   if (id !== activeId){ pushRoute(); renderTrackList(); renderPreview(); return; }
   if (tracks.length) activate(tracks[Math.min(i, tracks.length-1)].id);
   else clearActive();
@@ -3765,12 +3782,12 @@ async function loadFiles(files, dirName){
   const gpx  = files.filter(f => /\.gpx$/i.test(f.name))
                     .sort((a,b) => a.name.localeCompare(b.name, 'en', {numeric:true}));
   if (!gpx.length && proj.length){
-    try { return openProject(JSON.parse(await proj[0].text())); }
+    try { const data = JSON.parse(await proj[0].text()); if (!await Keep.mayReplace()) return; openProject(data); Keep.opened(null, null); return; }
     catch(e){ console.error(e); return toast('Unreadable project: '+(e.message||e), true); }
   }
   if (!gpx.length) return toast('No .gpx file found.', true);
 
-  const added = [], errors = [];
+  const added = [], errors = [], first = !tracks.length;
   for (const f of gpx){
     try {
       const text = await f.text();
@@ -3782,6 +3799,7 @@ async function loadFiles(files, dirName){
   if (dirName) projectBase = dirName;
   if (added.length) activate(added[0].id);
   else renderTrackList();
+  if (first) Keep.clean();                              // nothing done on them yet
   updateProjectInfo();
   if (errors.length) toast(`${errors.length} file(s) skipped — ${errors[0]}`, true);
   else if (added.length === 1){
@@ -3790,7 +3808,6 @@ async function loadFiles(files, dirName){
   } else if (added.length) toast(`${added.length} tracks loaded`);
   else toast('These tracks are already loaded.');
 }
-const loadGPX = file => loadFiles([file]);
 
 /* Drop: files and folders (recursive walk). Entries must be
    read during the event, before any await. */
@@ -3846,7 +3863,9 @@ function collectSettings(){
   });
   return o;
 }
+let DEFAULTS = {};                                     // the settings of a new project, read when the page starts
 function applySettings(o){
+  o = { ...DEFAULTS, ...o };                            // an old project does not take what the previous one had set
   Object.keys(o||{}).forEach(id=>{
     const el = $('#'+id); if (!el) return;
     if (el.type==='checkbox') el.checked = !!o[id]; else el.value = o[id];
@@ -3869,17 +3888,18 @@ function mediaMetaForSave(t){
                                      segs: p.kind === 'video' ? SEGS_OUT(p) : null, xd: p.kind === 'video' ? (p.xd ?? null) : null,
                                      ord: Number.isFinite(p.ord) ? p.ord : null,
                                      reel: p.reel ?? null, ar: Number.isFinite(p.ar) && p.arM ? Math.round(p.ar*1e4)/1e4 : null,
-                                     crop: p.crop ?? null, dur: p.dur ?? null, vol: p.vol ?? null, cap: p.caption ?? null, extra: p.extra ?? null }));
+                                     crop: p.crop ?? null, dur: p.dur ?? null, vol: p.vol ?? null, cap: p.caption ?? null, extra: p.extra ?? null, shot: shotOf(p) }));
   // a reloaded file replaces the old entry with the same name (even if its key
   // changed: edited file, modified date…) — no duplicates piling up
-  const keys = new Set(loaded.map(m => m.key)), names = new Set(loaded.filter(m => !m.extra).map(m => m.name));
-  return loaded.concat((t.savedMedia || []).filter(m => !keys.has(m.key) && (m.extra || !names.has(m.name))));
+  const keys = new Set(loaded.map(m => m.key)), names = new Map();
+  for (const m of loaded) if (!m.extra) names.set(m.name, [...(names.get(m.name) || []), m.shot]);
+  return loaded.concat((t.savedMedia || []).filter(m => !keys.has(m.key) && (m.extra || !(names.get(m.name) || []).some(s => sameShot(s, m.shot)))));
 }
 function buildProjectData(){
   rememberTrackFields();
   return {
     format:'gpx-cinematic', version:2, savedAt:new Date().toISOString(),
-    name: projectBase || null,
+    name: projectBase || null, removed: Keep.removedNames(),
     settings: collectSettings(),
     active: Math.max(0, tracks.findIndex(t => t.id === activeId)),
     tracks: tracks.map(t => ({
@@ -3932,7 +3952,7 @@ function openProject(data, fromDir){
   applySettings(migrateSettings(data.settings || {}));
   tracks.forEach(t => releaseMedia(t.media));
   tracks = built;
-  projectBase = data.name || null;
+  projectBase = data.name || null; Keep.removed = Array.isArray(data.removed) ? data.removed.map(String) : [];
   activate(tracks[clamp(active, 0, tracks.length-1)].id);
   if (!fromDir) autoLoadPassages();
   if (!fromDir) toast(`Project reloaded: ${tracks.length} track${tracks.length>1?'s':''}`);
@@ -4284,7 +4304,6 @@ async function detectRoads(){
     // spatial index of segments, in meters around the track center
     const lat0 = (tk.bounds[0][1] + tk.bounds[1][1])/2, kx = 111320*Math.cos(lat0*D2R), ky = 110540;
     const P = (lat, lon) => [lon*kx, lat*ky], CELL = 60, grid = new Map();
-    const cellKey = (x, y) => Math.floor(x/CELL) + ',' + Math.floor(y/CELL);
     for (const w of ways){
       const t = w.tags || {}, ref = (t.ref || '').split(';')[0].trim(), name = (t.name || '').trim();
       if (!ref && !name) { w.key = ''; } else w.key = ref || name;
@@ -4541,6 +4560,9 @@ const mapTab = () => { if (!editing) setTab('places'); };
 let photos = [];
 const PHOTO_MEMO = 'gpxcine.photos';
 const photoKey = f => `${f.name}|${f.size}|${f.lastModified}`;
+/* When it was shot, by the camera's own clock: tells apart two files of the same name. */
+const shotOf = p => p.shot ?? p.wall ?? p.utc ?? null;
+const sameShot = (a, b) => a == null || b == null || a === b;
 function readPhotoMemo(){ try { return JSON.parse(localStorage.getItem(PHOTO_MEMO) || '{}'); } catch(e){ return {}; } }
 function writePhotoMemo(entries){
   const m = readPhotoMemo();
@@ -4548,7 +4570,7 @@ function writePhotoMemo(entries){
                                          pass: e.passD ?? e.pass ?? null,
                                          segs: e.kind === 'video' ? SEGS_OUT(e) : (e.segs ?? null), xd: e.xd ?? null, ord: Number.isFinite(e.ord) ? e.ord : null,
                                          reel: e.reel ?? null, ar: Number.isFinite(e.ar) && e.arM ? Math.round(e.ar*1e4)/1e4 : null,
-                                         crop: e.crop ?? null, dur: e.dur ?? null, vol: e.vol ?? null, cap: e.caption ?? e.cap ?? null,
+                                         crop: e.crop ?? null, dur: e.dur ?? null, vol: e.vol ?? null, cap: e.caption ?? e.cap ?? null, shot: shotOf(e),
                                          tin: e.tin ?? null, tout: e.tout ?? null };   // trim from an older project
   try { localStorage.setItem(PHOTO_MEMO, JSON.stringify(m)); } catch(e){}
 }
@@ -5085,7 +5107,7 @@ async function readVideoMeta(file){
   return out;
 }
 
-const PHOTO_RE = /\.(jpe?g|png|webp|heic|heif)$/i, VIDEO_RE = /\.(mp4|mov|m4v|webm)$/i;
+const VIDEO_RE = /\.(mp4|mov|m4v|webm)$/i;
 const MEDIA_RE = /\.(jpe?g|png|webp|heic|heif|mp4|mov|m4v|webm)$/i;
 
 /* A clip's <video> element: duration, dimensions, thumbnail. It is then used
@@ -5180,7 +5202,7 @@ const idb = (() => {
     const tx = db.transaction('dirs', mode), q = fn(tx.objectStore('dirs'));
     tx.oncomplete = () => res(q && q.result); tx.onerror = () => res(null);
   })).catch(() => null);
-  return { get:k => run('readonly', s => s.get(k)), set:(k,v) => run('readwrite', s => s.put(v, k)), del:k => run('readwrite', s => s.delete(k)) };
+  return { keys:() => run('readonly', s => s.getAllKeys()), get:k => run('readonly', s => s.get(k)), set:(k,v) => run('readwrite', s => s.put(v, k)), del:k => run('readwrite', s => s.delete(k)) };
 })();
 function trackKey(e){
   if (!e.key){
@@ -5307,7 +5329,9 @@ async function syncGpxFromDir(dir){
     if (text === t.gpxText) continue;
     try { refreshTrackFromGpx(t, text); updated.push(t); } catch(err){ failed.push(`${f.name}: ${err.message}`); }
   }
+  const out = new Set(Keep.removedNames());
   for (const f of found.values()){
+    if (out.has(f.name.toLowerCase())) continue;             // removed from the project by the user
     try { tracks.push(buildEntry(await f.text(), f.name)); added.push(f.name); } catch(err){ failed.push(`${f.name}: ${err.message}`); }
   }
   if ((updated.length || added.length) && activeEntry()) activate(activeId);    // recompute everything
@@ -5352,35 +5376,46 @@ async function autoLoadMedia(){
 
 async function openProjectDir(dir){
   extrasHold = true;                                   // each track's own folder first
-  try { await readProjectDir(dir); } finally { extrasHold = false; loadExtras(); }
+  try { await readProjectDir(dir); } finally { extrasHold = false; Keep.done(); loadExtras(); }
 }
 async function readProjectDir(dir){
   reopenCard();
   $('#projectInfo').textContent = `Reading “${dir.name}”…`;
   const projs = await findFiles(dir, /\.gpxcine\.json$/i, 2);
+  let draft = null;
   if (projs.length){
     for (const p of projs) p.file = await p.h.getFile();
     projs.sort((a, b) => b.file.lastModified - a.file.lastModified);   // the most recent
     let data;
     try { data = JSON.parse(await projs[0].file.text()); }
     catch(e){ toast('Unreadable project: ' + e.message, true); updateProjectInfo(); return; }
-    openProject(data, true);
-    projectDir = dir; projectFileHandle = projs[0].h; projectFilePath = projs[0].path.join('/');
+    const path = projs[0].path.join('/');
+    draft = await Keep.draftFor(dir, path, data.savedAt || null);
+    openProject(draft || data, true);
+    projectDir = dir; projectFileHandle = projs[0].h; projectFilePath = path;
+    Keep.opened(data.savedAt || null, projs[0].file.lastModified);
   } else {
     // no project here yet: load the folder's GPX files
     const gpx = await findFiles(dir, /\.gpx$/i, 2);
     if (!gpx.length){ toast('This folder contains neither a project (.gpxcine.json) nor a GPX track.', true); updateProjectInfo(); return; }
-    tracks.forEach(t => releaseMedia(t.media)); tracks = []; clearActive();
-    await loadFiles(await Promise.all(gpx.map(g => g.h.getFile())), dir.name);
+    draft = await Keep.draftFor(dir, '', null);              // worked on, never saved
+    if (draft) openProject(draft, true);
+    else {
+      tracks.forEach(t => releaseMedia(t.media)); tracks = []; Keep.removed = []; clearActive();
+      await loadFiles(await Promise.all(gpx.map(g => g.h.getFile())), dir.name);
+    }
     projectDir = dir; projectFileHandle = null; projectFilePath = '';
+    Keep.opened(null, null);
   }
   projectBase = dir.name;
   rememberProjectDir(dir);
-  const sync = projs.length ? await syncGpxFromDir(dir) : { updated:[], added:[], failed:[] };
+  const sync = projs.length || draft ? await syncGpxFromDir(dir) : { updated:[], added:[], failed:[] };
   const r = await autoLoadMedia();
   const allDirs = await listDirs(dir, 3);
   const nm = await autoLoadMusic(allDirs), nvo = await autoLoadVoice(allDirs);
   await autoLoadPassages();
+  Keep.loaded();
+  const quiet = tracks.reduce((n, t) => n + (t.music && t.music.items.length ? t.music.saved.length : 0) + (t.voice && t.voice.items.length ? t.voice.saved.length : 0), 0);
   const missing = tracks.filter(t => t.expectedMedia && !t.media.length).length;
   toast(`Project “${dir.name}” opened · ${tracks.length} track(s)` +
         (sync.updated.length ? ` · GPX updated: ${sync.updated.map(t => t.gpxName).join(', ')}` : '') +
@@ -5389,7 +5424,8 @@ async function readProjectDir(dir){
         (nm ? ` · music for ${nm} track(s)` : '') +
         (nvo ? ` · voice comments for ${nvo} track(s)` : '') +
         (missing ? ` · ⚠ folder not found for ${missing} track(s)` : '') +
-        (sync.failed.length ? ` · unreadable GPX: ${sync.failed[0]}` : ''), !!(missing || sync.failed.length));
+        (quiet ? ` · ⚠ ${quiet} sound file(s) missing, their settings are kept (see 🎵 Soundtrack)` : '') +
+        (sync.failed.length ? ` · unreadable GPX: ${sync.failed[0]}` : ''), !!(missing || quiet || sync.failed.length));
   if (sync.updated.length || sync.added.length) $('#projectInfo').textContent += ' · modified, remember to save';
 }
 /* Last project folder: a browser cannot target a path
@@ -5478,6 +5514,7 @@ let openPlain = false;                                 // the remembered folder 
 let openRead = false;                                  // write access was not given: ask to read only, 💾 Save asks again
 /* Opens a project folder, showing what is going on and why it stops. */
 async function openFolder(dir){
+  if (exporting || !await Keep.mayReplace()) return;
   toast(`Opening “${dir.name}”…`);
   const tick = setInterval(() => {
     const now = $('#projectInfo').textContent;
@@ -5519,30 +5556,44 @@ async function refreshMediaPaths(){
     t.mediaFolder = rel ? (rel.join('/') || '.') : t.mediaDir.name;
   }
 }
-async function saveProjectFlow(){
+let saving = null;                                     // one save at a time
+function saveProjectFlow(){ return saving = saving || saveNow().finally(() => { saving = null; }); }
+async function saveNow(){
   if (!tracks.length){ toast('Load a GPX track first.', true); return; }
-  if (!HAS_FSA){ download(new Blob([JSON.stringify(buildProjectData(), null, 1)], {type:'application/json'}), `${projectSlug()}.gpxcine.json`); toast('Project downloaded ✔'); return; }
+  if (!HAS_FSA){
+    const data = buildProjectData();
+    download(new Blob([JSON.stringify(data, null, 1)], {type:'application/json'}), `${projectSlug()}.gpxcine.json`);
+    await Keep.saved(data, null); toast('Project downloaded ✔'); return;
+  }
   const ask = 'Chrome needs a click to give access to the folder: click 💾 Save.';
   if (!projectDir){
     if (needsClick('#saveProject', ask)) return;
-    try { projectDir = await showDirectoryPicker({ id:'gpxcine-project', mode:'readwrite' }); }
+    let dir;
+    try { dir = await showDirectoryPicker({ id:'gpxcine-project', mode:'readwrite' }); }
     catch(e){ if (e.name !== 'AbortError') toast('Folder not accessible: ' + e.message, true); return; }
-    projectBase = projectDir.name; projectFileHandle = null;
+    projectDir = dir; projectBase = projectDir.name; projectFileHandle = null;
     rememberProjectDir(projectDir);
   }
-  let perm = await projectDir.queryPermission({ mode:'readwrite' });
-  if (perm !== 'granted' && needsClick('#saveProject', ask)) return;
-  if (perm !== 'granted') perm = await projectDir.requestPermission({ mode:'readwrite' });
-  if (perm !== 'granted'){ toast('Write access to the project folder denied.', true); return; }
-  await refreshMediaPaths();
-  await flushPassages();
-  if (!projectFileHandle){
-    projectFilePath = `${projectSlug()}.gpxcine.json`;
-    projectFileHandle = await projectDir.getFileHandle(projectFilePath, { create:true });
+  try {
+    let perm = await projectDir.queryPermission({ mode:'readwrite' });
+    if (perm !== 'granted' && needsClick('#saveProject', ask)) return;
+    if (perm !== 'granted') perm = await projectDir.requestPermission({ mode:'readwrite' });
+    if (perm !== 'granted'){ Keep.failed(new Error('write access to the project folder was denied')); return; }
+    await refreshMediaPaths();
+    await flushPassages();
+    const path = projectFileHandle ? projectFilePath : `${projectSlug()}.gpxcine.json`;
+    if (!await Keep.mayWrite(path)){ toast('Not saved.', true); return; }
+    const handle = projectFileHandle || await projectDir.getFileHandle(path, { create:true });
+    const data = buildProjectData(), w = await handle.createWritable();
+    try { await w.write(JSON.stringify(data, null, 1)); await w.close(); }
+    catch(e){ if (w.abort) await w.abort().catch(() => {}); throw e; }     // the previous file is still intact
+    projectFileHandle = handle; projectFilePath = path;
+    await Keep.saved(data, (await handle.getFile()).lastModified);
+  } catch(e){
+    console.error('save', e); Keep.failed(e);
+    if (Keep.off) throw e;                               // the connector reports it itself
+    return;
   }
-  const w = await projectFileHandle.createWritable();
-  await w.write(JSON.stringify(buildProjectData(), null, 1));
-  await w.close();
   updateProjectInfo();
   toast(`Project saved ✔ ${projectDir.name}/${projectFilePath}`);
 }
@@ -5564,11 +5615,13 @@ async function pickTrackFolder(){
 
 /* A file's remembered settings (hand-placed position, video choice,
    pass). Exact key first; if the file was edited (different size or
-   date), they are found by its name, in the project then in the browser. */
-function metaFor(memo, owner, key, name){
+   date), they are found by its name, in the project then in the browser —
+   where all tracks are mixed, so only for a picture shot at the same second. */
+function metaFor(memo, owner, key, p){
+  const name = p.name, shot = shotOf(p);
   const saved = owner.savedMedia || [];
-  return memo[key] || saved.find(m => m.key === key) || saved.find(m => m.name === name && !m.extra)
-      || (Object.entries(memo).filter(([k]) => k.startsWith(name + '|')).pop() || [])[1] || null;
+  return memo[key] || saved.find(m => m.key === key) || saved.find(m => m.name === name && !m.extra && sameShot(m.shot, shot))
+      || (shot != null && Object.entries(memo).filter(([k, m]) => m.shot === shot && k.startsWith(name + '|')).pop() || [])[1] || null;
 }
 
 /* Loads photos and videos into the active track. */
@@ -5580,8 +5633,8 @@ async function loadPhotos(files, owner, quiet, extra){
   if (!files.length){ if (!quiet) toast('No photos or videos (jpg, png, webp, heic, mp4, mov) in this selection.', true); return; }
   if (!window.exifr){
     // full build: the “lite” build only reads JPEG and HEIC, not PNG
-    try { await loadScript('https://cdn.jsdelivr.net/npm/exifr@7.1.3/dist/full.umd.js'); }
-    catch(e){ toast('EXIF reading unavailable (library not loaded).', true); }
+    try { await loadLib('exifr.full.umd.js', 'exifr@7.1.3/dist/full.umd.js', 'sha384-KrOocIA+lZcNUz2MDavnT/FuX+CbTREJihUi0bp8QUSwhE2AkGTNpv2b7yMbBkx5'); }
+    catch(e){ Keep.bar('The dates and positions of the photos could not be read: the “lib” folder is missing and the internet cannot be reached. Reload the page once it is back.', [['OK']], true); }
   }
   const memo = readPhotoMemo();
   let added = 0, unreadable = 0;
@@ -5602,7 +5655,7 @@ async function loadPhotos(files, owner, quiet, extra){
         if (m.wall != null) p.date = wallDate(m.wall);
         else if (m.utc != null) p.date = new Date(m.utc);
       } catch(e){ unreadable++; console.warn('unreadable video metadata', f.name, e.message); }
-      applyPhotoMeta(p, extra ? memo[key] || (owner.savedMedia || []).find(m => m.key === key) : metaFor(memo, owner, key, f.name));
+      applyPhotoMeta(p, extra ? memo[key] || (owner.savedMedia || []).find(m => m.key === key) : metaFor(memo, owner, key, p));
       list.push(p); added++;
       continue;
     }
@@ -5630,7 +5683,7 @@ async function loadPhotos(files, owner, quiet, extra){
         if (Number.isFinite(ow) && Number.isFinite(oh) && ow > 0 && oh > 0) p.ar = turned ? oh/ow : ow/oh;
       } catch(e){ unreadable++; console.warn('unreadable EXIF', f.name, e.message); }
     }
-    applyPhotoMeta(p, extra ? memo[key] || (owner.savedMedia || []).find(m => m.key === key) : metaFor(memo, owner, key, f.name));
+    applyPhotoMeta(p, extra ? memo[key] || (owner.savedMedia || []).find(m => m.key === key) : metaFor(memo, owner, key, p));
     list.push(p); added++;
   }
   owner.expectedMedia = 0;
@@ -6058,7 +6111,7 @@ function renderClipList(){
   const vids = clipVideos();
   box.innerHTML = '';
   if (!vids.length){
-    box.innerHTML = `<div class="empty">No videos for “${escapeHtml(activeEntry()?.title || 'this track')}”.<br>Load the track’s media folder in the Track photos &amp; videos panel.</div>`;
+    box.innerHTML = `<div class="empty">No videos for “${escapeHtml(activeEntry()?.title || 'this track')}”.<br>Load the track’s folder in 📷 Photos &amp; videos, 📁 Folder &amp; positions.</div>`;
     return;
   }
   for (const p of vids){
@@ -7149,9 +7202,11 @@ function refreshPhotoMarkers(){
 /*  VIDEO EXPORT                                                            */
 /* ======================================================================== */
 let cancelFlag=false;
-function loadScript(src){
+/* A library: the copy delivered with the app, else the same one from the internet. */
+const loadLib = (file, npm, sum) => loadScript('lib/' + file).catch(() => loadScript('https://cdn.jsdelivr.net/npm/' + npm, sum));
+function loadScript(src, sum){
   return new Promise((res,rej)=>{
-    const s=document.createElement('script'); s.src=src; s.onload=res; s.onerror=()=>rej(new Error('Failed to load: '+src));
+    const s=document.createElement('script'); if (sum){ s.integrity=sum; s.crossOrigin='anonymous'; } s.src=src; s.onload=res; s.onerror=()=>rej(new Error('Failed to load: '+src));
     document.head.appendChild(s);
   });
 }
@@ -7162,8 +7217,14 @@ function setExportUI(on, pct, label){
   $('#expHint').textContent = label || 'Frame-by-frame rendering: each tile is awaited before capture. Export continues if you switch windows.';
   $$('#panel input,#panel select,#notesPanel input,#notesPanel select,#chOpts input,#trackSel').forEach(el=>el.disabled=on);
   $('#cancelExport').disabled=false;
-  $('#play').disabled=on; $('#scrub').disabled=on; $('#prefetch').disabled=on;
+  $('#play').disabled=on; $('#scrub').disabled=on; $('#rewind').disabled=on; $('#prefetch').disabled=on;
 }
+/* While an export or a preload runs, keys do nothing to the project (shortcuts
+   with ⌘ or Ctrl stay, and Tab, Enter and Space on a button). */
+window.addEventListener('keydown', e => {
+  if (!exporting || e.metaKey && !/^z$/i.test(e.key) || e.ctrlKey && !/^z$/i.test(e.key)) return;
+  e.stopImmediatePropagation();
+}, true);
 function download(blob, name){
   const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name;
   a.click(); setTimeout(()=>URL.revokeObjectURL(a.href), 20000);
@@ -7252,7 +7313,7 @@ async function exportVideo({ file } = {}){
     if (file === undefined) file = await askFilmFile(name);       // right after the click: the browser requires it
     if (file === false) return canceled();
     letGo = await Exp.hold();
-    if (!window.Mp4Muxer) await loadScript('https://cdn.jsdelivr.net/npm/mp4-muxer@5.2.1/build/mp4-muxer.min.js');
+    if (!window.Mp4Muxer) await loadLib('mp4-muxer.js', 'mp4-muxer@5.2.1/build/mp4-muxer.js', 'sha384-wr0AQH9RBAKio/g7bHM5245MBCU5B/b0Y9u42cTxRYQQJXKEijZvWEJKL9JG26hs');
     closePhotos(photos); still.ok = false; still.sig = '';
     await exportSize(k);
 
@@ -7477,6 +7538,204 @@ async function exportRealtime(fps, bitrate, frames){
 
 <script>
 /* ======================================================================== */
+/*  PROTECTING THE WORK                                                     */
+/* ======================================================================== */
+/* The project file is only written by 💾 Save. Between two saves, a safety copy
+   of the whole project (without the GPX texts, stored once) is kept in the
+   browser a few seconds after each change. When the project is opened again,
+   that copy is put back by itself if the file is still the one it was made
+   from; otherwise (saved meanwhile by another window, say) the user chooses.
+   The connector's window works on its own: nothing here is active in it. */
+/* A problem nobody expected is at least shown; the details are in the console. */
+{ let last = 0;
+  const seen = e => {
+    if (!e || e.name === 'AbortError' || e.name === 'NotAllowedError' || Date.now() - last < 10000) return;
+    if (/maplibre/.test(e.stack || '')) return;            // a frame drawn while the map changes style: the next one is right
+    last = Date.now(); toast(`Unexpected problem: ${String(e.message || e).slice(0, 140)}. If something looks wrong, save the project and reload the page.`, true);
+  };
+  addEventListener('error', e => seen(e.error));
+  addEventListener('unhandledrejection', e => seen(e.reason)); }
+
+const Keep = (() => {
+  const off = window.__gcBuild !== undefined, DRAFT = 'draft:', GPX = 'gpx:', OTHER = ':other';
+  let cleanSig = null;                                  // the project as it is in its file; null: differs, or no file
+  let base = null, mtime = null;                        // savedAt and date of the file, as opened or saved here
+  let lastSig = null, busy = null, restored = null, offered = null, told = false, loading = false, later = false, wrote = null;       // wrote: where the last copy went
+  const kept = new Set();                               // GPX texts already stored
+
+  /* What the user decided, and nothing else: files found again or not, measured
+     proportions and the active track are no change. */
+  const chosen = m => [m.manual ? [m.lat, m.lon] : null, m.include, m.pass, m.segs, m.xd, m.ord, m.reel, m.crop, m.dur, m.cap].map(x => x ?? null);
+  const hashes = new Map();                             // GPX text → short name, worked out once
+  function gpxId(g){
+    let h = hashes.get(g.content);
+    if (!h){ if (hashes.size > 60) hashes.clear(); hashes.set(g.content, h = trackKey({ gpxText:g.content, gpxName:'' })); }
+    return g.filename + h;
+  }
+  const plain = x => x && ({ ...x, folder:undefined, items:x.items.map(i => ({ ...i, on:i.on !== false, vol:i.vol ?? 1, fin:i.fin || 0, fout:i.fout || 0, off:i.off || 0, d:i.d ?? null, lat:i.lat ?? null, lon:i.lon ?? null })) });
+  function signature(data){
+    const { savedAt, active, name, removed, tracks:ts, settings, ...rest } = data, { title, subtitle, dur, ...set } = settings;   // those three belong to the track
+    return JSON.stringify([rest, set, ts.map(t => { const { gpx, media, mediaFolder, music, voice, script, ...o } = t;
+      return [gpxId(gpx), o, plain(music), plain(voice), script && script.items.map(({ path, ...p }) => p),
+              media.map(m => [m.name, m.extra || '', chosen(m)]).filter(x => x[2].some(v => v !== null)).map(x => JSON.stringify(x)).sort()]; })]);
+  }
+  const sigNow = () => signature(buildProjectData());
+  const dirty = () => !off && tracks.length > 0 && sigNow() !== cleanSig;
+  const key = () => DRAFT + (projectDir ? projectDir.name + '/' + projectFilePath : '');
+  const show = d => { const b = $('#saveProject'); if (b) b.classList.toggle('dirty', d); };
+  const when = iso => new Date(iso).toLocaleString([], { day:'numeric', month:'long', hour:'2-digit', minute:'2-digit' });
+
+  /* ---- messages that stay until answered ---- */
+  function bar(text, buttons, err){
+    const b = $('#keepBar'); b.hidden = !text; b.classList.toggle('err', !!err); b.replaceChildren();
+    if (!text) return;
+    const s = document.createElement('span'); s.textContent = text; b.append(s);
+    for (const [label, fn] of buttons){ const x = document.createElement('button'); x.textContent = label; x.onclick = () => { bar(); fn && fn(); }; b.append(x); }
+  }
+
+  /* ---- the safety copy ---- */
+  async function write(sig){
+    const data = buildProjectData(), k = wrote = key();
+    data.tracks = await Promise.all(data.tracks.map(async t => {
+      const id = GPX + gpxId(t.gpx);
+      if (!kept.has(id) && await idb.set(id, t.gpx.content) != null) kept.add(id);
+      return { ...t, gpx:{ filename:t.gpx.filename, ref:id } };
+    }));
+    const ok = data.tracks.every(t => kept.has(t.gpx.ref)) && await idb.set(k, { at:data.savedAt, base, dir:projectDir, data }) != null;
+    if (ok){ lastSig = sig; told = false; }
+    else if (!told){ told = true; bar('The automatic safety copy could not be written (browser storage full?). Click 💾 Save often.', [['OK']], true); }
+  }
+  /* A copy of the current state if it changed; waits for the one in progress. */
+  async function flush(){
+    if (off || loading || !tracks.length) return;
+    if (busy) await busy;
+    const sig = sigNow(), d = sig !== cleanSig; show(d);
+    if (!d){ if (lastSig){ lastSig = null; await drop(key()); } return; }      // back to what the file holds
+    if (sig === lastSig) return;
+    busy = write(sig); try { await busy; } finally { busy = null; }
+  }
+  async function drop(k){
+    await idb.del(k);
+    const all = await idb.keys() || [], used = new Set();
+    for (const x of all) if (String(x).startsWith(DRAFT)) for (const t of (await idb.get(x))?.data.tracks || []) used.add(t.gpx.ref);
+    for (const x of all) if (String(x).startsWith(GPX) && !used.has(x)){ kept.delete(x); await idb.del(x); }
+  }
+  /* The copy with its GPX texts back, or null if one is gone. */
+  async function whole(d){
+    const ts = [];
+    for (const t of d.data.tracks){ const content = await idb.get(t.gpx.ref); if (!content) return null; ts.push({ ...t, gpx:{ filename:t.gpx.filename, content } }); }
+    return { ...d.data, tracks:ts };
+  }
+
+  /* On opening a project: its safety copy, when it continues the file. */
+  async function draftFor(dir, path, savedAt){
+    if (off) return null;
+    if (busy) await busy;
+    loading = true; restored = offered = null; bar();
+    const k = DRAFT + dir.name + '/' + path;
+    let d = await idb.get(k), o = await idb.get(k + OTHER);
+    const same = async x => x && (!x.dir || await x.dir.isSameEntry(dir).catch(() => false));
+    if (!await same(d)) d = null;
+    if (!await same(o)) o = null;
+    if (d && d.base === savedAt){ const w = await whole(d); if (w){ restored = d; return w; } }
+    if (d){ if (await idb.set(k + OTHER, d) != null) await idb.del(k); o = d; }       // set aside: not overwritten by the next one
+    offered = o ? { d:o, k } : null;
+    return null;
+  }
+  function opened(savedAt, date){ base = savedAt; mtime = date; lastSig = null; cleanSig = null; if (!projectDir && !off){ restored = offered = null; clean(); } }
+  function clean(){ cleanSig = sigNow(); show(false); }
+  /* Everything is read: from now on, a difference is a change by the user. */
+  function loaded(){
+    loading = false; if (off) return;
+    if (restored){
+      const d = restored; restored = null; cleanSig = null; lastSig = sigNow(); show(true);
+      bar(`Your changes of ${when(d.at)}, not saved in the project file, have been put back.`, [['💾 Save', saveProjectFlow],
+        ['Go back to the saved file', async () => { if (!confirm(`Lose the changes of ${when(d.at)} that are not in the project file?`)) return loadedAgain(d); await reopen(); }], ['OK']]);
+    } else {
+      clean();
+      if (offered){ const { d, k } = offered; offered = null;
+        bar(`Changes of ${when(d.at)} were never saved, but the project file has changed since. Which version do you want?`, [
+          ['The project file', () => drop(k + OTHER)],
+          ['The unsaved changes', async () => { const w = await whole(d); if (!w){ toast('This safety copy is incomplete.', true); return; }
+            const dir = projectDir, h = projectFileHandle, p = projectFilePath;
+            if (!await mayReplace()) return;
+            openProject(w, true); projectDir = dir; projectFileHandle = h; projectFilePath = p; projectBase = dir.name;
+            const ds = await listDirs(dir, 3); await autoLoadMedia(); await autoLoadMusic(ds); await autoLoadVoice(ds); await autoLoadPassages();
+            cleanSig = null; lastSig = null; await flush(); await drop(k + OTHER); updateProjectInfo(); loadExtras();
+            toast('Unsaved changes put back: check them, then click 💾 Save.'); }]]); }
+      else loose();
+    }
+  }
+  function loadedAgain(d){ restored = d; loaded(); }
+  async function reopen(){ if (busy) await busy; await drop(key()); lastSig = null; clean(); await openFolder(projectDir); }
+
+  /* ---- saving ---- */
+  async function saved(data, date){
+    base = data.savedAt; mtime = date; cleanSig = signature(data); lastSig = null; show(false); bar();
+    if (busy) await busy;
+    if (off) return;
+    if (wrote && wrote !== key()) await drop(wrote);      // the folder or the file name was chosen just now
+    wrote = null; await drop(key());
+  }
+  function failed(e){
+    if (off) return;
+    const why = e.name === 'QuotaExceededError' ? 'the disk is full' : e.name === 'NotFoundError' ? 'the folder or the file was moved or renamed' : e.message || e.name;
+    bar(`The project was NOT saved: ${why}. Your changes are kept in this browser for now.`, [['Try again', saveProjectFlow],
+      ['⤓ Download a copy', () => download(new Blob([JSON.stringify(buildProjectData(), null, 1)], { type:'application/json' }), `${projectSlug()}.gpxcine.json`)], ['Close']], true);
+    flush();
+  }
+  /* Before writing: is the file still the one opened here? Its previous version
+     is kept beside it (.bak). */
+  async function mayWrite(path){
+    if (off) return true;                               // the connector checks and copies by itself
+    let f = null;
+    try { f = await (projectFileHandle || await projectDir.getFileHandle(path)).getFile(); } catch(e){ if (e.name !== 'NotFoundError') throw e; }
+    if (!f) return true;
+    const other = f.lastModified !== mtime;
+    if (other && !confirm(`“${path}” has been changed since it was opened here, probably in another window. Replace it with this version? The other one will be kept as “${path}.bak”.`)) return false;
+    try {
+      const parts = path.split('/'), dir = await dirAtPath(projectDir, parts.slice(0, -1).join('/')), w = await (await dir.getFileHandle(parts.at(-1) + '.bak', { create:true })).createWritable();
+      try { await w.write(f); await w.close(); } catch(e){ if (w.abort) await w.abort().catch(() => {}); throw e; }
+    } catch(e){ if (other) throw e; console.warn('backup', e); }        // never replace another version without its copy
+    return true;
+  }
+  /* Work on tracks never saved in a folder: offered until opened or deleted. */
+  async function loose(){
+    if (off || later) return;
+    let d = await idb.get(DRAFT);
+    if (d){ if (await idb.set(DRAFT + OTHER, d) != null) await idb.del(DRAFT); } else d = await idb.get(DRAFT + OTHER);
+    const w = d && await whole(d); if (!w || !$('#keepBar').hidden) return;
+    bar(`Work of ${when(d.at)} was never saved in a folder.`, [
+      ['Open it', async () => { if (!await mayReplace()) return; openProject(w); opened(null, null); cleanSig = null; show(true); await flush(); await drop(DRAFT + OTHER); }],
+      ['Delete it', () => { if (confirm('Delete this work for good?')) drop(DRAFT + OTHER); }], ['Later', () => { later = true; }]]);
+  }
+  /* Before another project takes the place of this one. */
+  async function mayReplace(){
+    if (!dirty()) return true;
+    await flush();
+    return confirm('This project has changes that are not saved in its file. Open anyway? They stay in this browser and come back when you open this project again.');
+  }
+  function leaving(e){ if (exporting && !off || dirty()){ flush(); e.preventDefault(); e.returnValue = ''; } }
+
+  /* A track removed by the user is not picked up again from the folder. */
+  const K = { off, bar, dirty, clean, opened, loaded, draftFor, saved, failed, mayWrite, mayReplace, leaving, flush, removed:[],
+    trackRemoved:t => { K.removed.push(t.gpxName); },
+    removedNames:() => [...new Set(K.removed.map(n => n.toLowerCase()))].filter(n => !tracks.some(t => t.gpxName.toLowerCase() === n)),
+    done:() => { loading = false; },                     // opening is over, even if it failed
+    forget:() => { if (!off) drop(key()); lastSig = cleanSig = null; show(false); bar(); },
+    start(){
+      if (off) return;
+      setInterval(() => { if (!exporting && !playing) flush().catch(e => console.warn('safety copy', e)); }, 2500);
+      document.addEventListener('visibilitychange', () => { if (document.hidden) flush().catch(() => {}); });
+      // work on tracks never saved in a folder
+      if (!tracks.length) loose();
+    } };
+  return K;
+})();
+</script>
+
+<script>
+/* ======================================================================== */
 /*  SOUNDTRACK                                                              */
 /* ======================================================================== */
 /* Each track has its own music folder (mp3, m4a, wav…). The songs play one
@@ -7498,7 +7757,11 @@ function musicFromSaved(m){
 }
 function musicForSave(t){
   const m = t.music; if (!m) return null;
-  const items = m.items.length ? m.items.map(i => ({ name:i.name, on:i.on, vol:i.vol, fin:i.fin, fout:i.fout })) : m.saved;
+  const items = m.items.map(i => ({ name:i.name, on:i.on, vol:i.vol, fin:i.fin, fout:i.fout }));
+  for (const x of m.saved) if (!items.some(i => i.name === x.name)){       // file missing: kept, after the song it followed
+    const { after, ...it } = x, k = items.findIndex(i => i.name === after);
+    items.splice(after === undefined ? items.length : k + 1, 0, it);
+  }
   return { folder:m.folder, vol:m.vol, xfade:m.xfade, endFade:m.endFade, loop:m.loop, extend:m.extend, items };
 }
 const curMusic = () => { const e = activeEntry(); return e ? (e.music || (e.music = musicFromSaved())) : null; };
@@ -8099,11 +8362,11 @@ function audioDuration(file){
   });
 }
 /* Keeps the saved order and settings (by file name); new files go last, by name. */
-async function loadMusic(e, files, dir, rel){
+async function loadMusic(e, files, dir, rel, keep){
   files = [...files].filter(f => AUDIO_RE.test(f.name));
   const m = e.music || (e.music = musicFromSaved());
   releaseMusic(m);
-  const saved = m.items.length ? m.items : m.saved, byName = new Map(saved.map((s, i) => [s.name, { s, i }]));
+  const saved = m.items.length ? musicForSave(e).items : m.saved, byName = new Map(saved.map((s, i) => [s.name, { s, i }]));
   files.sort((a, b) => {
     const x = byName.get(a.name), y = byName.get(b.name);
     if (x && y) return x.i - y.i;
@@ -8114,7 +8377,11 @@ async function loadMusic(e, files, dir, rel){
     const s = byName.get(f.name)?.s || {};
     return { name:f.name, file:f, dur:await audioDuration(f), on:s.on ?? true, vol:s.vol ?? 1, fin:s.fin ?? 0, fout:s.fout ?? 0 };
   }));
-  m.saved = [];
+  // songs of the project whose file is missing keep their settings and their
+  // place, unless this is another playlist altogether
+  const there = new Set(m.items.map(i => i.name));
+  m.saved = !keep && !saved.some(x => there.has(x.name)) ? []
+          : saved.map((x, i) => ({ name:x.name, on:x.on, vol:x.vol, fin:x.fin, fout:x.fout, after:i ? saved[i-1].name : null })).filter(x => !there.has(x.name));
   m.dir = dir || null;
   if (rel != null) m.folder = rel;
   if (e === activeEntry()){ renderMusicPanel(); musicRestart(); }
@@ -8153,13 +8420,13 @@ async function autoLoadMusic(dirs){
     cands.push(...dirs.filter(d => trackMatchesName(t, d.h.name)).sort((a, b) => musicy(b) - musicy(a)));
     for (const c of cands){
       const fs = await audioFilesFromHandle(c.h);
-      if (fs.length){ await loadMusic(t, fs, c.h, c.path.join('/')); n++; break; }
+      if (fs.length){ await loadMusic(t, fs, c.h, c.path.join('/'), true); n++; break; }
     }
   }
   return n;
 }
 
-async function loadVoice(e, files, dir, rel){
+async function loadVoice(e, files, dir, rel, keep){
   files = [...files].filter(f => AUDIO_RE.test(f.name)).sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric:true }));
   const v = e.voice || (e.voice = voiceFromSaved());
   for (const it of v.items){ it.buf = null; it.peaks = null; it.decoding = null; it.an = it.ext = it.extJob = null; }
@@ -8172,7 +8439,9 @@ async function loadVoice(e, files, dir, rel){
              d:Number.isFinite(x.d) ? x.d : null, off:Number.isFinite(x.off) ? x.off : 0, lat:x.lat ?? null, lon:x.lon ?? null };
   }));
   v.items.push(...spoken);
-  v.saved = []; if (rel != null) v.folder = rel;
+  v.saved = !keep && ![...saved.keys()].some(n => names.has(n)) ? []       // see loadMusic
+          : [...saved.values()].filter(x => !v.items.some(i => i.name === x.name)).map(({ name, on, vol, d, off, lat, lon }) => ({ name, on, vol, d, off, lat, lon }));
+  if (rel != null) v.folder = rel;
   voiceVer++;
   if (e === activeEntry()){ renderMusicPanel(); musicRestart(); }
   renderTrackList();
@@ -8201,7 +8470,7 @@ async function autoLoadVoice(dirs){
     cands.push(...dirs.filter(d => trackMatchesName(t, d.h.name) && VOICE_DIR_RE.test(d.path.join('/'))));
     for (const c of cands){
       const fs = await audioFilesFromHandle(c.h);
-      if (fs.length){ await loadVoice(t, fs, c.h, c.path.join('/')); n++; break; }
+      if (fs.length){ await loadVoice(t, fs, c.h, c.path.join('/'), true); n++; break; }
     }
   }
   return n;
@@ -8243,6 +8512,17 @@ function renderVoiceList(){
     row.ondragstart = ev => { ev.dataTransfer.setData('text/plain', 'voice:' + i); ev.dataTransfer.effectAllowed = 'copyMove'; };
     box.appendChild(row);
   });
+  missingSounds(box, v);
+}
+
+/* Sounds of the project whose file is not in the folder any more. */
+function missingSounds(box, s){
+  if (s && s.items.length) for (const x of s.saved){
+    const row = document.createElement('div'), b = document.createElement('button');
+    row.className = 'mnote'; row.textContent = `⚠ “${x.name}” is missing: put the file back in the folder, its settings are kept. `;
+    b.textContent = 'Forget it'; b.onclick = () => { s.saved = s.saved.filter(y => y !== x); renderMusicPanel(); };
+    row.append(b); box.append(row);
+  }
 }
 
 /* Same loudness for every song: energy of its louder half, brought to the quietest one's. */
@@ -8323,6 +8603,7 @@ function renderMusicPanel(){
     };
     box.appendChild(row);
   });
+  missingSounds(box, m);
   if (m && m.items.length){
     const used = plan.filter(s => s.start < T), end = used.length ? Math.min(T, used[used.length-1].end) : 0;
     const note = document.createElement('div'); note.className = 'mnote';
@@ -8644,6 +8925,7 @@ async function autoLoadPassages(){
       if (!f) continue;
       const dur = await audioDuration(f);
       if (!passageItem(t, p)) v.items.push({ name:p.file, file:f, dur, on:p.on, vol:p.vol, d:p.d, off:p.off, lat:p.lat, lon:p.lon });
+      v.saved = v.saved.filter(x => x.name !== p.file);
     }
   }
   voiceVer++; renderTrackList(); updatePanelCounts();
@@ -9138,6 +9420,8 @@ const TextTab = (() => {
     $('#txConnect').onclick = login;
     $('#txKey').onkeydown = ev => { if (ev.key === 'Enter') login(); };
     $('#txRefresh').onclick = () => { connErr = ''; connect(); };
+    // online, the browser's storage is shared with the other sites of the same address
+    if (!/^(localhost|127\.0\.0\.1)$/.test(location.hostname)){ const c = $('#txRemember'); c.checked = false; c.disabled = true; c.parentElement.title = 'Only when the app runs on your own computer (python3 serve.py).'; }
     $('#txLogout').onclick = logout;
     $('#txPlan').onclick = signIn;
     $('#txCancel').onclick = () => { if (signing) signing(); };
@@ -9210,7 +9494,9 @@ function restoreSettings(){
 $('#file').addEventListener('change', e=>{ if (e.target.files.length) loadFiles(e.target.files); e.target.value=''; });
 $('#clearTracks').onclick = ()=>{
   if (!tracks.length || exporting) return;
-  if (tracks.length > 1 && !confirm(`Remove the ${tracks.length} tracks from the list?`)) return;
+  if (Keep.dirty() ? !confirm('This project has changes that are not saved. Clear the list and lose them?')
+                   : tracks.length > 1 && !confirm(`Remove the ${tracks.length} tracks from the list?`)) return;
+  Keep.forget();
   tracks.forEach(t => releaseMedia(t.media));
   tracks = []; projectBase = null; projectDir = null; projectFileHandle = null; projectFilePath = '';
   clearActive(); updateProjectInfo();
@@ -9223,6 +9509,7 @@ $('#clearTracks').onclick = ()=>{
 }));
 document.addEventListener('drop', e=>{
   if (!e.dataTransfer) return;
+  if (exporting){ toast('Wait for the end of the export, or cancel it, before opening something else.', true); return; }
   // a single dropped folder is a project, opened as with “📂 Open”
   const items = [...(e.dataTransfer.items || [])];
   if (HAS_FSA && items.length === 1 && items[0].getAsFileSystemHandle && items[0].webkitGetAsEntry && items[0].webkitGetAsEntry()?.isDirectory){
@@ -9409,11 +9696,13 @@ function layout(){
 new ResizeObserver(layout).observe(wrap);
 layout();
 
+DEFAULTS = collectSettings();
 restoreSettings();
 renderWpList();
 renderPreview();
-window.addEventListener('beforeunload', saveSettings);
+window.addEventListener('beforeunload', e => { saveSettings(); Keep.leaving(e); });
 document.body.classList.add('tab-video'); setTab('track');      // first, choose the day
+Keep.start();
 autoReopen();
 </script>
 </body>

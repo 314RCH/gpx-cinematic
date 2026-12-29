@@ -79,6 +79,12 @@ const web = http.createServer((q, r) => {
   if (q.method !== 'GET' || !['localhost', '127.0.0.1'].includes(host)) { r.writeHead(403).end(); return; }
   const p = q.url.split('?')[0];
   if (p === '/__gpxcine') { r.end('gpx-cinematic-connector'); return; }
+  const lib = /^\/lib\/([\w-]+(?:\.[\w-]+)*\.(js|css))$/.exec(p);          // the libraries delivered with the app
+  if (lib) {
+    try { const b = fs.readFileSync(path.join(opt.app, 'lib', lib[1])); r.writeHead(200, { 'content-type': lib[2] === 'js' ? 'text/javascript' : 'text/css', 'cache-control': 'no-cache' }).end(b); }
+    catch { r.writeHead(404).end(); }
+    return;
+  }
   if (p !== '/' && p !== '/index.html') { r.writeHead(404).end(); return; }
   try { const s = readApp(); r.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }).end(s.replace('<head>', `<head><script>window.__gcBuild='${buildOf(s)}'</script>`)); }
   catch (e) { r.writeHead(500, { 'content-type': 'text/plain; charset=utf-8' }).end(e.message); }

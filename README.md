@@ -560,7 +560,19 @@ replay/
   the update.
 - **💾 Save** (or ⌘S): writes directly to the project file; the first time,
   choose the folder to create it in. Media folders are stored in it as
-  relative paths.
+  relative paths. The previous version stays beside it as `.gpxcine.json.bak`.
+  A dot on the button means that something is not saved yet. If the file was
+  changed meanwhile by another window, the app asks before replacing it, and
+  if saving fails it says why and offers a copy to download.
+- **Safety copy**: a few seconds after each change, the browser keeps a copy of
+  the project. If the page closes before 💾 Save, the changes are put back the
+  next time the project is opened, with a button to go back to the saved
+  file. If the file has changed since, you choose between the two versions.
+  Saving deletes the copy.
+- **Removing a track** (×): asks first; a removed track is not picked up again
+  from the folder. To have it back, drop its GPX file onto the page.
+- **Missing sound file**: its settings and its place are kept until the file is
+  back, or until **Forget it** is clicked in the 🎵 Soundtrack tab.
 - Contents: GPX tracks, titles, subtitles, durations, waypoints (name,
   exact location, color), start/finish, settings, active track, and for each
   media item its hand-placed location, its inclusion choice and, for a video,
@@ -792,6 +804,12 @@ use.
 ## Files
 
 - `index.html` — the whole app (interface, animation engine, export)
+- `lib/` — the libraries it uses (map, photo data, MP4 writing); keep it next to
+  `index.html`
+- `serve.py` — the local server; it only gives `index.html` and `lib/`
+- `connector/` — lets Claude drive the app (see its README)
+- `tests/` — automatic tests: `node tests/run.mjs` (Node 22 and Chrome, about a
+  minute, nothing to install; no file of yours is touched)
 - `samples/photos/` — test photos geotagged along the tracks (including
   a group of 3 at Plan Lachat, one off track and one without GPS)
 - `samples/` — adjoining test tracks: Télégraphe → Valloire, Valloire →
