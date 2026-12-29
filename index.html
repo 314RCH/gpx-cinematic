@@ -3263,7 +3263,7 @@ function updateClock(f){
   if (document.activeElement !== $('#scrub')) $('#scrub').value = Math.round(clamp(curT/TL.total,0,1)*1000);
 }
 function setPlaying(v){
-  if (!track || editing) v=false;
+  if (!track || editing || exporting) v=false;
   playing=v; $('#play').textContent = v ? '❚❚' : '▶';
   if (v){
     if (curT >= TL.total-0.01) curT = 0;
@@ -3707,7 +3707,9 @@ function collectSettings(){
   });
   return o;
 }
+let DEFAULTS = {};                                     // the settings of a new project, read when the page starts
 function applySettings(o){
+  o = { ...DEFAULTS, ...o };                            // an old project does not take what the previous one had set
   Object.keys(o||{}).forEach(id=>{
     const el = $('#'+id); if (!el) return;
     if (el.type==='checkbox') el.checked = !!o[id]; else el.value = o[id];
@@ -3730,11 +3732,12 @@ function mediaMetaForSave(t){
                                      segs: p.kind === 'video' ? SEGS_OUT(p) : null, xd: p.kind === 'video' ? (p.xd ?? null) : null,
                                      ord: Number.isFinite(p.ord) ? p.ord : null,
                                      reel: p.reel ?? null, ar: Number.isFinite(p.ar) && p.arM ? Math.round(p.ar*1e4)/1e4 : null,
-                                     crop: p.crop ?? null, dur: p.dur ?? null, cap: p.caption ?? null, extra: p.extra ?? null }));
+                                     crop: p.crop ?? null, dur: p.dur ?? null, cap: p.caption ?? null, extra: p.extra ?? null, shot: shotOf(p) }));
   // a reloaded file replaces the old entry with the same name (even if its key
   // changed: edited file, modified date…) — no duplicates piling up
-  const keys = new Set(loaded.map(m => m.key)), names = new Set(loaded.filter(m => !m.extra).map(m => m.name));
-  return loaded.concat((t.savedMedia || []).filter(m => !keys.has(m.key) && (m.extra || !names.has(m.name))));
+  const keys = new Set(loaded.map(m => m.key)), names = new Map();
+  for (const m of loaded) if (!m.extra) names.set(m.name, [...(names.get(m.name) || []), m.shot]);
+  return loaded.concat((t.savedMedia || []).filter(m => !keys.has(m.key) && (m.extra || !(names.get(m.name) || []).some(s => sameShot(s, m.shot)))));
 }
 function buildProjectData(){
   rememberTrackFields();
@@ -4402,6 +4405,9 @@ const mapTab = () => { if (!editing) setTab('places'); };
 let photos = [];
 const PHOTO_MEMO = 'gpxcine.photos';
 const photoKey = f => `${f.name}|${f.size}|${f.lastModified}`;
+/* When it was shot, by the camera's own clock: tells apart two files of the same name. */
+const shotOf = p => p.shot ?? p.wall ?? p.utc ?? null;
+const sameShot = (a, b) => a == null || b == null || a === b;
 function readPhotoMemo(){ try { return JSON.parse(localStorage.getItem(PHOTO_MEMO) || '{}'); } catch(e){ return {}; } }
 function writePhotoMemo(entries){
   const m = readPhotoMemo();
@@ -4409,7 +4415,7 @@ function writePhotoMemo(entries){
                                          pass: e.passD ?? e.pass ?? null,
                                          segs: e.kind === 'video' ? SEGS_OUT(e) : (e.segs ?? null), xd: e.xd ?? null, ord: Number.isFinite(e.ord) ? e.ord : null,
                                          reel: e.reel ?? null, ar: Number.isFinite(e.ar) && e.arM ? Math.round(e.ar*1e4)/1e4 : null,
-                                         crop: e.crop ?? null, dur: e.dur ?? null, cap: e.caption ?? e.cap ?? null,
+                                         crop: e.crop ?? null, dur: e.dur ?? null, cap: e.caption ?? e.cap ?? null, shot: shotOf(e),
                                          tin: e.tin ?? null, tout: e.tout ?? null };   // trim from an older project
   try { localStorage.setItem(PHOTO_MEMO, JSON.stringify(m)); } catch(e){}
 }
@@ -5453,11 +5459,13 @@ async function pickTrackFolder(){
 
 /* A file's remembered settings (hand-placed position, video choice,
    pass). Exact key first; if the file was edited (different size or
-   date), they are found by its name, in the project then in the browser. */
-function metaFor(memo, owner, key, name){
+   date), they are found by its name, in the project then in the browser —
+   where all tracks are mixed, so only for a picture shot at the same second. */
+function metaFor(memo, owner, key, p){
+  const name = p.name, shot = shotOf(p);
   const saved = owner.savedMedia || [];
-  return memo[key] || saved.find(m => m.key === key) || saved.find(m => m.name === name && !m.extra)
-      || (Object.entries(memo).filter(([k]) => k.startsWith(name + '|')).pop() || [])[1] || null;
+  return memo[key] || saved.find(m => m.key === key) || saved.find(m => m.name === name && !m.extra && sameShot(m.shot, shot))
+      || (shot != null && Object.entries(memo).filter(([k, m]) => m.shot === shot && k.startsWith(name + '|')).pop() || [])[1] || null;
 }
 
 /* Loads photos and videos into the active track. */
@@ -5491,7 +5499,7 @@ async function loadPhotos(files, owner, quiet, extra){
         if (m.wall != null) p.date = wallDate(m.wall);
         else if (m.utc != null) p.date = new Date(m.utc);
       } catch(e){ unreadable++; console.warn('unreadable video metadata', f.name, e.message); }
-      applyPhotoMeta(p, extra ? memo[key] || (owner.savedMedia || []).find(m => m.key === key) : metaFor(memo, owner, key, f.name));
+      applyPhotoMeta(p, extra ? memo[key] || (owner.savedMedia || []).find(m => m.key === key) : metaFor(memo, owner, key, p));
       list.push(p); added++;
       continue;
     }
@@ -5519,7 +5527,7 @@ async function loadPhotos(files, owner, quiet, extra){
         if (Number.isFinite(ow) && Number.isFinite(oh) && ow > 0 && oh > 0) p.ar = turned ? oh/ow : ow/oh;
       } catch(e){ unreadable++; console.warn('unreadable EXIF', f.name, e.message); }
     }
-    applyPhotoMeta(p, extra ? memo[key] || (owner.savedMedia || []).find(m => m.key === key) : metaFor(memo, owner, key, f.name));
+    applyPhotoMeta(p, extra ? memo[key] || (owner.savedMedia || []).find(m => m.key === key) : metaFor(memo, owner, key, p));
     list.push(p); added++;
   }
   owner.expectedMedia = 0;
@@ -7033,8 +7041,14 @@ function setExportUI(on, pct, label){
   $('#expHint').textContent = label || 'Frame-by-frame rendering: each tile is awaited before capture. Export continues if you switch windows.';
   $$('#panel input,#panel select,#notesPanel input,#notesPanel select,#chOpts input,#trackSel').forEach(el=>el.disabled=on);
   $('#cancelExport').disabled=false;
-  $('#play').disabled=on; $('#scrub').disabled=on; $('#prefetch').disabled=on;
+  $('#play').disabled=on; $('#scrub').disabled=on; $('#rewind').disabled=on; $('#prefetch').disabled=on;
 }
+/* While an export or a preload runs, keys do nothing to the project (shortcuts
+   with ⌘ or Ctrl stay, and Tab, Enter and Space on a button). */
+window.addEventListener('keydown', e => {
+  if (!exporting || e.metaKey && !/^z$/i.test(e.key) || e.ctrlKey && !/^z$/i.test(e.key)) return;
+  e.stopImmediatePropagation();
+}, true);
 function download(blob, name){
   const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name;
   a.click(); setTimeout(()=>URL.revokeObjectURL(a.href), 20000);
@@ -9130,6 +9144,7 @@ $('#clearTracks').onclick = ()=>{
 }));
 document.addEventListener('drop', e=>{
   if (!e.dataTransfer) return;
+  if (exporting){ toast('Wait for the end of the export, or cancel it, before opening something else.', true); return; }
   // a single dropped folder is a project, opened as with “📂 Open”
   const items = [...(e.dataTransfer.items || [])];
   if (HAS_FSA && items.length === 1 && items[0].getAsFileSystemHandle && items[0].webkitGetAsEntry && items[0].webkitGetAsEntry()?.isDirectory){
@@ -9316,6 +9331,7 @@ function layout(){
 new ResizeObserver(layout).observe(wrap);
 layout();
 
+DEFAULTS = collectSettings();
 restoreSettings();
 renderWpList();
 renderPreview();
