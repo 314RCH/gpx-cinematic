@@ -1127,7 +1127,7 @@ const INITIAL_BASEMAP = BASEMAPS[SAVED.basemap] ? SAVED.basemap : 'esri';
 const map = new maplibregl.Map({
   container:'map', style:buildStyle(INITIAL_BASEMAP),
   center:[6.86,45.92], zoom:11, pitch:0, bearing:0,
-  maxPitch:85, attributionControl:false, preserveDrawingBuffer:true,
+  maxPitch:85, attributionControl:false, canvasContextAttributes:{ preserveDrawingBuffer:true },
   fadeDuration:0, interactive:true, refreshExpiredTiles:false,
   maxTileCacheSize:1200            // terrain weighs ~128 KB/tile: avoid refetching
 });
@@ -1780,7 +1780,9 @@ async function renderFrame(t, wait){
   const f = frameAt(t);
   applyCam(f.cam);
   pushDone(f.d);
-  if (wait){ await waitIdle(); await syncVideos(f, true); const rj = reelPrefetch(t); if (rj) await rj; }
+  // The map comes last: it is drawn right before it is copied, with nothing to
+  // wait for in between (while a clip seeks, the browser may empty its canvas).
+  if (wait){ await syncVideos(f, true); const rj = reelPrefetch(t); if (rj) await rj; await waitIdle(); }
   else { map.triggerRepaint(); syncVideos(f, false); reelPrefetch(t); }
   composite(f);
   return f;
@@ -1862,9 +1864,9 @@ function drawHUD(f){
   const st  = stateAt(track, f.d);
 
   /* --- readability shading --- */
-  let g = ctx.createLinearGradient(0,H-360,0,H);
-  g.addColorStop(0,'rgba(0,0,0,0)'); g.addColorStop(1,'rgba(0,0,0,0.62)');
-  ctx.fillStyle=g; ctx.fillRect(0,H-360,W,360);
+  let g = ctx.createLinearGradient(0,H-150,0,H);
+  g.addColorStop(0,'rgba(0,0,0,0)'); g.addColorStop(1,'rgba(0,0,0,0.45)');
+  ctx.fillStyle=g; ctx.fillRect(0,H-150,W,150);
   g = ctx.createLinearGradient(0,0,0,240);
   g.addColorStop(0,'rgba(0,0,0,0.48)'); g.addColorStop(1,'rgba(0,0,0,0)');
   ctx.fillStyle=g; ctx.fillRect(0,0,W,240);
@@ -1874,12 +1876,12 @@ function drawHUD(f){
   drawWaypoints(f, acc);
   drawPois(f, st);
   if (f.endA < 0.85) drawMarker(f, st, cur);
+  drawPhotoSpheres(f);                  // last thing on the map: the panels go over it
   drawRose(f);
   drawMinimap(f);
   drawRoad(f);
   if (f.titleA > 0.01) drawTitle(f.titleA);
   if (f.hud > 0.01 && f.endA < 0.9) drawStats(f, st, cur);
-  drawPhotoSpheres(f);
   drawBanner(f, acc);
   drawCaptionStrips(f);
   drawReel(f);
@@ -1942,52 +1944,54 @@ function statCols(f, st){
   }
   return cols;
 }
+/* Panel at the top, right of the minimap: the figures, and the elevation
+   profile under them. On half a frame it narrows to stay beside the photo. */
+const HUD_H = 196;
+const miniShown = () => !!($('#showMinimap').checked && mini && mini.base && mini.track === track);
+function statPanel(f){
+  const prof = $('#showProfile').checked && track.hasEle, x = miniShown() ? MINI.x + mini.w + 20 : MINI.x;
+  const w = lerp(Math.min(600, W - 48 - reelInset() - x), W/2 - 24 - x, f.split);
+  return { x, y:MINI.y, w, h:prof ? HUD_H : 100, prof };
+}
 function drawStats(f, st, acc){
-  const a = f.hud * (1-f.endA);
-  ctx.globalAlpha = a; ctx.textAlign='left';
-  const cols = statCols(f, st);
-  const baseY = H - 78;
-  let x = M;
-  ctx.save();
-  if (f.split > 0){                                // shrunk if needed to fit the left half
-    let tot = -46;
-    for (const c of cols){
-      ctx.font=FONT(600,15); const lw = trackedWidth(c.label, 2.4);
-      ctx.font=FONT(700,58); const vw = ctx.measureText(c.value).width;
-      ctx.font=FONT(500,24); tot += Math.max(lw, vw + ctx.measureText(' '+c.unit).width) + 46;
-    }
-    const k = lerp(1, Math.min(1, (W/2 - M - 40)/tot), f.split);
-    ctx.translate(M, baseY); ctx.scale(k, k); ctx.translate(-M, -baseY);
-  }
-  cols.forEach((c,i)=>{
-    ctx.font=FONT(600,15);
-    const lw = trackedWidth(c.label, 2.4);
-    ctx.font=FONT(700,58); const vw = ctx.measureText(c.value).width;
-    ctx.font=FONT(500,24); const uw = ctx.measureText(' '+c.unit).width;
-    const cw = Math.max(lw, vw+uw);
+  const cols = statCols(f, st), P = statPanel(f), pad = 18;
+  if (!cols.length && !P.prof) return;
+  const a = f.hud * (1 - f.titleA) * (1 - f.endA);
+  if (a < 0.01) return;
+  ctx.globalAlpha = a; ctx.textAlign = 'left';
+  shadow(18, 0.45, 3); ctx.fillStyle = 'rgba(9,12,17,0.88)'; rrect(P.x, P.y, P.w, P.h, 12); ctx.fill(); noShadow();
+  ctx.strokeStyle = 'rgba(255,255,255,0.22)'; ctx.lineWidth = 1.5; rrect(P.x, P.y, P.w, P.h, 12); ctx.stroke();
 
-    shadow(14,0.8,2);
-    ctx.fillStyle = 'rgba(255,255,255,0.72)'; ctx.font=FONT(600,15);
-    tracked(c.label, x, baseY-52, 2.4);
-    ctx.fillStyle = i===0 ? acc : '#fff'; ctx.font=FONT(700,58);
-    ctx.fillText(c.value, x, baseY);
-    ctx.fillStyle = 'rgba(255,255,255,0.72)'; ctx.font=FONT(500,24);
-    ctx.fillText(' '+c.unit, x+vw, baseY);
-    noShadow();
-
-    x += cw + 46;
-    if (i < cols.length-1){
-      ctx.fillStyle='rgba(255,255,255,0.22)'; ctx.fillRect(x-24, baseY-52, 1.5, 54);
-    }
+  const GAP = 46, wide = c => {
+    ctx.font = FONT(600,15); const lw = trackedWidth(c.label, 2.4);
+    ctx.font = FONT(700,58); const vw = ctx.measureText(c.value).width;
+    ctx.font = FONT(500,24); return { vw, cw:Math.max(lw, vw + ctx.measureText(' ' + c.unit).width) };
+  };
+  const ws = cols.map(wide), tot = ws.reduce((s, m) => s + m.cw + GAP, -GAP);
+  const k = cols.length ? Math.min(0.88, (P.w - 2*pad)/tot) : 0, base = P.y + pad + 64*k;
+  ctx.save(); ctx.translate(P.x + pad, base); ctx.scale(k || 1, k || 1);
+  let x = 0;
+  cols.forEach((c, i) => {
+    ctx.fillStyle = 'rgba(255,255,255,0.72)'; ctx.font = FONT(600,15); tracked(c.label, x, -52, 2.4);
+    ctx.fillStyle = i === 0 ? acc : '#fff'; ctx.font = FONT(700,58); ctx.fillText(c.value, x, 0);
+    ctx.fillStyle = 'rgba(255,255,255,0.72)'; ctx.font = FONT(500,24); ctx.fillText(' ' + c.unit, x + ws[i].vw, 0);
+    x += ws[i].cw + GAP;
+    if (i < cols.length - 1){ ctx.fillStyle = 'rgba(255,255,255,0.22)'; ctx.fillRect(x - 24, -62, 1.5, 64); }
   });
   ctx.restore();
-  if ($('#showProfile').checked && track.hasEle && f.split < 0.99) drawProfile(f, acc, a*(1 - f.split));
-  ctx.globalAlpha=1;
+  if (P.prof){
+    const top = cols.length ? base + 24 : P.y + pad + 6;
+    drawProfile(f, acc, a, { x:P.x + pad, y:top, w:P.w - 2*pad, h:P.y + P.h - 14 - top });
+  }
+  ctx.globalAlpha = 1;
 }
 
 /* ------------------------------------------------- elevation profile */
-function drawProfile(f, acc, alpha){
-  const pw=560-reelInset(), ph=132, px=W-M-560, py=H-78-ph+8;   // narrower beside the carousel: the stats keep their room
+function drawProfile(f, acc, alpha, box){
+  const hi=U.elev(track.maxEle), lo=U.elev(track.minEle), top=fmt(hi.v,0)+' '+hi.u, low=fmt(lo.v,0)+' '+lo.u;
+  ctx.font=FONT(500,15);
+  const lab=Math.max(ctx.measureText(top).width, ctx.measureText(low).width)+12;       // room for the two altitudes
+  const px=box.x+lab, pw=box.w-lab, py=box.y, ph=box.h;
   const S=track.samples, range=Math.max(30, track.maxEle-track.minEle);
   const yOf = e => py+ph - ((e-track.minEle)/range)*(ph-16) - 6;
   const xOf = d => px + (d/track.total)*pw;
@@ -2027,9 +2031,8 @@ function drawProfile(f, acc, alpha){
   ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(cx,cy,5.5,0,7); ctx.fill();
 
   ctx.globalAlpha=alpha*0.72; ctx.fillStyle='#fff'; ctx.font=FONT(500,15); ctx.textAlign='right';
-  const hi=U.elev(track.maxEle), lo=U.elev(track.minEle);
-  ctx.fillText(fmt(hi.v,0)+' '+hi.u, px-12, py+14);
-  ctx.fillText(fmt(lo.v,0)+' '+lo.u, px-12, py+ph);
+  ctx.fillText(top, px-12, py+14);
+  ctx.fillText(low, px-12, py+ph);
   ctx.textAlign='left'; ctx.globalAlpha=alpha;
 }
 const st_ele = d => stateAt(track, d).ele;
@@ -2240,7 +2243,7 @@ async function buildMinimap(){
   try {
     if (!miniMap){
       miniMap = new maplibregl.Map({ container:'mini', style:miniStyle(), center:[0,0], zoom:1,
-        interactive:false, attributionControl:false, preserveDrawingBuffer:true, fadeDuration:0 });
+        interactive:false, attributionControl:false, canvasContextAttributes:{ preserveDrawingBuffer:true }, fadeDuration:0 });
       miniMap._bm = currentBasemap;
       await Promise.race([ new Promise(r => miniMap.once('load', r)), delay(9000) ]);
     } else if (miniMap._bm !== currentBasemap){
@@ -2405,8 +2408,7 @@ function drawRoad(f){
   if (a < 0.02) return;
   const rs = curRoads(), k = roadIndexAt(f.d);
   if (k < 0) return;
-  const withMini = $('#showMinimap').checked && mini && mini.base && mini.track === track;
-  const X = MINI.x, Y = withMini ? MINI.y + mini.h + 14 : MINI.y;
+  const X = MINI.x, Y = MINI.y + (miniShown() ? mini.h : statPanel(f).h) + 14;
   // crossfade for 0.6 s after the road changes
   const tk = rs[k].d > 0.5 ? TL.intro + progressForDistance(rs[k].d)*TL.travel : -Infinity;
   const u = easeInOut(clamp((f.t - tk)/0.6, 0, 1));
@@ -3118,13 +3120,13 @@ function drawBanner(f, acc){
   if (a<=0.01) return;
 
   ctx.globalAlpha=a; ctx.textAlign='center';
-  const y = 132 + (1-clamp(age/0.45,0,1))*-24;
+  const P = statPanel(f), y = P.y + P.h + 78 + (1-clamp(age/0.45,0,1))*-24;       // under the figures
   ctx.font=FONT(700,46); const tw=ctx.measureText(best.name).width;
   const dd=U.dist(best.d), sub=`km ${fmt(dd.v,1)}`;
   ctx.font=FONT(500,22); const sw=ctx.measureText(sub).width;
   const bw=Math.max(tw,sw)+96;
-  // beside a half-screen photo: between the minimap and the photo, shrunk if the name is long
-  const x0 = $('#showMinimap').checked && mini && mini.track === track ? MINI.x + mini.w + 24 : $('#showCompass').checked ? MINI.x : M;
+  // beside a half-screen photo: in the left half, shrunk if the name is long
+  const x0 = P.x;
   const room = W/2 - 24 - x0, cx = lerp(W/2, x0 + room/2, f.split), bx=cx-bw/2;
   const k = lerp(1, Math.min(1, room/bw), f.split);
   ctx.save(); ctx.translate(cx, y); ctx.scale(k, k); ctx.translate(-cx, -y);

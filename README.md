@@ -222,7 +222,7 @@ be accepted (✓) or rejected (✗), or all at once.
   carousel (or out of its sphere on the map if it is not in the strip) and
   takes the **right half** of the frame. The map withdraws to the left half,
   stepping back a little, with the marker in the middle of it and the figures
-  below; it stays sharp. The photo is shown whole: what its shape leaves free
+  at the top; it stays sharp. The photo is shown whole: what its shape leaves free
   is filled with a blurred copy of itself, and the caption sits under it.
   Photos in the same group crossfade while the map holds still, then the last
   one returns to the strip. Settings and projects saved with Spotlight before
@@ -358,8 +358,8 @@ exactly as it is.
 **Fixed width, free height.** Every thumbnail keeps its own shape — nothing
 is cropped, portraits stay tall and panoramas stay flat. *Strip width* sets
 how wide they are (200 px by default, of a 1,920 px frame) and *Side size*
-how much smaller the ones away from the middle are. The elevation profile
-narrows by just what the strip takes, and widens again when it is off.
+how much smaller the ones away from the middle are. The panel with the
+figures and the elevation profile stays clear of the strip.
 
 **Choosing what goes in**: in the 📷 Photos & videos tab, **Keep** and
 **Strip only** put a photo in the strip, **Leave out** takes it out. On track, a
@@ -380,7 +380,7 @@ Your own words for the stretches without photos, drawn like a travel
 journal: handwritten ink (Caveat) on cream paper with torn edges and bits of
 tape. Two styles, chosen per note:
 
-- **Caption**: a paper strip above the figures, while the marker keeps
+- **Caption**: a paper strip near the bottom, while the marker keeps
   moving. For short remarks (“Cool morning, the road climbs through the
   larches”).
 - **Story card**: the map blurs and dims, and a page of ruled notebook paper
@@ -683,6 +683,10 @@ converted when it is opened (each colored waypoint becomes a nameless road
 at the same km), so the video looks the same.
 
 ## Displayed figures
+
+The figures and the elevation profile share one panel at the top, right of
+the minimap. When a photo or a video takes the right half of the frame, the
+panel narrows to stay in the left half.
 
 During the journey: **distance**, **altitude**, **max altitude** reached so
 far (and speed if the GPX is timestamped). On the end card: distance,
