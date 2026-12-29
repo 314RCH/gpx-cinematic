@@ -782,6 +782,11 @@ frame-by-frame export is identical to the preview.
   a 48 kHz stereo AAC track (192 kbps) when the track has music.
 - Deterministic rendering: each frame waits for tiles to be fully loaded,
   no blurry tiles or stutter. Export goes on at full speed in the background.
+- **From** / **To** export only a part of the film, for example 1:30 to 2:15:
+  type the moments, or put the playhead there and click **⤓ Here**. The part is
+  shown above the timeline, and picture, music, comments and clips are the same
+  as in the whole film. **Whole film** goes back to everything. The choice is
+  not saved with the project.
 - A map tile that fails is asked for again. With no network, the export pauses
   and resumes by itself. If tiles stay missing, the moments are listed at the end.
 - The computer is kept awake while the page is visible.

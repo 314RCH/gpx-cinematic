@@ -47,6 +47,20 @@ export default ({ test, equal, ok, sleep, ROOT }) => {
       const b = await job; return [a, sa > 5000, b, await size('b.mp4'), exporting, view.width, map.getCenterClampedToGround()]; });
     if (r !== 'none') equal(r, ['done', true, 'canceled', -1, false, 1920, true]);
   });
+  test('only a part of the film can be exported', async p => {
+    const r = await p.run(async () => {
+      if (!('VideoEncoder' in window)) return 'none';
+      await loadFiles([new File([await T.sample('telegraphe.gpx')], 't.gpx')]);
+      for (const [k, v] of Object.entries({ dur: 20, intro: 0, outro: 0, fps: 30 })) document.querySelector('#' + k).value = v; for (const k of ['showMinimap', 'prefetchExport', 'terrain']) document.querySelector('#' + k).checked = false;
+      rememberTrackFields(); rebuildMotion(); waitIdle = async () => true; mapIsBlank = () => false; Exp.ratio = 1;
+      await loadMusic(activeEntry(), [new File([T.wav(30)], 'm.wav')], null, 'm');
+      const type = (id, v) => { const e = document.querySelector(id); e.value = v; e.dispatchEvent(new Event('change')); }, parts = [];
+      type('#partA', 'x'); parts.push(exportPart()); type('#partA', '0:05'); parts.push(exportPart().a); type('#partB', '3'); parts.push(exportPart().a, exportPart().b); type('#partA', '0:02.5');
+      const times = [], draw = renderFrame, mix = renderSoundtrack; let sound = 0; renderFrame = async (t, x) => { times.push(t); await draw(t, x); }; renderSoundtrack = async (...a) => { const b = await mix(...a); sound = b.duration; return b; };
+      let name = ''; const real = download; download = (b, n) => { name = n; }; const res = await exportVideo({ file: null, part: exportPart() }); download = real;
+      document.querySelector('#partAll').click(); return [parts, res, times.length, times[0], Math.abs(sound - 0.5) < 0.001, name.includes('0m02_5s-0m03s'), exportPart()]; });
+    if (r !== 'none') equal(r, [[null, 5, 0, 3], 'done', 15, 2.5, true, true, null]);
+  });
   test('peaks of the mix are brought under full scale, quiet sound is untouched', async p => {
     equal(await p.run(() => { const b = new AudioBuffer({ length: 48000, numberOfChannels: 2, sampleRate: 48000 }), x = b.getChannelData(0); for (let i = 0; i < 48000; i++) x[i] = (i > 20000 && i < 24000 ? 1.8 : 0.3) * Math.sin(i / 8);
       const q = x[1000]; limit(b); let m = 0; for (const v of x) m = Math.max(m, Math.abs(v)); return [m <= 0.961, m > 0.9, x[1000] === q]; }), [true, true, true]);
