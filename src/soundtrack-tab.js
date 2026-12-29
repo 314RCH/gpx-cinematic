@@ -74,7 +74,8 @@ async function autoLoadMusic(dirs){
     const m = t.music || (t.music = musicFromSaved());
     if (m.items.length) continue;
     const cands = [];
-    if (m.folder){ try { cands.push({ h:await dirAtPath(projectDir, m.folder), path:m.folder.split('/') }); } catch(e){} }
+    m.read = false;
+    if (m.folder){ try { cands.push({ h:await dirAtPath(projectDir, m.folder), path:m.folder.split('/') }); m.read = true; } catch(err){ m.read = err.name === 'NotFoundError' && m.folder.includes('/'); } }
     cands.push(...dirs.filter(d => trackMatchesName(t, d.h.name)).sort((a, b) => musicy(b) - musicy(a)));
     for (const c of cands){
       const fs = await audioFilesFromHandle(c.h);
@@ -124,7 +125,8 @@ async function autoLoadVoice(dirs){
     const v = t.voice || (t.voice = voiceFromSaved());
     if (v.items.length) continue;
     const cands = [];
-    if (v.folder){ try { cands.push({ h:await dirAtPath(projectDir, v.folder), path:v.folder.split('/') }); } catch(e){} }
+    v.read = false;
+    if (v.folder){ try { cands.push({ h:await dirAtPath(projectDir, v.folder), path:v.folder.split('/') }); v.read = true; } catch(err){ v.read = err.name === 'NotFoundError' && v.folder.includes('/'); } }
     cands.push(...dirs.filter(d => trackMatchesName(t, d.h.name) && VOICE_DIR_RE.test(d.path.join('/'))));
     for (const c of cands){
       const fs = await audioFilesFromHandle(c.h);
@@ -143,7 +145,7 @@ function renderVoiceList(){
   $('#voiceMix').textContent = !v || !v.items.length ? tr`No voice for this day.` : tr`${v.items.length} voice file(s)` + (off ? ' · ' + tr`⚠ ${off} not placed in the video` : '');
   $('#cVol').value = Math.round((v ? v.clips : VOICE_DEFAULTS.clips)*100); $('#cVolV').textContent = $('#cVol').value + '%';
   $('#voiceInfo').textContent = !v || !rec.length
-    ? (v && v.saved.length ? tr`⚠ ${v.saved.length} comment(s) in the project: choose the folder${v.folder ? ' “' + v.folder + '”' : ''} again` : tr('No voice comments yet.'))
+    ? (goneSounds(v) ? tr`⚠ ${v.saved.length} comment(s) without their file` : v && v.saved.length ? tr`⚠ ${v.saved.length} comment(s) in the project: choose the folder${v.folder ? ' “' + v.folder + '”' : ''} again` : tr('No voice comments yet.'))
     : tr`${rec.length} comment(s) · ${rec.filter(i => i.d != null).length} placed` + (v.folder ? tr` · folder “${v.folder}”` : '');
   box.innerHTML = '';
   (v ? v.items : []).forEach((it, i) => {
@@ -174,9 +176,20 @@ function renderVoiceList(){
   missingSounds(box, v);
 }
 
-/* Sounds of the project whose file is not in the folder any more. */
+/* Sounds of the project whose file is not in the folder any more. The folder was
+   read (`read`: it is empty, or it is gone from the project folder), so there is
+   nothing to choose again. */
+const goneSounds = s => !!(s && s.saved.length && (s.items.length || s.read));
 function missingSounds(box, s){
-  if (s && s.items.length) for (const x of s.saved){
+  if (!goneSounds(s)) return;
+  if (s.saved.length > 1){
+    const row = document.createElement('div'), b = document.createElement('button'), n = s.saved.length;
+    row.className = 'mnote'; row.textContent = tr`⚠ ${n} files are no longer in the folder. If you deleted them on purpose: `;
+    b.className = 'forgetAll'; b.textContent = tr`Remove all ${n} from the project`;
+    b.onclick = () => { if (!confirm(tr`Remove these ${n} sounds from the project, with their place and settings?` + '\n' + s.saved.map(x => x.name).join('\n'))) return; s.saved = []; renderMusicPanel(); toast(tr`${n} sounds removed from the project: remember to save.`); };
+    row.append(b); box.append(row);
+  }
+  for (const x of s.saved){
     const row = document.createElement('div'), b = document.createElement('button');
     row.className = 'mnote'; row.textContent = tr`⚠ “${x.name}” is missing: put the file back in the folder, its settings are kept. `;
     b.textContent = tr('Forget it'); b.onclick = () => { s.saved = s.saved.filter(y => y !== x); renderMusicPanel(); };
@@ -215,7 +228,7 @@ function renderMusicPanel(){
   $('#mEnd').value = fmt(m ? m.endFade : MUSIC_DEFAULTS.endFade, 1);
   $('#mShort').value = m && m.loop ? 'loop' : !m || m.extend ? 'extend' : 'stop';
   $('#musicInfo').textContent = !m || !m.items.length
-    ? (m && m.saved.length ? tr`⚠ ${m.saved.length} song(s) in the project: choose the folder${m.folder ? ' “' + m.folder + '”' : ''} again` : tr('No music for this track yet.'))
+    ? (goneSounds(m) ? tr`⚠ ${m.saved.length} song(s) without their file` : m && m.saved.length ? tr`⚠ ${m.saved.length} song(s) in the project: choose the folder${m.folder ? ' “' + m.folder + '”' : ''} again` : tr('No music for this track yet.'))
     : tr`${m.items.length} song(s)` + (m.folder ? tr` · folder “${m.folder}”` : '');
   box.innerHTML = '';
   const plan = musicPlan(m), T = TL.total;

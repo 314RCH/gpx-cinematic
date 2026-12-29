@@ -233,7 +233,7 @@ async function readProjectDir(dir){
   const nm = await autoLoadMusic(allDirs), nvo = await autoLoadVoice(allDirs);
   await autoLoadPassages();
   Keep.loaded();
-  const quiet = tracks.reduce((n, t) => n + (t.music && t.music.items.length ? t.music.saved.length : 0) + (t.voice && t.voice.items.length ? t.voice.saved.length : 0), 0);
+  const quiet = tracks.reduce((n, t) => n + (goneSounds(t.music) ? t.music.saved.length : 0) + (goneSounds(t.voice) ? t.voice.saved.length : 0), 0);
   const missing = tracks.filter(t => t.expectedMedia && !t.media.length).length;
   toast(tr`Project “${dir.name}” opened · ${tracks.length} track(s)` +
         (sync.updated.length ? tr` · GPX updated: ${sync.updated.map(t => t.gpxName).join(', ')}` : '') +
