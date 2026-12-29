@@ -701,6 +701,7 @@ body.tab-text #textCol{display:flex}
     <section class="grp">
     <label>Follow zoom <span class="v" id="zoomV">15.0</span>
       <input type="range" id="zoom" min="11" max="18" step="0.1" value="15"></label>
+    <p class="hint" id="zoomHint" style="margin:-4px 0 9px" hidden></p>
     <label>Pitch <span class="v" id="pitchV">62°</span>
       <input type="range" id="pitch" min="0" max="80" step="1" value="62"></label>
     <label>Marker position on screen <span class="v" id="anchorV">68%</span>
@@ -934,7 +935,7 @@ function buildTrack(raw){
   } else pts.forEach(p=>p.ele = 0);
 
   // 4. constant-step resampling (basis of the animation)
-  const nSeg  = clamp(Math.round(total/6), 400, 4000);
+  const nSeg  = clamp(Math.round(total/6), 400, 8000);      // 50 m a point for 400 km: bends are not cut
   const step  = total/nSeg;
   const S = new Array(nSeg+1);
   let j = 0;
@@ -1540,7 +1541,7 @@ function progressForDistance(dd){
 function computeCameraTrack(){
   if (!track) return;
   const dur = TL.travel;
-  const N   = clamp(Math.round(dur*24), 400, 4000);
+  const N   = clamp(Math.round(dur*24), 400, 24000);
   const dt  = dur/(N-1);
   const a   = new Float64Array(N);
 
@@ -1627,6 +1628,62 @@ function computeCameraCenter(N, dt){
   const lon = new Float64Array(N), lat = new Float64Array(N);
   for (let k=0;k<N;k++){ lon[k] = lon0 + cx[k]/kx; lat[k] = lat0 + cy[k]/ky; }
   track.camLon = lon; track.camLat = lat;
+  computeCameraHeight(track, dt);
+}
+
+/* ---------------------------------------------------------------------------
+   Camera height.
+   Left to itself, the map keeps the camera at a fixed height above the ground
+   right under its center: every bump of the terrain shakes the picture. The
+   ground along the camera path is therefore read ahead from the terrain tiles
+   and smoothed in time, like the heading. The smoothed height stays close to
+   the real one (an eighth of the camera's distance), so that the camera never
+   goes underground. Until the tiles are there, the map does as before.
+--------------------------------------------------------------------------- */
+const GROUND_TAU = 1;                                  // seconds of film
+const demGrid = new Map();                             // tile url → 256 × 256 heights
+async function demHeights(url){
+  let g = demGrid.get(url); if (g) return g;
+  const im = await createImageBitmap(new Blob([await fetchTile(url)]), { colorSpaceConversion:'none', premultiplyAlpha:'none' });
+  const c = new OffscreenCanvas(256, 256).getContext('2d', { willReadFrequently:true }); c.drawImage(im, 0, 0); im.close();
+  const d = c.getImageData(0, 0, 256, 256).data; g = new Float32Array(65536);
+  for (let i = 0; i < 65536; i++) g[i] = d[4*i]*256 + d[4*i+1] + d[4*i+2]/256 - 32768;
+  demGrid.set(url, g); if (demGrid.size > 400) demGrid.delete(demGrid.keys().next().value);
+  return g;
+}
+function computeCameraHeight(tk, dt){
+  tk.camH = null;
+  if (!$('#terrain').checked){ tk.camHJob = null; return; }
+  const lon = tk.camLon, lat = tk.camLat, N = lon.length, z = Math.min(demMax, 12), n = 256*2**z, tau = GROUND_TAU;
+  const limit = 0.125 * 0.5*H/Math.tan(map.transform.fov/2*D2R) * 40075016.686*Math.cos(lat[0]*D2R)/(512*2**(+$('#zoom').value)) / Math.max(1, +$('#exag').value);
+  const job = tk.camHJob = (async () => {
+    const at = new Array(N), need = new Set();
+    for (let k = 0; k < N; k++){
+      const x = mercX(lon[k])*n - .5, y = mercY(lat[k])*n - .5, X = Math.floor(x), Y = Math.floor(y);
+      at[k] = [X, Y, x - X, y - Y];
+      for (const i of [0, 1]) for (const j of [0, 1]) need.add(((X+i) >> 8) + '/' + ((Y+j) >> 8));
+    }
+    const urlOf = q => DEM_TILES[0].replace(/^cache:/, 'https:').replace('{z}/{x}/{y}', z + '/' + q), G = new Map();
+    await Promise.all([...need].map(async q => G.set(q, await demHeights(urlOf(q)))));
+    if (tk.camHJob !== job) return;                    // settings changed meanwhile
+    const h = (X, Y) => G.get((X >> 8) + '/' + (Y >> 8))[(Y & 255)*256 + (X & 255)];
+    const raw = Float64Array.from(at, ([X, Y, u, v]) => (h(X,Y)*(1-u) + h(X+1,Y)*u)*(1-v) + (h(X,Y+1)*(1-u) + h(X+1,Y+1)*u)*v);
+    const c = raw.slice(), smooth = t => {
+      const al = 1 - Math.exp(-dt/t);
+      for (let k = 1; k < N; k++)    c[k] = c[k-1] + (c[k] - c[k-1])*al;
+      for (let k = N-2; k >= 0; k--) c[k] = c[k+1] + (c[k] - c[k+1])*al;
+    };
+    smooth(tau);
+    for (let k = 0; k < N; k++) c[k] = raw[k] + limit*Math.tanh((c[k] - raw[k])/limit);
+    smooth(tau/4);
+    tk.camH = c;
+    if (tk === track && !exporting && !playing) refreshPreviewSoon();
+  })().catch(() => {});                                // no terrain there: the map's own height
+}
+function camHeightAt(p){
+  const a = track.camH; if (!a) return null;
+  const x = clamp(p,0,1)*(a.length-1), i = Math.min(a.length-2, Math.floor(x));
+  return lerp(a[i], a[i+1], x-i) * +$('#exag').value;
 }
 function camCenterAt(p){
   const x = clamp(p,0,1)*(track.camLon.length-1), i = Math.min(track.camLon.length-2, Math.floor(x)), f = x-i;
@@ -1657,7 +1714,7 @@ function followCam(d, p){
     center: track.camLon ? camCenterAt(p) : [s.lon, s.lat], zoom:+$('#zoom').value,
     bearing: camBearingAt(p),
     pitch:+$('#pitch').value,
-    padding:{ top: H*(2*a-1), bottom:0, left:0, right:0 }, _state:s
+    padding:{ top: H*(2*a-1), bottom:0, left:0, right:0 }, height: camHeightAt(p), _state:s
   };
 }
 function mixCam(A, B, t){
@@ -1666,7 +1723,8 @@ function mixCam(A, B, t){
     zoom:   lerp(A.zoom, B.zoom, t),
     bearing:lerpAngle(A.bearing, B.bearing, t),
     pitch:  lerp(A.pitch, B.pitch, t),
-    padding:{ top:lerp(A.padding.top,B.padding.top,t), bottom:0, left:0, right:0 }
+    padding:{ top:lerp(A.padding.top,B.padding.top,t), bottom:0, left:0, right:0 },
+    height: A.height ?? B.height ?? null       // the overview has none: no bobbing during the flight in or out
   };
 }
 /* Describes the full animation state at time t (seconds). */
@@ -1764,7 +1822,9 @@ function pushDone(d){
   map.getSource('done').setData(doneFC(d));
 }
 function applyCam(cam){
-  map.jumpTo({center:cam.center, zoom:cam.zoom, bearing:cam.bearing, pitch:cam.pitch, padding:cam.padding});
+  const own = cam.height != null && !!map.terrain;
+  if (map.getCenterClampedToGround() === own) map.setCenterClampedToGround(!own);
+  map.jumpTo({center:cam.center, zoom:cam.zoom, bearing:cam.bearing, pitch:cam.pitch, padding:cam.padding, ...(own ? { elevation:cam.height } : {})});
 }
 /* Yields to the event loop without going through setTimeout:
    MessageChannel tasks are not throttled to 1 Hz when the tab
@@ -4446,6 +4506,7 @@ function setEditing(on){
   ['scrollZoom','dragPan','doubleClickZoom','touchZoomRotate','keyboard'].forEach(h=> map[h] && (on?map[h].enable():map[h].disable()));
   if (!on) setClickMode(null);
   if (on){
+    map.setCenterClampedToGround(true);
     map.jumpTo({bearing:0, pitch:0, padding:{top:0,bottom:0,left:0,right:0}});
     fitMap(); mapFar();
     if (map.getSource('done')) map.getSource('done').setData(doneFC(track.total));
@@ -6088,7 +6149,7 @@ function photoBitmap(p){
 /* The active track's clips. For each one, we keep one or more
    segments, joined by a transition of choice (cut, fades…). The editor has
    its own player to browse the file (with sound, which the exported
-   video lacks); “▶ Play edit” plays the result as it will appear.
+   film has too, at its own volume); “▶ Play edit” plays the result as it will appear.
    The edit is remembered like a media file's other settings (browser
    + project) and the timeline is recomputed on every change. */
 let clipSel = null, clipK = 0, clipRaf = 0, clipMont = null;
@@ -7261,7 +7322,6 @@ async function filmSink(file, name){
     async close(){ await chain; check(); await out.close(); },
     async abort(){                                       // what was there before is left untouched
       await chain; await out.abort().catch(() => {});
-      try { if ((await file.getFile()).size === 0 && file.remove) await file.remove(); } catch(e){}
     }
   };
 }
@@ -7281,7 +7341,7 @@ async function exportSize(k){
   const tile = k > 1 ? 128 : 256;
   if (tile !== satTile){
     satTile = tile; map.setStyle(buildStyle(currentBasemap), { diff:false });
-    for (let i = 0; i < 100 && !(map.isStyleLoaded() && map.getSource('route')); i++) await delay(100);
+    for (let i = 0; i < 100 && !(map.isStyleLoaded() && map.getSource('route')); i++){ map.redraw(); await delay(100); }
     lastDoneIdx = -1;
   }
 }
@@ -7316,6 +7376,7 @@ async function exportVideo({ file } = {}){
     if (!window.Mp4Muxer) await loadLib('mp4-muxer.js', 'mp4-muxer@5.2.1/build/mp4-muxer.js', 'sha384-wr0AQH9RBAKio/g7bHM5245MBCU5B/b0Y9u42cTxRYQQJXKEijZvWEJKL9JG26hs');
     closePhotos(photos); still.ok = false; still.sig = '';
     await exportSize(k);
+    if (track.camHJob){ setExportUI(true, 0, 'Reading the terrain…'); await Promise.race([track.camHJob, delay(60000)]); }
 
     if ($('#prefetchExport').checked){
       await prefetchTiles((p, total, got) => setExportUI(true, (0.3*p + 0.7*(total ? got/total : 0))*100,
@@ -7413,6 +7474,7 @@ async function exportVideo({ file } = {}){
   } finally {
     for (const e of [encoder, aenc]) try { if (e && e.state !== 'closed') e.close(); } catch(x){}
     if (sink && !done) await sink.abort();
+    if (file && !done) try { if ((await file.getFile()).size === 0) await file.remove(); } catch(x){}     // the empty file made by the file picker
     letGo(); still.ok = false; closePhotos(photos);
     if (Exp.sized){ await exportSize(1).catch(() => {}); map.setPixelRatio(undefined); Exp.sized = false; }
     exporting=false; setExportUI(false, 0); curT=0; renderPreview();
@@ -9544,7 +9606,7 @@ onChange(['zoom'], computeCameraTrackSafe);          // the freedom radius depen
 onChange(['ahead','smooth','inertia','maxrot','freedom'], rebuildMotion);
 onChange(['dur','intro','outro','pace'], ()=>{ rememberTrackFields(); rebuildMotion(); curT=Math.min(curT, TL.total); });
 onChange(['units'], ()=>{ renderTrackList(); if (track){ renderWpList(); showTrackInfo(); } });
-onChange(['terrain','relief','exag'], ()=>{ applyTerrain(); invalidateOverview(); });
+onChange(['terrain','relief','exag'], ()=>{ applyTerrain(); computeCameraTrackSafe(); invalidateOverview(); });
 $('#basemap').addEventListener('change', ()=>{ saveSettings(); setBasemap($('#basemap').value); });
 
 /* ---- transport ---- */
@@ -9648,7 +9710,20 @@ const PANELS = 'gpxcine.bands';
     });
   }
 })();
+/* The ground must not rush past: beyond about 14 pixels a frame, the eye sees jerks. */
+const RUSH = 14;
+function updateZoomHint(){
+  const el = $('#zoomHint'), z = +$('#zoom').value; if (!el) return;
+  const mpp = 40075016.686*Math.cos(track ? track.samples[0].lat*D2R : 0)/(512*2**z);
+  const px = track ? track.total/TL.travelBase/(+$('#fps').value || 30)/mpp : 0, best = Math.max(11, Math.floor((z - Math.log2(px/RUSH))*10)/10);
+  el.hidden = !(px > RUSH && best < z); if (el.hidden || +el.dataset.z === best) return;
+  el.dataset.z = best;
+  const b = document.createElement('button'); b.textContent = `Zoom ${best.toFixed(1)}`; b.style.cssText = 'padding:1px 7px;margin-left:4px';
+  b.onclick = () => { $('#zoom').value = best; $('#zoom').dispatchEvent(new Event('input')); };
+  el.replaceChildren('The ground goes by very fast for this distance: farther away, the film is smoother.', b);
+}
 function updatePanelCounts(){
+  updateZoomHint();
   const e = activeEntry(), set = (k, v) => { const el = document.querySelector(`.cnt[data-cnt="${k}"]`); if (el) el.textContent = v || ''; };
   set('track', tracks.length ? `${tracks.length} track${tracks.length > 1 ? 's' : ''}` : '');
   set('spots', waypoints.length + (e && e.pois ? e.pois.length : 0) || '');

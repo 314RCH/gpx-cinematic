@@ -304,7 +304,7 @@ needs Chrome or Edge.
 
 On the left, the active track’s videos (edit duration, number of segments,
 km or status: unplaced, excluded, off track). On the right, the editor’s
-player (with sound, which the exported video does not have; 🔇/🔊) and a
+player (with sound; 🔇/🔊) and a
 timeline illustrated with frames from the clip.
 
 A clip can keep **several segments**, played in order:
@@ -444,6 +444,12 @@ soundtrack plays with the picture (🔊 / 🔇 in the transport bar mutes it
 without affecting the export); playback is clocked on the audio, so picture
 and sound stay in sync, and both wait together if tiles are still loading.
 Only the songs the video actually reaches are decoded.
+
+**Sound of the clips**: what was recorded with the videos is heard in the
+preview and in the film, over the extracts shown. *Clips* sets the overall
+volume (0: silent) and each clip has its own in Photos & videos. The music goes
+down a little under a clip, and a clip goes down under a comment. *Even out the
+songs* gives every song about the same loudness.
 
 The music is mixed into the exported MP4 as a 48 kHz stereo AAC track. The
 order, volumes, fades and settings are saved in the project; the audio files
@@ -764,14 +770,21 @@ frame-by-frame export is identical to the preview.
   and fine relief elsewhere. In the far north the fine tiles mix two surveys
   about 65 m apart, which made the ground and the camera jump. *Fine* and
   *Soft* force one or the other.
+- **Camera height**: the ground under the camera path is read ahead and
+  smoothed over a second, so the picture no longer shakes with every bump.
+- When a long track goes by too fast for the chosen zoom, the Camera settings
+  suggest one that stays smooth.
 
 ## Export
 
-- MP4 H.264 1920×1080, 24/30/60 fps, 8 to 28 Mbps, with the soundtrack as
+- MP4 H.264, 1920×1080 or 4K (3840×2160, finer satellite tiles, about 2.5
+  times the bit rate), 24/30/60 fps, 8 to 28 Mbps, with the soundtrack as
   a 48 kHz stereo AAC track (192 kbps) when the track has music.
 - Deterministic rendering: each frame waits for tiles to be fully loaded,
-  no blurry tiles or stutter. Export continues if the window goes into the
-  background.
+  no blurry tiles or stutter. Export goes on at full speed in the background.
+- A map tile that fails is asked for again. With no network, the export pauses
+  and resumes by itself. If tiles stay missing, the moments are listed at the end.
+- The computer is kept awake while the page is visible.
 - **Preload tiles** (ticked by default): before rendering frames, the app
   runs through the camera path, lists the tiles each view will need and
   downloads them in parallel into an in-memory cache. The
@@ -788,7 +801,9 @@ frame-by-frame export is identical to the preview.
 - The cache holds up to 700 MB of tiles for the session (status shown below
   the button); since terrain tiles have no HTTP cache header, it is what
   avoids downloading them again.
-- The file is assembled in memory: allow ~2 MB per second of video.
+- Chrome, Edge: the file is chosen first and written as the film is made
+  (~2 MB per second of video at 16 Mbps); canceling leaves nothing behind.
+  Other browsers: it is assembled in memory, then downloaded.
 - Browser without WebCodecs: falls back to real-time capture (WebM, or MP4 in Safari).
 
 ## Data sources
