@@ -933,7 +933,7 @@ const Ui = (() => {
 /* ---- what the video says ---- */
 const VIDEO = {
   en:{ start:'Start', finish:'Finish', gain:'gain' },
-  fr:{ start:'Départ', finish:'Arrivée', gain:'D+', ALTITUDE:'ALTITUDE', 'MAX ALT.':'ALT. MAX', GAIN:'DÉNIVELÉ +', SPEED:'VITESSE' }
+  fr:{ start:'Départ', finish:'Arrivée', gain:'D+', ALTITUDE:'ALTITUDE', 'MAX ALT.':'ALT. MAX', GAIN:'DÉNIVELÉ +', SPEED:'VITESSE', DURATION:'DURÉE' }
 };
 const vLang = () => { const s = document.querySelector('#videoLang'); return s && LANGS[s.value] ? s.value : 'en'; };
 const V = (k, l = vLang()) => VIDEO[l][k] ?? k;
@@ -3015,7 +3015,7 @@ function photoCaption(e){
                                : e.photo.name.replace(/\.[^.]+$/, ''));
 }
 /* ---------------------------------------------------------------------------
-   Clip edit (✂ Clips tab): a list of kept segments
+   Clip edit (cut in the Photos & videos tab): a list of kept segments
    p.segs = [{ a, b, tr }] (seconds in the file; tr = transition leading into
    the segment), and p.xd the transition duration. With no segment, the clip
    plays in full. Two <video> players on the same file take turns from one
@@ -3490,7 +3490,7 @@ function drawEndCard(f, acc){
   if (track.hasEle && $('#showGain').checked) items.push({v:vfmt(e.v,0),u:e.u,l:V('GAIN')});
   if (track.timed){
     const mn=Math.round((track.t1-track.t0)/60000);          // 3:09 h (rounded to the minute)
-    items.push({v:`${Math.floor(mn/60)}:${String(mn%60).padStart(2,'0')}`,u:'h',l:'DURATION'});
+    items.push({v:`${Math.floor(mn/60)}:${String(mn%60).padStart(2,'0')}`,u:'h',l:V('DURATION')});
   }
 
   const colW=300, totalW=colW*items.length, x0=W/2-totalW/2;
