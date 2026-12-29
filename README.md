@@ -8,18 +8,20 @@ browser.
 
 **Online**: <https://314rch.github.io/gpx-cinematic/> (GitHub Pages, nothing to
 install; your tracks, photos and videos stay on your computer, and nothing is
-sent anywhere except the track for OpenStreetMap road detection, on request).
+sent anywhere except, on request, the track for OpenStreetMap road detection
+and the narration text for fish.audio).
 
 **Locally**:
 
 ```bash
-cd gpx2mp4 && python3 -m http.server 5178
+cd gpx2mp4 && python3 serve.py
 ```
 
 then open <http://localhost:5178/index.html>.
 
-After updating `index.html`, reload the page bypassing the cache
-(Cmd+Shift+R): the small Python server does not stop the browser from caching it.
+After updating `index.html`, reload the page. `serve.py` only answers this
+computer. Another static server (`python3 -m http.server 5178`) also works,
+except for speaking the narration with a fish.audio plan.
 
 A mini server is required: opening `index.html` by double-clicking it may lead
 the browser to block network requests (map tiles).
@@ -29,17 +31,14 @@ Tested on Chrome / Edge / Brave and Safari 17+ (MP4 export uses WebCodecs).
 ## Usage
 
 1. Drop a `.gpx` file (or click the drop zone).
-2. Set the title, color, camera and pacing in the left panel.
+2. Set the title in **🧭 Tracks**, the color, camera and pacing in **🎨 Look**.
 3. `Space` (or ▶) to preview, the timeline to move through time.
-4. **Export MP4**: frame-by-frame rendering at 1920×1080.
+4. **📤 Export**, then **Export MP4**: frame-by-frame rendering at 1920×1080.
 
-The left panel is a stack of collapsible bands — **Track & overlay**,
-**Map, camera & pacing**, **Waypoints**, **Roads**, **Notes**, **Track
-photos & videos**, **Video export** — so only what you are working on takes
-up room. Each band shows a count on the right (tracks, waypoints, roads,
-notes, 📷 🎬 🎵 🎙, video length and frame rate), and which bands are open is
-remembered by the browser. The export band opens by itself while a render
-is running, so the progress stays visible.
+Everything is in the tabs (see “Tabs”). The bar above them holds the project
+(📂 Open, 💾 Save), the **active track** and the theme, whatever the tab.
+Inside a tab, settings are grouped in collapsible bands; which ones are open
+is remembered by the browser.
 
 ## How the animation unfolds
 
@@ -57,7 +56,7 @@ included) onto the drop zone.
 The tracks appear in a list; clicking one makes it **active**.
 
 - The active track is the one the camera follows and the one that is **exported**.
-- Each track keeps its own waypoints (start, intermediate waypoints,
+- Each track keeps its own places (start, pins and signs,
   finish, section colors), its title, its subtitle and its duration.
 - Other tracks are drawn **in gray** when they are in view, with their starts
   and finishes (gray markers). A gray label that would overlap a marker of
@@ -66,16 +65,27 @@ The tracks appear in a list; clicking one makes it **active**.
 
 ## Tabs
 
-- **🎬 Video**: the 16:9 preview exactly as it will be exported, with playback.
-- **🗺 Map & photos**: the real, interactive map (scroll wheel, drag),
-  with the active track, waypoints (draggable) and photos; on the right, a
-  vertical strip of thumbnails. “🖈 Place on map” opens this tab in
-  waypoint-adding mode.
+- **🧭 Tracks**: the GPX files of the project, and the titles of the active
+  one. The page starts here.
+- **🎬 Preview**: only for watching: the video exactly as it will be exported.
+- **📷 Photos & videos**: everything about the photos and videos in one place.
+  On the left, the files to sort and the stops; on the right, the chosen file
+  and the real, interactive map (scroll wheel, drag), with the track, the
+  numbered stops, the places and photos (see “Choosing, cropping and
+  cutting”). **📁 Folder & positions** loads the track’s folder and suggests
+  positions.
 - **✂ Clips**: trimming of the active track’s video clips (see below).
+- **📍 Places & roads**: the named places and the roads beside a large map. The red
+  dot is the playhead: move it with the bar below, then **+ At playhead**.
+- **✍ Text & voice**: the voice comments, and the notes shown on screen.
 - **🎵 Soundtrack**: the active track’s music, on a timeline under the video
   (see below).
+- **🎨 Look**: what the video shows, photo style, carousel, map, camera and
+  pacing, with the preview beside them.
+- **📤 Export**: frame rate, quality, tiles and the MP4. Starting an export
+  opens this tab, where its progress and **Cancel** are.
 
-**Theme**: the button at the top right of the panel switches the interface
+**Theme**: the button at the top right switches the interface
 between ◐ Auto (follows the system setting), ☀ Light and ☾ Dark. The choice
 is remembered by the browser. The video preview and the clip editor stay
 dark in both themes, since that is what gets exported.
@@ -83,9 +93,9 @@ dark in both themes, since that is what gets exported.
 ## Photos and videos
 
 **Media are organized by track.** Select a track, then
-**📁 Active track folder** (Track photos & videos section): its contents are
+**📁 Active track folder** (📷 Photos & videos tab, **📁 Folder & positions**): its contents are
 attached to that track only. The track list shows what each one contains
-(📷 photos, 🎬 videos); the Map & photos tab and the video only use the
+(📷 photos, 🎬 videos); the Photos & videos tab and the video only use the
 active track’s media. A simple layout: one subfolder per day or per GPX.
 
 - **Photos**: jpg, png, webp (heic in Safari only). Location and date are
@@ -118,27 +128,20 @@ avconvert --preset Preset1920x1080 --source IMG.mov --output IMG.mp4
 exiftool -overwrite_original -TagsFromFile IMG.mov -Keys:GPSCoordinates -Keys:CreationDate IMG.mp4
 ```
 
-The strip in the Map & photos tab lists the media in **chronological
-order** (date taken; a file without a date goes last, sorted by name), and
-has two rows of filters that combine: by state — **All**, **Geotagged**,
-**Unplaced** — and by kind — **All**, **📷 Photos**, **🎬 Videos**. Each
-button shows how many files it would keep, given the other row (so
-“Unplaced” + “🎬 Videos” lists the clips still to place). **The map shows
-the same thing**: only the markers of the filtered media, which makes a
-crowded day much easier to work on. A card left open for a medium that the
-filter hides is closed.
+On the maps:
 
 - **Blue sphere**: photo geotagged by its GPS. **Orange sphere**: location
-  placed by hand. **“?”**: no location. Clicking the “?” thumbnail (or 📍 to
-  move any photo) switches to placement mode: the next click on the map sets
-  its location (Esc cancels).
+  placed by hand. **📍 Move on the map**, under the picture:
+  the next click on the map sets the location (Esc cancels).
+  Close to the track on the screen, the click means the track itself.
 - **Moving a photo or a video already placed**: drag its marker on the map
-  (Map & photos tab) — it follows the pointer and is dropped where you let
+  (Photos & videos tab) — it follows the pointer and is dropped where you let
   go, then attached to the nearest point on the track. A click without
-  moving still opens its card. 📍 does the same in two steps, and ⇄ only
+  moving selects it in the list. 📍 does the same in two steps, and ⇄ only
   switches pass on an out-and-back.
 - A location placed by hand takes priority over GPS. For a photo that has
-  both, **⌖** (on the thumbnail) reverts to GPS, and the
+  both, **⌖ Back to its GPS** reverts to it (the line under the picture says
+  when the two are more than 1 km apart), and the
   **⌖ Restore GPS positions** button does it for all of them.
 - Hand-placed locations and inclusion choices are saved in the browser
   **and** in the `.json` project, track by track (key: file name, size and
@@ -150,18 +153,54 @@ filter hides is closed.
   photo is near several passes. The pass chosen is the one that respects the
   chronological order of the shots (a later photo is further along the
   track), even if the GPX is not timestamped. The **⇄** button switches to
-  the other pass — on the thumbnail in the strip, and on the card that opens
-  when you click a marker on the map, where it also shows the pass in use
-  and the other one. This choice is saved. For a waypoint, the km
+  the other pass, under the picture in the Photos & videos tab. This choice is saved. For a pin, the km
   field in the list picks the pass.
 - **Detours** (a waterfall 2 km off the road…): an “off track” media item
-  can be ticked by hand; it is shown when the marker passes the nearest point
+  can be kept by hand; it is shown when the marker passes the nearest point
   of the track (“km 66.1 · detour 2.5 km”).
 - A photo is attached to the active track if it is within the
-  **Max. distance** (200 m by default); otherwise it is marked “off track”.
-  Each thumbnail’s **video** checkbox chooses which photos to show.
+  **Max. distance** (200 m by default); otherwise it is marked “off track”. **Keep**, **Strip only**
+  and **Leave out** choose what is shown.
 
-### Placement by time (to be confirmed)
+### Placing and moving media while watching
+
+In the 🎬 Preview tab, a **lane above the scrub bar** shows every photo and
+video at its moment (dashed: estimated from time; faded: strip only).
+
+- **With the marker**: click a medium in the lane, or **⏱ Place while watching**
+  under the picture in the Photos & videos tab. Then press **P** when the
+  marker reaches the spot, paused or during playback. The next one in time is
+  picked, so a series can be placed in a single playback.
+- **Along time**: drag a medium in the lane. The km is shown while you drag
+  and, when paused, the map follows. Clicking it goes there.
+- **By dropping**: in the Photos & videos tab, drag a card onto the map.
+- **⌘Z** undoes the last placements.
+
+Adding, moving or removing a stop keeps the playhead at the same km, so
+playback carries on from where it was.
+
+**All at once…**, at the top of the Photos & videos tab, keeps, leaves out or
+puts in the strip every photo or every video of the track. Files with no
+position are not added. **Undo** brings everything back.
+
+### Placement by time
+
+A photo or a video **without a location** (often lost when converting or
+sharing it) is placed automatically from its time: from the GPX if the track is
+timestamped, otherwise between the geotagged photos, up to 3 h before the first
+or after the last. It behaves like any other — strip, stop, half screen — and
+shows “≈ km” in the video and under its picture. **✓ Confirm the place** keeps the
+position, 📍 or dragging its marker corrects it; until then the estimate is not saved but worked out again each time. Media
+whose clock cannot be compared with the others (camera time against UTC) wait
+for **Clock − UTC (h)**.
+
+**The time of a video** comes from its shooting date (iPhone, cameras). Without
+one, the date and time in the file name are used (`20260813_082744.MP4`), since
+the plain creation date is often that of a copy. A camera left on the time of
+home is brought to the clock of the photos of the day.
+
+For what could not be estimated that way:
+
 
 **🕒 Suggest positions from time** computes a location for photos without
 GPS, without applying anything: they appear dotted, and each suggestion can
@@ -179,10 +218,19 @@ be accepted (✓) or rejected (✗), or all at once.
 
 ### Presentation in the video
 
-- **Spotlight** (default): the photo flies out of its sphere on the map up to
+- **Half screen** (default): the photo opens out of its thumbnail in the
+  carousel (or out of its sphere on the map if it is not in the strip) and
+  takes the **right half** of the frame. The map withdraws to the left half,
+  stepping back a little, with the marker in the middle of it and the figures
+  at the top; it stays sharp. The photo is shown whole: what its shape leaves free
+  is filled with a blurred copy of itself, and the caption sits under it.
+  Photos in the same group crossfade while the map holds still, then the last
+  one returns to the strip. Settings and projects saved with Spotlight before
+  this style existed switch to it when opened.
+- **Spotlight**: the photo flies out of its sphere on the map up to
   a large centered view; the map blurs and darkens behind it, the indicators
   fade out; the photo slowly zooms in (Ken Burns). The caption (date,
-  distance, video time, “2 / 4”) is placed **below** the image, on a dark
+  distance, video time) is placed **below** the image, on a dark
   plate: on one line under a wide image, on two centered lines under a narrow
   (portrait) image, never over the image. Photos in the same group follow
   one another with a crossfade, then the last one returns to its sphere.
@@ -191,13 +239,12 @@ be accepted (✓) or rejected (✗), or all at once.
   room for its caption (on two lines if needed).
 
 **Order inside a stop**: media shown at the same place form a group
-(“2 / 4” in the caption). In the media panel, each of them carries its rank
-with ▲ ▼ to move it earlier or later in the group (the strip itself stays
-in chronological order). Without a chosen order, a group follows distance, then
+(one stop, shown one after the other). In the Photos & videos tab, drag the cards of a stop to change
+their order (the strip itself stays in chronological order). Without a chosen order, a group follows distance, then
 date, then file name. The order is saved with the media (browser and
 project).
 
-In both cases, each selected photo has a sphere on the map at its location
+In all cases, each selected photo has a sphere on the map at its location
 and a dot on the minimap.
 
 **Marker stop**: when reaching a photo or video, the marker brakes firmly
@@ -210,6 +257,49 @@ they follow one another. The video gets longer accordingly. Untick
 “Stop the marker during photos and videos” to have media shown without
 stopping, while the marker keeps moving.
 
+### Choosing, cropping and cutting (📷 Photos & videos tab)
+
+The whole choice of a day in one place. On the left, one row per **stop** of the
+video, then what is **only in the strip** and what is **left out**. **To sort**
+stays at the top while the stops scroll under it; its **Photos** and **Videos** boxes
+choose what it lists.
+
+- **Keep**, **Strip only**, **Leave out** (keys **G**, **B**, **E**): in “To
+  sort”, the next file comes up at once. ← → go through the files.
+- **Drag** a card to change its order or its stop, or to move it to another
+  zone. A file dropped into a stop far from where it was taken is placed at that
+  stop.
+- Stops carry the names of the **places** (pins and signs, road
+  signs aside) less than 3 km away, in the list. A place
+  without a stop has its own row: drop a file there to stop at it.
+- Click the **name of a stop** to change it: its place is renamed, or a new sign
+  is added to the places when the stop has none of its own. The
+  Places & roads tab shows the number of the stop in front of each place.
+- **On the map**: click a stop or a photo to select it, drag a circle to move a
+  photo, drop a card to place it (a file waiting in “To sort” also enters the
+  video). **⤢ Larger map** hides the picture; the map also grows by itself while
+  you place something. From afar, road badges and unused photos are hidden.
+- **Crop** (photos and videos): pull the corners of the yellow frame or move it,
+  then **Done** (Esc). The video and the strip show the cropped picture; the
+  file is not modified.
+- **Videos**: move the mouse along the bar to see the picture and hear the
+  sound, click to stay there, leave the bar to come back. **I** / **O** set the
+  start and the end of the extract, **,** and **.** move by 0.1 s. Several
+  extracts are possible; **✂ Transitions…** opens the Clips tab.
+- **Duration** and **Caption** can be set for each photo.
+- **⌘Z** undoes, step by step. Choices are kept in the browser at once, and in
+  the project with 💾 Save.
+
+**Photos kept elsewhere, shown by themselves**: write the folder’s path in
+`other-photos.txt`, next to `serve.py` (one folder per line), and open the app
+through `python3 serve.py`. The files of the day then appear in “To sort”.
+
+**＋ Other photos…** does the same without that file: it adds a folder kept elsewhere, with one subfolder per day
+(`20260814`…). Only the files of the active track’s day are read; they wait in “To
+sort” and are in the video only once chosen. The browser remembers the folder;
+when it asks for access again, **↻ Reload** appears at the top of the tab. This
+needs Chrome or Edge.
+
 ### Editing videos (✂ Clips tab)
 
 On the left, the active track’s videos (edit duration, number of segments,
@@ -218,7 +308,8 @@ player (with sound, which the exported video does not have; 🔇/🔊) and a
 timeline illustrated with frames from the clip.
 
 A clip can keep **several segments**, played in order:
-- click the timeline to move there (and select the segment located there);
+- move the mouse along the timeline to see the picture (and hear it, with 🔊
+  on); click to move there (and select the segment located there);
   drag the **yellow handles** to adjust the start or end of a segment, the
   frame at the cut point is shown;
 - **⟦ In here** / **Out here ⟧** (keys **I** / **O**): segment edge at the
@@ -242,20 +333,61 @@ turns on the same file: while one plays a segment, the other is already
 waiting, cued to the next one, which gives clean cuts and makes crossfades
 possible.
 
+## Carousel (film strip)
+
+A photo that opens costs time: the marker stops for it. Show three hundred
+and the video never ends. The carousel is the other half: a vertical strip of
+thumbnails down the right side that **costs nothing** — the marker never
+slows for it — so everything can go past while only the chosen ones open. Turn it on with **🎞 Carousel** in the 🎨 Look tab.
+
+**It scrolls up with the journey.** Each thumbnail reaches mid-height, at the
+small notch on the right, exactly when the marker reaches its spot on the track; the
+caption beside it gives the date and time, with the km below. Between two
+photos the scroll follows a monotone cubic through those instants, so the
+speed changes smoothly instead of snapping at each one, and it never runs
+backwards. A photo that is **kept** is centred in the middle
+of its own stop, so it slides to the middle and then opens up.
+
+**Burst of photos at the same spot?** Asking the strip to put six thumbnails
+at the centre within a tenth of a second would mean scrolling at thousands
+of pixels a second. The strip is kept under a speed ceiling, set from the
+pace of the whole strip, and the burst parades past centred on the moment of
+the burst instead of flickering by. Everywhere else the timing is left
+exactly as it is.
+
+**Fixed width, free height.** Every thumbnail keeps its own shape — nothing
+is cropped, portraits stay tall and panoramas stay flat. *Strip width* sets
+how wide they are (200 px by default, of a 1,920 px frame) and *Side size*
+how much smaller the ones away from the middle are. The panel with the
+figures and the elevation profile stays clear of the strip.
+
+**Choosing what goes in**: in the 📷 Photos & videos tab, **Keep** and
+**Strip only** put a photo in the strip, **Leave out** takes it out. On track, a
+photo is in the strip unless left out; off track, only if you choose it.
+**All in the strip** and **None** (🎨 Look tab) apply to the whole track.
+The choice is saved with the project and remembered by the browser.
+
+Videos carry a small film logo, on their own poster frame. The line under the
+buttons says what is in the strip, and why the rest is not. Thumbnails are
+decoded in a sliding window around the playhead and released behind it, so
+a folder of a thousand photos costs no more memory than a short one; they
+are preloaded ahead during playback, like the map tiles, and awaited frame
+by frame on export, so none is ever missing from the picture.
+
 ## Notes (travel journal)
 
 Your own words for the stretches without photos, drawn like a travel
 journal: handwritten ink (Caveat) on cream paper with torn edges and bits of
 tape. Two styles, chosen per note:
 
-- **Caption**: a paper strip above the figures, while the marker keeps
+- **Caption**: a paper strip near the bottom, while the marker keeps
   moving. For short remarks (“Cool morning, the road climbs through the
   larches”).
 - **Story card**: the map blurs and dims, and a page of ruled notebook paper
   (red margin, title, text, km) fills the screen; **the marker stops** while
   it is read, then sets off again — like a photo stop.
 
-Section **Notes** of the panel: put the playhead where the note belongs, then
+**📝 Notes on screen**, in the ✍ Text & voice tab: put the playhead where the note belongs, then
 **+ At playhead**; type an optional title and the text (line breaks are
 kept), and pick the style. The reading time comes from the length of the
 text (about 3 words per second for a caption, a little slower for a card);
@@ -294,8 +426,17 @@ The tab keeps the video preview on top and shows below it:
 Overall settings, per track: **Volume** (master), **Crossfade** (overlap
 between consecutive songs, faded out / in, 3 s by default), **End fade-out**
 (the music fades out over the last seconds of the video, 3 s by default) and
-**Loop** (the playlist starts again if it is shorter than the video). A line
-under the playlist says whether the music covers the whole video.
+**If too short**, for music shorter than the video:
+- **Extend to the end** (default): the longest song is joined to itself, from
+  one strong beat to another where the music sounds alike, with a very short
+  fade. It keeps its real beginning, and its real ending falls at the end of
+  the video. Red marks on the timeline show the joins. The length follows the
+  video when it changes. If no join is possible, the playlist starts again.
+- **Start again**: the playlist restarts with the crossfade.
+- **Stop**: silence until the end.
+
+A line under the playlist says whether the music covers the whole video, where
+the joins are, and whether one of them deserves a listen.
 
 The songs start with the video (intro included). Fades use equal-power
 curves, so a crossfade keeps a steady loudness. In the preview, the
@@ -337,6 +478,42 @@ music. Their placement, volumes and settings are saved in the project and
 follow the track if its GPX is updated. The track list shows 🎙 with the
 number of comments.
 
+### Text & voice
+
+The **✍ Text & voice** tab is for writing the narration and having
+[fish.audio](https://fish.audio) speak it with your own cloned voice.
+
+- **Connecting**: **Sign in with your fish.audio plan** opens a fish.audio
+  window where you sign in and accept; speech then uses the credits of your
+  Plus or Pro plan (1 credit per byte of text, through fish.audio’s official
+  MCP server, which does not answer web pages: `serve.py` carries the requests,
+  and neither keeps nor logs the sign-in). An API key works too, but the API has its own separate credit.
+  Your voices appear in the **Voice** list; any other voice can be used through
+  its ID. The connection is forgotten when the tab is closed, unless **Stay
+  connected in this browser** is ticked; it is never written in the project.
+- **Default voice**: VOIX DOCUMENTAIRE FR with the Drama 3 model, until you
+  choose others in **Voice** and **Model** (`DEF` in `TextTab`, `index.html`).
+  The voice is found by its exact name; if it is missing, none is chosen for you.
+- **Takes**: fish.audio returns one take per generation here, while its site
+  makes two. **↻ Again** draws a new take, paid again; to use a take made on the
+  site, download it and use **⇪ Import**.
+- **Writing**: put the playhead where you want to speak and click
+  **✚ Passage at the playhead**. A long text can be pasted into one passage,
+  then **¶ Split** makes one passage per paragraph, one after the other. Cues
+  in square brackets, such as `[break]` or `[whispering]`, are acted, not read.
+- **Generating**: **🎙 Generate** for one passage, **Generate all** for those
+  that are new or whose text or voice changed. Only the text is sent, and only
+  at that moment. Generating again replaces the previous MP3.
+- **Importing**: **⇪ Import** uses an MP3 you already have for a passage, made
+  on the fish.audio site or recorded.
+- **In the video**: each MP3 becomes a voice comment (see above), with the same
+  timeline, volume, ducking and export. **⤓ Here** moves a passage to the
+  playhead. A split passage that would overlap the previous one is moved after it.
+- **Files**: the MP3s are written to the track’s voice folder, or
+  `audio/<track>/` in the project folder. Without a project folder they wait in
+  the browser and are written there on the first **💾 Save**. Deleting a
+  passage leaves its MP3 file in the folder.
+
 ## Project
 
 **One project = one folder**, for example:
@@ -356,7 +533,7 @@ replay/
     └── 20260816/
 ```
 
-- **📂 Open** (at the top of the panel): choose the project folder. The most
+- **📂 Open** (at the top): choose the project folder. The most
   recent `.gpxcine.json` file is opened, then each track’s photos/videos are
   **reloaded automatically**: from the folder recorded in the project,
   otherwise from the subfolder named after the GPX’s name or date
@@ -365,10 +542,15 @@ replay/
   onto it.
 - **Default folder**: the browser cannot target a path
   (`/Users/…/replay`) on its own, but it remembers the last project folder
-  opened or saved. 📂 Open then starts in that folder, and a
-  **↻ Reopen “replay”** button reopens it in one click, without going through
-  the picker (Chrome just asks you to confirm access; choosing “Allow on
-  every visit” even avoids that confirmation).
+  opened or saved, and **reopens it when the page loads** (its last saved
+  state). If Chrome has not kept the access, click anywhere on the page and
+  confirm; choosing “Allow on every visit” avoids both from then on. A
+  **↻ Reopen “replay”** button does the same by hand, and 📂 Open starts in
+  that folder.
+  When Chrome has to ask for the access first, the empty preview says so: click
+  it, or any tab, then choose “Allow on every visit”. Read access is enough to
+  open. The folder is remembered per address: `localhost:5178` and
+  `localhost:5179` each have their own.
 - **Modified GPX files**: the `.gpx` files in the project folder
   (e.g. `replay/gpx/`) are authoritative. On opening, a track whose file has
   changed is updated: waypoints are moved onto the new track based on their
@@ -384,30 +566,35 @@ replay/
   media item its hand-placed location, its inclusion choice and, for a video,
   its edit (segments, transitions, transition duration), plus each track’s
   roads, notes, soundtrack (music folder, order, volumes, fades, crossfade, end
-  fade-out, loop) and voice comments (folder, placement, volumes, ducking). The photo, video and audio files themselves stay in their
+  fade-out, what to do when too short), voice comments (folder, placement, volumes, ducking) and narration text. The photo, video and audio files themselves stay in their
   folders.
 - Opening and saving to a folder require Chrome or Edge. Elsewhere: a `.json`
   file is opened, saving is done by download, and media folders must be
   chosen again (⚠ in the track list).
 
-## Waypoints
+## Places
 
-- **Start** and **Finish** are named in the two fields at the top of the
-  section: their markers are created at the ends of the track. If the GPX
-  already contains a `<wpt>` at one end, its name is used.
-  Clearing a field removes the marker. Their labels use the **Town** sign
-  style (yellow, black text and border), like a locality sign; the other
-  waypoints keep the dark label.
-- The GPX’s `<wpt>` tags are imported and snapped to the track.
-- **Place on map**: the map becomes interactive (zoom/pan), each click adds
-  a waypoint snapped to the track; markers can be dragged.
-- **+ At playhead**: adds a waypoint at the timeline’s current position.
-- In the list, the right-hand field (km) moves the waypoint along the track.
+One list in the 📍 Places & roads tab, in the order of the route, from the
+start to the finish. The number in front of a place is its stop in the video.
 
-When the marker passes a waypoint, its name is shown in a banner and its
-marker lights up.
+- **+ At playhead** adds a place where the red dot is; **🖈 On map** adds one at
+  each click (Esc, or the button again, to finish). On a row, **📍** sets the
+  place with one click and **▸** centers the map on it. Places are dragged on
+  the map.
+- **Start** and **Finish** are the first and last rows. If the GPX already
+  contains a `<wpt>` at one end, its name is used. An empty name hides the
+  marker; typing one brings it back. Their labels use the **Town** style.
+- The list on each row says how the place shows: as a **sign**, or as a
+  **Pin on track**. Changing it keeps the name and the place.
 
-## Points of interest
+### Pins on the track
+
+A pin is tied to a km, which can be typed in its row. When the marker passes
+it, its name is shown in a banner and it lights up; it has a tick on the
+elevation profile. The GPX’s `<wpt>` tags are imported as pins. With several
+of them, a button turns them all into signs.
+
+### Signs
 
 Signs placed **anywhere** — a town, a road number, a shop, a summit, a
 waterfall — whether or not they sit on the track. Each one has its text and
@@ -425,11 +612,6 @@ Picking a style sets the two color swatches, which you can then change
 yourself (the style becomes “Custom”). The border always takes the text
 color. An emoji typed in the text shows on the sign (⛽, ☕, 🏛…).
 
-- **🖈 On map** (Points of interest band) switches to the 🗺 Map & photos tab
-  and arms placing: each click drops a sign there (Esc, or the button again,
-  to finish). **+ At map center** adds one without the map. On a row, **📍**
-  sets the place with one click, **▸** centers the map on the sign, and a
-  sign can be dragged on the map.
 - In the video, the signs of the active track are shown for the whole clip,
   wherever the camera looks. They are drawn in screen space, so the text
   stays upright and readable whatever the camera heading (tested at two
@@ -441,21 +623,16 @@ color. An emoji typed in the text shows on the sign (⛽, ☕, 🏛…).
 - They fade out like the rest of the overlay behind a photo, under the title
   and on the end card. Signs of the other tracks are not drawn.
 
-**→ Turn into signs** (Waypoints band) moves every waypoint except the
-start and the finish into this list, keeping its name and its place, in a
-dark sign that looks like the waypoint labels. Useful when you would rather
-have names shown for the whole video than a banner as the marker goes by.
-
-Points of interest are saved in the project, per track.
+Places are saved in the project, per track.
 
 ## Roads
 
 Below the minimap, a label shows the current road: the number on a sign
 (color by prefix: A and N red, D yellow, E green, M royal blue, other
 numbers blue), followed by the name. When the road changes, the old label
-fades out as the new one appears. **Current road** checkbox in Overlay.
+fades out as the new one appears. **Current road** checkbox in the 🎨 Look tab.
 
-**Roads** section of the panel:
+**Roads** band of the 📍 Places & roads tab:
 - each row gives the road followed **from that km**, up to the next row.
   Put the playhead where the road changes, then
   **+ At playhead**: a row is created at that km, you just type the name.
@@ -477,13 +654,13 @@ updated, each road start is moved based on its location.
 
 Typing a new km in a row moves the view to the new spot right away: on the
 map it recenters there and **keeps your zoom, heading and tilt**; in the
-🎬 Video tab it moves the playhead to that road instead. Same when a road is
+🎬 Preview tab it moves the playhead to that road instead. Same when a road is
 placed with 📍.
 
-**On the map** (🗺 Map & photos tab): each road start is a small colored
+**On the map** (📍 Places & roads tab): each road start is a small colored
 badge with its number. Drag a badge to move the road along the track;
-clicking it jumps to its row in the panel. **🖈 On map** in the Roads band
-switches to that tab and arms placing: each click on the map adds a road
+clicking it jumps to its row in the list. **🖈 On map** in the Roads band
+arms placing: each click on the map adds a road
 starting at the nearest point on the track (Esc, or the button again, to
 finish). On a row, **📍** sets that road's start with one click on the map.
 
@@ -492,7 +669,7 @@ finish). On a row, **📍** sets that road's start with one click on the map.
 A road's color swatch sets the track color **from that km onwards**, up to
 the next road that sets another one. A faded swatch means “inherited
 color”: the previous section continues; ↺ goes back to it. The first
-section takes the general color (Track & overlay band). A road with no name
+section takes the general color (🎨 Look tab). A road with no name
 shows no badge, so it is also the way to change color without naming a
 road.
 
@@ -506,6 +683,10 @@ converted when it is opened (each colored waypoint becomes a nameless road
 at the same km), so the video looks the same.
 
 ## Displayed figures
+
+The figures and the elevation profile share one panel at the top, right of
+the minimap. When a photo or a video takes the right half of the frame, the
+panel narrows to stay in the left half.
 
 During the journey: **distance**, **altitude**, **max altitude** reached so
 far (and speed if the GPX is timestamped). On the end card: distance,
