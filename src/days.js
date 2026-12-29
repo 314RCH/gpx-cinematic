@@ -1,3 +1,4 @@
+"use strict";
 /* ---- the board of the days ---- */
 const dayDate = e => { if (e.track.timed) return new Date(e.track.t0); const k = dateKey(e.gpxName) || dateKey(e.title); return k ? new Date(+k.slice(0, 4), +k.slice(4, 6) - 1, +k.slice(6)) : null; };
 const dayName = e => { const d = dayDate(e), t = e.title || e.gpxName.replace(/\.gpx$/i, ''); return d && !dateKey(t) ? `${d.toLocaleDateString(uiLocale(), { day:'numeric', month:'short' })} · ${t}` : d ? d.toLocaleDateString(uiLocale(), { weekday:'short', day:'numeric', month:'long' }) : t; };

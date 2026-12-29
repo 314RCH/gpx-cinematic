@@ -1,3 +1,4 @@
+"use strict";
 /* ---------------------------------------------------------------------------
    Remembered media folders.
    A .json file can't contain a path (the browser never provides

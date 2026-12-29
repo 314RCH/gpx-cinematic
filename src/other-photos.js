@@ -1,3 +1,4 @@
+"use strict";
 /* ---- photos kept elsewhere, sorted by day ----
    A folder holding one subfolder per day (someone else's photos, say). Only
    the active track's day is read. Its files wait in “To sort” and are in the

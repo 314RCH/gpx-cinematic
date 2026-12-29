@@ -1,3 +1,4 @@
+"use strict";
 /* ---- file loading ------------------------------------------------------- */
 async function loadFiles(files, dirName){
   files = [...files];

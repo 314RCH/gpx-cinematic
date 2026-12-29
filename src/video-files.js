@@ -1,3 +1,4 @@
+"use strict";
 /* Reads the useful metadata of an MP4/MOV video (position, date), reading
    only the “moov” box. Two possible places for the position:
    moov/meta (QuickTime keys, iPhone and most recent devices:

@@ -1,3 +1,4 @@
+"use strict";
 /* ------------------------------------------------------------------- minimap */
 /* North-up inset, to the right of the compass rose: the active track's
    bounds enlarged by 20 %, other tracks in gray, the distance covered in

@@ -1,3 +1,4 @@
+"use strict";
 /* ---------------------------------------------------------------------------
    CAROUSEL: a film strip of the photos down the right side of the video.
    Fixed width, each thumbnail keeping its own aspect ratio, so nothing is

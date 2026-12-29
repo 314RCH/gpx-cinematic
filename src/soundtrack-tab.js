@@ -1,3 +1,4 @@
+"use strict";
 /* ---- loading the music folder of a track ---- */
 async function audioFilesFromHandle(dir){
   const out = [];

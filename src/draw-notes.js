@@ -1,3 +1,4 @@
+"use strict";
 /* ------------------------------------------------- notes: travel journal */
 /* Text the user writes, drawn like a travel journal: handwritten ink on
    cream paper with torn edges and bits of tape. A caption strip sits above

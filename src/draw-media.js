@@ -1,3 +1,4 @@
+"use strict";
 /* ---------------------------------------------------------------- photos */
 /* Sphere drawn on the map at the location of a selected photo. */
 function drawPhotoSphere(x, y, r, hot){

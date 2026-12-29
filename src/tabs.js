@@ -1,3 +1,4 @@
+"use strict";
 /* ---- tabs ---- */
 /* The one map of the page renders the video at 1920 × 1080, scaled down. In
    the Photos & videos tab it sits beside the photos, at the size of its box; it

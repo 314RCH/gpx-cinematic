@@ -1,3 +1,4 @@
+"use strict";
 /* Loads photos and videos into the active track. */
 async function loadPhotos(files, owner, quiet, extra){
   owner = owner || activeEntry();
