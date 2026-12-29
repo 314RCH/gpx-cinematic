@@ -1,0 +1,29 @@
+{
+  "manifest_version": "0.3",
+  "name": "gpx-cinematic",
+  "display_name": "GPX Cinematic",
+  "version": "1.0.0",
+  "description": "Lets Claude open, edit, preview and export your GPX Cinematic projects.",
+  "long_description": "Claude works in the real GPX Cinematic app, in a Chrome window of its own, on your computer. It can choose, place and cut photos and videos, write notes, set the music and the camera, look at the result, save the project and export the MP4. It reads and writes only in the folders you choose.",
+  "author": { "name": "Pierre Bressy" },
+  "server": {
+    "type": "node",
+    "entry_point": "server.mjs",
+    "mcp_config": {
+      "command": "node",
+      "args": ["${__dirname}/server.mjs", "--app", "${user_config.app_folder}", "--folders", "${user_config.project_folders}"]
+    }
+  },
+  "tools_generated": true,
+  "user_config": {
+    "app_folder": {
+      "type": "directory", "title": "GPX Cinematic folder", "description": "The folder that holds index.html (gpx2mp4).",
+      "required": true, "default": "${HOME}/Projets/gpx2mp4"
+    },
+    "project_folders": {
+      "type": "directory", "title": "Project folders", "description": "The folders that hold your projects: GPX, photos, videos, music. Claude can read and save only there.",
+      "multiple": true, "required": true
+    }
+  },
+  "compatibility": { "platforms": ["darwin"], "runtimes": { "node": ">=22.0.0" } }
+}
