@@ -33,7 +33,7 @@
 <style>
 :root{
   --bg:#0c0f14; --panel:#131822; --panel2:#1a2130; --line:#26304180;
-  --txt:#e7ecf5; --muted:#8b97ad; --accent:#ffd23f; --ok:#4ade80; --err:#f87171;
+  --txt:#e7ecf5; --muted:#8b97ad; --accent:#ffd23f; --ok:#4ade80; --todo:#ffb84d; --err:#f87171;
   --scroll:#2a3446; --focus:#3d5680; --hover:#243044; --sel:#2b3c57; --selLine:#4d7ab8; --selTxt:#cfe2ff;
   --dash:#33415a; --dot:#7d8796; --thumb:#0b0e13; --thumb2:#151b25; --waitTxt:#6d7a90;
   --pill:#1a2130f2; --unk:#2a3446; --unkLine:#9fb0c8; --unkTxt:#dfe8f5;
@@ -44,7 +44,7 @@
    everything drawn over the video stay dark: that is what gets exported. */
 :root[data-theme=light]{
   --bg:#e9edf3; --panel:#ffffff; --panel2:#f3f5f9; --line:#d3dae5;
-  --txt:#1b2230; --muted:#5d697d; --accent:#f5c400; --ok:#16a34a; --err:#dc2626;
+  --txt:#1b2230; --muted:#5d697d; --accent:#f5c400; --ok:#15803d; --todo:#a15c00; --err:#dc2626;
   --scroll:#c5cdd9; --focus:#6b8fc7; --hover:#e6ecf5; --sel:#dde8f8; --selLine:#4d7ab8; --selTxt:#17325e;
   --dash:#b5c0cf; --dot:#8a94a3; --thumb:#dfe4ec; --thumb2:#eef1f6; --waitTxt:#6d7a90;
   --pill:#ffffffee; --unk:#e3e8ef; --unkLine:#8193ab; --unkTxt:#2c3a50;
@@ -71,7 +71,7 @@ body.tab-track #panel > [data-for=track],body.tab-places #panel > [data-for=plac
 #openProject,#saveProject{font-weight:600}
 #reopenProject{display:none}
 #brand p{flex:1 1 60px;min-width:0;margin:0 4px;font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#brand select{flex:0 1 380px;min-width:120px;width:auto;margin:0;padding:6px 9px;font-weight:600}
+#brand select{flex:1 1 200px;min-width:100px;width:auto;margin:0;padding:6px 9px;font-weight:600}
 .grp{padding:14px 18px;border-bottom:1px solid var(--line)}
 /* the settings of a tab are a stack of collapsible bands */
 .pan{border-bottom:1px solid var(--line)}
@@ -117,17 +117,33 @@ button.on{background:var(--sel);border-color:var(--selLine);color:var(--selTxt)}
 #drop small{font-size:11px}
 #trackInfo{margin-top:10px;font-size:11.5px;color:var(--muted);line-height:1.6}
 #trackInfo b{color:var(--txt);font-variant-numeric:tabular-nums}
-#trackList{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-direction:column;gap:5px;max-height:220px;overflow-y:auto}
-#trackList li{display:flex;gap:8px;align-items:center;background:var(--panel2);border:1px solid var(--line);border-radius:7px;padding:6px 6px 6px 9px;cursor:pointer;font-size:12px}
-#trackList li:hover{border-color:var(--focus)}
+#board{flex:1;min-width:0;display:none;flex-direction:column;gap:8px;overflow:auto;padding:14px;background:var(--panel);border:1px solid var(--line);border-radius:12px}
+body.tab-track:not(.empty) #board{display:flex}
+/* the days fill the room of the preview, which stays in the page: the map keeps its size */
+body.tab-track:not(.empty) #vpWrap{position:fixed;left:-20000px;top:0;width:960px;height:540px;visibility:hidden}
+body.tab-track #transport{display:none}
+#trackList{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:auto max-content minmax(120px,1fr) max-content max-content max-content max-content max-content max-content auto;gap:5px 0}
+#trackList li{display:grid;grid-column:1/-1;grid-template-columns:subgrid;gap:0 14px;align-items:center;background:var(--panel2);border:1px solid var(--line);border-radius:7px;padding:5px 8px 5px 10px;cursor:pointer;font-size:13px}
+#trackList li.head{background:none;border-color:transparent;color:var(--muted);cursor:default;padding-top:0;padding-bottom:0}
+#trackList li:not(.head):hover{border-color:var(--focus)}
 #trackList li.on{border-color:var(--accent);background:#ffd23f12}
-#trackList .dot{flex:0 0 9px;height:9px;border-radius:50%;background:var(--dot)}
+#trackList .dot{width:9px;height:9px;border-radius:50%;background:var(--dot)}
 #trackList li.on .dot{background:var(--accent)}
-#trackList .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#trackList .mc{flex:0 0 auto;font-size:10.5px;color:var(--muted)}
-#trackList .ds{flex:0 0 auto;color:var(--muted);font-variant-numeric:tabular-nums;font-size:11px}
-#trackList .del{flex:0 0 auto;padding:1px 6px;line-height:1;color:var(--muted);border-color:transparent;background:transparent;font-size:14px}
+#trackList .nm{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+#trackList .ds,#trackList .du,#trackList .dt{font-variant-numeric:tabular-nums;white-space:nowrap}
+#trackList .lk{padding:3px 8px;border-color:transparent;background:transparent;text-align:left;white-space:nowrap;font-size:13px}
+#trackList .none{color:var(--muted)}#trackList .todo{color:var(--todo);font-weight:600}#trackList .bad{color:var(--err)}#trackList .ok{color:var(--ok)}
+#trackList .del{padding:2px 8px;line-height:1;color:var(--muted);border-color:transparent;background:transparent;font-size:15px}
 #trackList .del:hover{color:var(--err);background:#f871711a}
+#dayNav{display:inline-flex;gap:4px;flex:0 1 420px;min-width:180px}#dayNav[hidden]{display:none}#brand #dayNav button{padding:6px 9px}
+#expMany{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}#expMany .ln{display:flex;align-items:center;gap:6px;font-size:13px}#expMany .sp{flex:1}#expMany .ln button{padding:4px 8px;white-space:nowrap}
+#expDays{max-height:300px;overflow:auto;margin:8px 0;display:flex;flex-direction:column;gap:2px}
+#expDays label{display:flex;align-items:center;gap:8px;margin:0;padding:4px 6px;border-radius:6px;font-size:13px;color:var(--txt);cursor:pointer}#expDays label:hover{background:var(--panel2)}#expDays .now{background:var(--sel)}
+#expDays input{margin:0;accent-color:var(--accent)}#expDays span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#expDays i{font-style:normal;color:var(--muted);white-space:nowrap}
+#expRun{width:100%}
+.scope{display:none;float:right;margin:-2px 0 0 8px;padding:0 7px;border-radius:9px;font-size:13px;line-height:18px;color:var(--muted);background:transparent}
+.many .scope{display:inline-block}.chk .scope{margin-left:auto;float:none}.scope.on{color:var(--selTxt)}.scope:disabled{opacity:1;cursor:default}
+#clocks{display:contents}
 #placeList{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-direction:column;gap:6px}
 #placeList li{display:flex;gap:6px;align-items:center;background:var(--panel2);border:1px solid var(--line);border-radius:7px;padding:5px 6px}
 #placeList input[type=text]{flex:1;min-width:50px;margin:0;border:none;background:transparent;padding:2px 4px;font-size:12px}
@@ -218,6 +234,7 @@ body.tab-choose #chooser{display:grid}
 #chTop #chBulk{flex:0 0 auto;width:auto;margin:0;padding:6px 8px}
 #chOpts{flex:0 0 100%;display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:10px 12px;background:var(--panel);border:1px solid var(--line);border-radius:12px}
 #chOpts label{display:flex;align-items:center;gap:6px;margin:0}#chOpts label input{width:76px;margin:0;padding:5px 8px}
+#chOpts label input[type=checkbox]{width:auto}#chCtl select{width:auto;margin:0;padding:5px 8px}
 #chOpts .hint{flex:1 1 100%;margin:0}
 #chList{overflow:auto;padding:0 14px 40px;background:var(--panel);border:1px solid var(--line);border-radius:12px}
 #chList section{padding:10px 0 8px;border-bottom:1px solid var(--line)}
@@ -417,7 +434,7 @@ body.tab-text #textCol{display:flex}
   <button id="reopenProject"></button>
   <p id="projectInfo">No project open</p>
   <input type="file" id="projectFile" accept=".json,.gpx,application/json" multiple hidden>
-  <select id="trackSel" title="Active track: every tab works on this one" hidden></select>
+  <span id="dayNav" hidden><button id="dayPrev" title="Previous day (Page up)">◀</button><select id="trackSel" title="Active track: every tab works on this one"></select><button id="dayNext" title="Next day (Page down)">▶</button></span>
   <button id="themeBtn" title="Interface theme: follow the system, light or dark (the video itself is not affected)"></button>
 </header>
 
@@ -433,6 +450,8 @@ body.tab-text #textCol{display:flex}
     <button class="tab" data-tab="export">📤 Export</button>
   </div>
   <div id="work">
+    <div id="board"><div id="boardTop"><b id="boardSum"></b></div><ul id="trackList"></ul>
+      <p class="hint" id="trackHint" style="display:none">One video per day. Click a day to work on it; click a figure to go straight to that task.</p></div>
     <div id="vpWrap">
       <div id="viewport">
         <div id="mapScaler"><div id="map"></div></div>
@@ -461,6 +480,7 @@ body.tab-text #textCol{display:flex}
           <button id="photoByTime">🕒 Suggest positions from time</button>
           <label>Max. distance (m)<input type="number" id="photoMaxDist" value="200" min="20" max="5000" step="10"></label>
           <label title="Offset between the camera clock and UTC, to align photos with the GPX time. Empty: automatic.">Clock − UTC (h)<input type="text" id="photoClock" placeholder="auto"></label>
+          <span id="clocks"></span><input type="hidden" id="photoClocks" value="">
           <label class="chk" title="Ticked: a photo enters the video only once you choose “Keep”. Unticked: all the photos near the track are in, unless you leave them out."><input type="checkbox" id="photoWait"> The photos of this day wait for my choice</label>
     <input type="file" id="photoDirInput" webkitdirectory multiple hidden>
           <p class="hint" id="photoInfo">Each track has its own photos and videos: select a track, then load its folder.</p>
@@ -530,8 +550,6 @@ body.tab-text #textCol{display:flex}
     <div class="row" style="margin-top:10px">
       <button id="clearTracks">Clear list</button>
     </div>
-    <ul id="trackList"></ul>
-    <p class="hint" id="trackHint" style="display:none">The video is generated for the active track (highlighted). The others appear in gray, with their starts and finishes.</p>
     <div id="trackInfo">No track loaded.</div>
     </section>
   </details>
@@ -697,6 +715,12 @@ body.tab-text #textCol{display:flex}
       <button id="export" class="pri">Export MP4</button>
       <button id="cancelExport" style="flex:0 0 84px;display:none">Cancel</button>
     </div>
+    <div id="expMany" hidden>
+      <div class="ln"><b>Several days in a row</b><span class="sp"></span><button id="expNew" title="Ticks the days that have no video yet, or were changed since">Not exported</button><button id="expAll">All</button><button id="expNone">None</button></div>
+      <div id="expDays"></div>
+      <button id="expRun" class="pri">Export the ticked days</button>
+      <p class="hint">Choose the folder once: each day gets its own MP4 there. Cancel stops the whole series; the finished videos stay.</p>
+    </div>
     <div class="bar"><i id="expBar"></i></div>
     <p class="hint" id="expHint">Frame-by-frame rendering: every tile is awaited before capture. Export keeps going if you switch windows.</p>
     </section>
@@ -796,6 +820,7 @@ function tr(s, ...v){
   const t = (I18N[uiLang] || {})[key] ?? key;
   return v.length ? t.replace(/\{(\d)\}/g, (m, i) => v[i] ?? '') : t;
 }
+const uiLocale = () => uiLang === 'fr' ? 'fr-FR' : 'en-GB';
 const fmt = (n,d=0) => new Intl.NumberFormat('en-GB',{minimumFractionDigits:d,maximumFractionDigits:d}).format(n);
 function mmss(s){ s=Math.max(0,s); const m=Math.floor(s/60); return m+':'+String(Math.floor(s%60)).padStart(2,'0'); }
 /* h:mm:ss beyond an hour (3:09:00), m:ss below */
@@ -3436,6 +3461,9 @@ function buildEntry(text, filename, saved){
     e.script      = scriptFromSaved(saved.script);
     e.mediaFolder = saved.mediaFolder || '';
     e.wait        = saved.wait === true;
+    e.own         = saved.own && typeof saved.own === 'object' ? Object.fromEntries(Object.entries(saved.own).filter(([id]) => PER_DAY().includes(id))) : {};
+    e.exported    = saved.exported && saved.exported.at ? { at:String(saved.exported.at), sig:String(saved.exported.sig || '') } : null;
+    e.info        = saved.info && Number.isFinite(saved.info.total) ? saved.info : null;      // what the board of the days shows before the day is opened
     e.title     = saved.title ?? (g.name || '');
     e.subtitle  = saved.subtitle == null || isDefaultSubtitle(saved.subtitle, tk) ? defaultSubtitle(tk) : saved.subtitle;
     e.endSubtitle = saved.endSubtitle ?? '';
@@ -3489,7 +3517,8 @@ function activate(id){
   if (inMap){ setEditing(false); dockMap(''); }
   setPlaying(false);
   pauseAllVideos();
-  activeId = id; track = e.track; waypoints = e.waypoints; photos = e.media;
+  if (activeEntry()) absorbSettings();                 // what the fields hold belongs to the day being left
+  activeId = id; fillSettings(e); track = e.track; waypoints = e.waypoints; photos = e.media;
   fillTrackFields(e);
   syncLabels(); rebuildMotion();
   lastDoneIdx=-1; invalidateOverview(); curT=0;
@@ -3506,7 +3535,8 @@ function clearActive(){
   if (!TRACKLESS.includes(tab)) setTab('track');
   setPlaying(false);
   pauseAllVideos();
-  activeId = null; track = null; waypoints = []; photos = []; warp = null; photoPlan = []; photoLinkCache = new Map();
+  if (activeEntry()) absorbSettings();
+  activeId = null; fillSettings(null); track = null; waypoints = []; photos = []; warp = null; photoPlan = []; photoLinkCache = new Map();
   renderPhotoStrip(); updatePhotoInfo();
   $('#title').value = ''; $('#subtitle').value = ''; $('#endSubtitle').value = '';
   pushRoute();
@@ -3531,7 +3561,7 @@ function removeTrack(id){
 }
 /* Per-track fields are copied into its entry on every edit. */
 const TRACK_FIELDS = ['title', 'subtitle', 'endSubtitle', 'dur', 'startName', 'endName'];
-const TRACK_OPTIONS = ['wait'];                  // kept by the entry alone, not by a field of the panel
+const TRACK_OPTIONS = ['wait', 'own'];                  // kept by the entry alone, not by a field of the panel
 function fillTrackFields(e){
   for (const k of TRACK_FIELDS) $('#' + k).value = e[k] ?? '';
 }
@@ -3543,31 +3573,131 @@ function rememberTrackFields(){
   e.startName = $('#startName').value; e.endName = $('#endName').value;
 }
 
+/* ---- the board of the days ---- */
+const dayDate = e => { if (e.track.timed) return new Date(e.track.t0); const k = dateKey(e.gpxName) || dateKey(e.title); return k ? new Date(+k.slice(0, 4), +k.slice(4, 6) - 1, +k.slice(6)) : null; };
+const dayName = e => { const d = dayDate(e), t = e.title || e.gpxName.replace(/\.gpx$/i, ''); return d && !dateKey(t) ? `${d.toLocaleDateString(uiLocale(), { day:'numeric', month:'short' })} · ${t}` : d ? d.toLocaleDateString(uiLocale(), { weekday:'short', day:'numeric', month:'long' }) : t; };
+const undecided = p => !p.bad && p.include == null && p.reel == null;
+/* Length and choices of a day: as last seen, otherwise worked out from its files. */
+function dayInfo(e){
+  if (e.info) return { ...e.info, sure:true };
+  const own = e.own || {}, num = id => +(id in own ? own[id] : common[id] ?? valueOf(id)) || 0;
+  const kept = e.media.filter(p => !p.bad && (p.include ?? !(p.extra || e.wait))), stop = (own.photoSlow ?? common.photoSlow) !== false;
+  return { total:num('intro') + num('outro') + (+e.dur || 0) + (stop ? kept.reduce((s, p) => s + mediaDur(p) + 1, 0) : 0), kept:kept.length, left:e.media.filter(p => undecided(p) && (p.extra || e.wait)).length, sure:false };
+}
+function rememberDayInfo(){
+  const e = activeEntry(); if (!e || !track) return;
+  e.info = { total:Math.round(TL.total*10)/10, kept:photoPlan.length, left:photos.filter(p => undecided(p) && waits(p)).length };
+}
+const fnv = s => { let h = 2166136261; for (let i = 0; i < s.length; i++){ h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); };
+/* What a day's video is made of: tells whether it changed since it was exported. */
+function daySigs(){
+  const data = buildProjectData(), set = data.settings, look = id => PER_DAY().includes(id) || ['units', 'videoLang'].includes(id);
+  return new Map(tracks.map((e, i) => {
+    const { gpx, media, mediaFolder, info, exported, own, wait, voice, script, ...t } = data.tracks[i];
+    const m = media.map(x => [x.name, x.extra, x.lat, x.lon, x.include, x.pass, x.segs, x.xd, x.ord, x.reel, x.crop, x.dur, x.cap]).filter(x => x.slice(2).some(v => v != null)).map(x => JSON.stringify(x)).sort();
+    const s = {}; for (const id of Object.keys(set).filter(look)) s[id] = own && id in own ? own[id] : set[id];
+    return [e, fnv(JSON.stringify([gpx.content.length, t, m, s, voice, (e.voice && e.voice.items.length)]))];
+  }));
+}
 function renderTrackList(){
-  updatePanelCounts();
+  updatePanelCounts(); rememberDayInfo();
   const ul = $('#trackList'); ul.innerHTML = '';
+  const el = (cls, txt, title, tag = 'span') => Object.assign(document.createElement(tag), { className:cls, textContent:txt || '', title:title || '' });
+  document.body.classList.toggle('empty', !tracks.length);
+  if (tracks.length){
+    const h = document.createElement('li'); h.className = 'head';
+    h.append(el(), ...[tr`Day`, tr`Title`, tr`Distance`, tr`Photos and videos`, tr`Music`, tr`Voice`, tr`Video`, tr`Exported`].map(t => el('', t)), el()); ul.append(h);
+  }
+  const sigs = tab === 'track' && tracks.some(t => t.exported) ? daySigs() : null; let toSort = 0, done = 0;
   for (const t of tracks){
-    const li = document.createElement('li');
+    const li = document.createElement('li'), inf = dayInfo(t), d = dayDate(t);
     if (t.id === activeId) li.className = 'on';
-    const dot = document.createElement('span'); dot.className = 'dot';
-    const nm  = document.createElement('span'); nm.className = 'nm';
-    nm.textContent = t.title || t.gpxName; nm.title = t.gpxName;
-    const mc  = document.createElement('span'); mc.className = 'mc';
-    const nv = t.media.filter(m => m.kind === 'video').length, np = t.media.length - nv;
-    const na = t.music ? t.music.items.length : 0, nvo = t.voice ? t.voice.items.length : 0;
-    mc.textContent = [np ? `📷 ${np}` : '', nv ? `🎬 ${nv}` : '', na ? `🎵 ${na}` : '', nvo ? `🎙 ${nvo}` : ''].filter(Boolean).join(' ');
-    mc.title = t.expectedMedia && !t.media.length ? `${t.expectedMedia} media file(s) referenced by the project: reload the folder${t.mediaFolder ? ' “' + t.mediaFolder + '”' : ''}` : (t.mediaFolder ? 'Folder: ' + t.mediaFolder : '');
-    if (t.expectedMedia && !t.media.length) mc.textContent = `⚠ ${t.expectedMedia}`;
-    const ds  = document.createElement('span'); ds.className = 'ds';
-    const dd = U.dist(t.track.total); ds.textContent = `${fmt(dd.v,1)} ${dd.u}`;
-    const del = document.createElement('button'); del.className = 'del'; del.textContent = '×'; del.title = 'Remove this track';
+    const go = (cls, txt, title, where) => { const b = el(cls + ' lk', txt, title, 'button'); b.onclick = ev => { ev.stopPropagation(); if (exporting) return; if (t.id !== activeId) activate(t.id); setTab(where); }; return b; };
+    const nm = el('nm', t.title || t.gpxName, t.gpxName);
+    const dd = U.dist(t.track.total);
+    const lost = t.expectedMedia && !t.media.length;
+    const mc = go('mc' + (lost ? ' bad' : inf.left ? ' todo' : ''), lost ? tr`⚠ ${t.expectedMedia} missing` : !t.media.length ? '—' : inf.left ? tr`${inf.kept} kept · ${inf.left} to sort` : tr`${inf.kept} kept`,
+      lost ? tr`${t.expectedMedia} media file(s) of the project were not found: reload the folder ${t.mediaFolder ? '“' + t.mediaFolder + '”' : ''}` : tr`Go to the photos and videos of this day`, 'choose');
+    toSort += inf.left || 0; if (t.exported) done++;
+    const na = t.music ? t.music.items.filter(i => i.on !== false).length : 0, nv = t.voice ? t.voice.items.filter(i => i.on !== false && i.d != null).length : 0;
+    const nt = t.script ? t.script.items.filter(p => p.text.trim() && !t.voice?.items.some(i => i.name === p.file)).length : 0;
+    const old = t.exported && sigs && t.exported.sig && sigs.get(t) !== t.exported.sig, when = t.exported && new Date(t.exported.at);
+    const del = el('del', '×', tr`Remove this day from the project`, 'button');
     del.onclick = ev => { ev.stopPropagation(); removeTrack(t.id); };
     li.onclick = () => { if (t.id !== activeId) activate(t.id); };
-    li.append(dot, nm, mc, ds, del); ul.appendChild(li);
+    li.append(el('dot'), el('dt', d ? d.toLocaleDateString(uiLocale(), { weekday:'short', day:'numeric', month:'short' }) : '—'), nm, el('ds', `${fmt(dd.v,1)} ${dd.u}`), mc,
+      go('mu' + (na ? '' : ' none'), na ? `🎵 ${na}` : '—', tr`Go to the soundtrack of this day`, 'music'),
+      go('vo' + (nv || nt ? '' : ' none'), [nv ? `🎙 ${nv}` : '', nt ? tr`${nt} without sound` : ''].filter(Boolean).join(' · ') || '—', tr`Go to the texts and the voice of this day`, 'text'),
+      el('du', (inf.sure ? '' : '≈ ') + mmss(inf.total), inf.sure ? '' : tr`Estimated: open this day for the exact length`),
+      go('ex' + (!t.exported ? ' none' : old ? ' todo' : ' ok'), !t.exported ? '—' : old ? tr`changed since` : `✓ ${when.toLocaleDateString(uiLocale(), { day:'numeric', month:'short' })}`,
+        !t.exported ? tr`Not exported yet` : (old ? tr`This day was changed after its export of ${when.toLocaleString(uiLocale())}` : tr`Exported on ${when.toLocaleString(uiLocale())}`), 'export'), del);
+    ul.appendChild(li);
   }
+  $('#boardSum').textContent = tracks.length ? [tr`${tracks.length} day(s)`, tr`${done} exported`, toSort ? tr`${toSort} photo(s) or video(s) to sort` : ''].filter(Boolean).join(' · ') : '';
   $('#trackHint').style.display = tracks.length > 1 ? '' : 'none';
-  const sel = $('#trackSel'); sel.hidden = !tracks.length;
-  sel.replaceChildren(...tracks.map(t => new Option(t.title || t.gpxName, t.id, false, t.id === activeId)));
+  $('#dayNav').hidden = !tracks.length;
+  const sel = $('#trackSel');
+  sel.replaceChildren(...tracks.map(t => new Option(dayName(t), t.id, false, t.id === activeId)));
+  const i = tracks.findIndex(t => t.id === activeId); $('#dayPrev').disabled = i <= 0; $('#dayNext').disabled = i < 0 || i >= tracks.length - 1;
+  renderQueue();
+}
+function stepDay(n){ const i = tracks.findIndex(t => t.id === activeId) + n; if (tracks[i] && !exporting && !queue) activate(tracks[i].id); }
+
+/* ---- several days exported one after the other ---- */
+let queue = null;                                      // { days, now, said:Map } while it runs
+const ticked = new Set();                              // days chosen for the export
+function renderQueue(){
+  const box = $('#expDays'); if (!box) return;
+  for (const e of ticked) if (!tracks.includes(e)) ticked.delete(e);
+  $('#expMany').hidden = tracks.length < 2;
+  const y = box.scrollTop;
+  box.replaceChildren(...tracks.map(e => {
+    const li = document.createElement('label'), c = Object.assign(document.createElement('input'), { type:'checkbox', checked:ticked.has(e), disabled:!!queue }), inf = dayInfo(e);
+    c.onchange = () => { c.checked ? ticked.add(e) : ticked.delete(e); renderQueue(); };
+    const said = queue && queue.said.get(e) || (e.exported ? tr`exported on ${new Date(e.exported.at).toLocaleDateString(uiLocale(), { day:'numeric', month:'short' })}` : '');
+    const n = document.createElement('span'), s = document.createElement('i'); n.textContent = dayName(e); s.textContent = [said, mmss(inf.total)].filter(Boolean).join(' · ');
+    li.append(c, n, s); if (queue && queue.now === e) li.className = 'now'; return li;
+  }));
+  box.scrollTop = y;
+  const total = [...ticked].reduce((s, e) => s + dayInfo(e).total, 0);
+  $('#expRun').disabled = !ticked.size || !!queue || exporting; $('#expRun').textContent = ticked.size ? tr`Export ${ticked.size} day(s) · ${mmss(total)} of video` : tr`Export the ticked days`;
+}
+const videoName = e => { const d = dayDate(e), t = slugify(e.title || e.gpxName.replace(/\.gpx$/i, '')), k = d ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` : ''; return `${[k, dateKey(t) ? '' : t].filter(Boolean).join('-')}-${W}x${H}.mp4`; };
+/* exportVideo() tells how it ended; the day then keeps the date of its video. */
+async function exportDay(file){
+  const e = activeEntry(); if (!e) return exportVideo();
+  const r = await exportVideo(file ? { file } : undefined) || (cancelFlag ? 'canceled' : 'done');
+  if (r === 'done'){ rememberDayInfo(); e.exported = { at:new Date().toISOString(), sig:daySigs().get(e) || '' }; renderTrackList(); }
+  return r;
+}
+async function exportDays(){
+  const days = tracks.filter(e => ticked.has(e)); if (!days.length || queue || exporting) return;
+  let dir = null; const names = new Map();
+  for (const e of days){ let n = videoName(e); for (let i = 2; [...names.values()].includes(n); i++) n = videoName(e).replace('.mp4', `-${i}.mp4`); names.set(e, n); }
+  if (HAS_FSA){
+    try { dir = await showDirectoryPicker({ id:'gpxcine-export', mode:'readwrite', ...(projectDir ? { startIn:projectDir } : {}) }); }
+    catch(err){ if (err.name !== 'AbortError') toast(tr`Folder not accessible: ${err.message}`, true); return; }
+    const there = []; for (const n of names.values()) if (await dir.getFileHandle(n).then(() => true, () => false)) there.push(n);
+    if (there.length && !confirm(tr`${there.length} video(s) of the same name are already in “${dir.name}”. Replace them?` + '\n' + there.join('\n'))) return;
+  }
+  const back = activeId; let n = 0, stopped = false; const wrong = [];
+  queue = { days, now:null, said:new Map(days.map(e => [e, tr`waiting`])) };
+  try {
+    for (const e of days){
+      if (!tracks.includes(e)) continue;
+      queue.now = e; queue.said.set(e, tr`in progress…`);
+      activate(e.id); setTab('export'); renderQueue();
+      await loadExtras(e); await e.extraJob;                  // the photos of others chosen for this day
+      let r = 'failed';
+      try { r = await exportDay(dir && await dir.getFileHandle(names.get(e), { create:true })); } catch(err){ console.error('export', err); }
+      queue.said.set(e, r === 'done' ? '✓' : r === 'canceled' ? tr`canceled` : tr`failed`);
+      if (r === 'canceled'){ stopped = true; break; }
+      if (r === 'done'){ n++; ticked.delete(e); } else wrong.push(dayName(e));
+    }
+  } finally {
+    queue = null; if (tracks.some(t => t.id === back)) activate(back); renderTrackList();
+  }
+  toast((stopped ? tr`Export stopped: ${n} of ${days.length} video(s) finished.` : tr`${n} of ${days.length} video(s) exported${dir ? ` → ${dir.name}` : ''}.`) + (wrong.length ? ' ' + tr`Failed: ${wrong.join(', ')}` : ''), !!wrong.length);
 }
 
 /* ---- file loading ------------------------------------------------------- */
@@ -3657,26 +3787,71 @@ function syncEndpoint(kind, quiet){
 }
 
 /* ---- project (.json) ----------------------------------------------------- */
+/* The fields of the panel show the settings of the active day. `common` holds
+   what applies to all days; an entry's `own` holds the exceptions of its day. */
+const common = {};
+const valueOf = id => { const el = $('#'+id); return el.type==='checkbox' ? el.checked : el.value; };
+const putValue = (id, v) => { const el = $('#'+id); if (el.type==='checkbox') el.checked = !!v; else el.value = v; };
+function absorbSettings(){
+  const own = (activeEntry() || {}).own || {};
+  for (const id of PERSIST) (id in own ? own : common)[id] = valueOf(id);
+}
 function collectSettings(){
-  const o = {};
-  PERSIST.forEach(id=>{
-    const el = $('#'+id); o[id] = el.type==='checkbox' ? el.checked : el.value;
-  });
+  absorbSettings();
+  const o = {}; for (const id of PERSIST) o[id] = common[id];
   return o;
 }
-let DEFAULTS = {};                                     // the settings of a new project, read when the page starts
-function applySettings(o){
-  o = { ...DEFAULTS, ...o };                            // an old project does not take what the previous one had set
-  Object.keys(o||{}).forEach(id=>{
-    const el = $('#'+id); if (!el) return;
-    if (el.type==='checkbox') el.checked = !!o[id]; else el.value = o[id];
-  });
-  syncLabels();
+let perDay = null;
+const PER_DAY = () => perDay || (perDay = PERSIST.filter(id => !['units', 'dur'].includes(id) && $('#'+id).closest('[data-for=look]')));
+/* The fields take the values of this day. */
+function fillSettings(e){
+  const own = (e && e.own) || {}; let look = false;
+  for (const id of PER_DAY()){ const v = id in own ? own[id] : common[id]; if (v !== undefined && v !== valueOf(id)){ putValue(id, v); look = true; } }
+  if (look) settingsShown();
+  renderScopes();
+}
+function settingsShown(){
+  syncLabels(); reelDirty = true;
   const bm = BASEMAPS[$('#basemap').value] ? $('#basemap').value : 'esri';
   $('#basemap').value = bm;
   invalidateOverview();
   if (bm !== currentBasemap) setBasemap(bm);      // reloads the style and the preview
-  else { refreshAccent(); applyTerrain(); }
+  else { refreshAccent(); applyTerrain(); applyTrackWidth(); }
+}
+let DEFAULTS = {};                                     // the settings of a new project, read when the page starts
+function applySettings(o){
+  o = { ...DEFAULTS, ...o };                            // an old project does not take what the previous one had set
+  putSettings(o);
+}
+function putSettings(o){
+  const own = (activeEntry() || {}).own || {};
+  for (const id of Object.keys(o)) if ($('#'+id)){ if (PERSIST.includes(id)) common[id] = o[id]; if (!(id in own)) putValue(id, o[id]); }
+  settingsShown();
+}
+/* One small button beside each setting of the Look tab: all days, or this day alone. */
+function renderScopes(){
+  const e = activeEntry(), own = (e && e.own) || {};
+  document.body.classList.toggle('many', tracks.length > 1);
+  for (const id of [...PER_DAY(), 'dur']){
+    const lab = $('#'+id).closest('label'); if (!lab) continue;
+    let b = lab.querySelector('.scope');
+    if (!b){
+      b = document.createElement('button'); b.type = 'button'; b.className = 'scope'; lab.classList.contains('chk') ? lab.append(b) : lab.prepend(b);
+      b.onclick = ev => { ev.preventDefault(); ev.stopPropagation(); if (id !== 'dur') setScope(id, !((activeEntry() || {}).own || {})[id] && !(id in ((activeEntry() || {}).own || {}))); };
+    }
+    const day = id === 'dur' || id in own;
+    b.classList.toggle('on', day); b.disabled = id === 'dur';
+    b.textContent = day ? tr`this day` : tr`all days`;
+    b.title = id === 'dur' ? tr`Each day has its own duration` : day ? tr`This value is for this day only. Click: back to the value of all days` : tr`This value is for all days. Click to make an exception for this day`;
+  }
+}
+function setScope(id, day){
+  const e = activeEntry(); if (!e || exporting) return;
+  absorbSettings();
+  e.own = { ...(e.own || {}) };
+  if (day) e.own[id] = valueOf(id);
+  else { delete e.own[id]; putValue(id, common[id]); settingsShown(); }
+  renderScopes(); refreshPhotos(); saveSettings();
 }
 /* Media metadata to save: that of the loaded media, plus whatever the
    original project held for files not (yet) reloaded.
@@ -3709,7 +3884,7 @@ function buildProjectData(){
       waypoints: t.waypoints.map(w=>({ name:w.name, d:Math.round(w.d*100)/100, kind:w.kind||null, color:w.color||null,
                                        lat:Math.round(w.lat*1e7)/1e7, lon:Math.round(w.lon*1e7)/1e7 })),
       roads: (t.roads || []).map(r=>({ name:r.name, color:r.color || null, d:Math.round(r.d*100)/100, lat:Math.round(r.lat*1e7)/1e7, lon:Math.round(r.lon*1e7)/1e7 })),
-      mediaFolder: t.mediaFolder || '', wait: !!t.wait,
+      mediaFolder: t.mediaFolder || '', wait: !!t.wait, own: t.own && Object.keys(t.own).length ? t.own : undefined, exported: t.exported || undefined, info: t.info || undefined,
       pois: (t.pois || []).filter(p => (p.name || '').trim()).map(p=>({ name:p.name, type:p.type || 'custom', bg:p.bg, fg:p.fg,
                                                                         lat:Math.round(p.lat*1e7)/1e7, lon:Math.round(p.lon*1e7)/1e7 })),
       notes: (t.notes || []).filter(noteHasText).map(n=>({ d:Math.round(n.d*100)/100, lat:Math.round(n.lat*1e7)/1e7, lon:Math.round(n.lon*1e7)/1e7,
@@ -4344,6 +4519,7 @@ function setTab(t){
   if (t === 'choose') ChooseTab.enter();
   if (t === 'text') requestAnimationFrame(() => { layout(); renderTextPanel(); renderPreview(); });
   if (t === 'music') requestAnimationFrame(() => { layout(); renderMusicPanel(); renderPreview(); });
+  if (t === 'track' || t === 'export') renderTrackList();
   if (['track', 'look', 'export', 'video'].includes(t)){ layout(); if (t === 'video') renderPhotoStrip(); renderPreview(); refreshPreviewSoon(); }
 }
 /* What the lists of the Places & roads tab do on the map. */
@@ -4417,8 +4593,11 @@ const wallDate = ms => { const w = new Date(ms); return new Date(w.getUTCFullYea
 /* A video whose exact moment is known (a camera left on the time of home, say)
    shows the same clock as the photos of the day, so both sort together. */
 function alignVideoDates(){
-  const off = cameraOffset();
-  for (const p of photos) if (p.kind === 'video' && p.utc != null) p.date = off ? wallDate(p.utc + off.ms) : p.wall != null ? wallDate(p.wall) : new Date(p.utc);
+  const offs = offsets(), off = offs();
+  for (const p of photos)
+    if (p.kind === 'video' && p.utc != null) p.date = off ? wallDate(p.utc + off.ms) : p.wall != null ? wallDate(p.wall) : new Date(p.utc);
+    else if (p.wall != null && p.tzMin == null && off && offs(p) && offs(p).ms !== off.ms) p.date = wallDate(p.wall - offs(p).ms + off.ms);      // a camera set otherwise
+    else if (p.wall != null) p.date = wallDate(p.wall);
 }
 /* Links each media item to the active track.
    When a media item is near several passes (out-and-back), the nearest
@@ -4445,7 +4624,7 @@ function computePhotoLinks(){
 function linkPlacedPhotos(){
   photoLinkCache = new Map();
   if (!track) return;
-  const maxD = Math.max(1, +$('#photoMaxDist').value || 200), off = cameraOffset();
+  const maxD = Math.max(1, +$('#photoMaxDist').value || 200), offs = offsets();
   const seq = [];
   for (const p of photos){
     if (p.lat == null) continue;
@@ -4459,7 +4638,7 @@ function linkPlacedPhotos(){
     if (p.passD != null) cands = [passes.reduce((a, b) => Math.abs(b.d - p.passD) < Math.abs(a.d - p.passD) ? b : a)];
     const nearest = cands.reduce((a, b) => b.off < a.off ? b : a);
     photoLinkCache.set(p, { d:nearest.d, off:nearest.off, near:true, passes });
-    const t = mediaTime(p, off);
+    const t = mediaTime(p, offs(p));
     if (t != null) seq.push({ p, t, cands });
   }
   if (seq.length < 2) return;
@@ -5476,7 +5655,7 @@ async function loadPhotos(files, owner, quiet, extra){
         const off = x && (x.OffsetTimeOriginal || x.OffsetTime);
         if (typeof off === 'string' && /^[+-]\d\d:\d\d$/.test(off))
           p.tzMin = (off[0] === '-' ? -1 : 1) * (+off.slice(1,3)*60 + +off.slice(4,6));
-        p.gpsUtc = gpsUtcOf(x);
+        p.gpsUtc = gpsUtcOf(x); if (x && x.Model) p.cam = String(x.Model).trim();
         // pixel size, corrected for orientation: lets the carousel lay the
         // strip out without decoding a single image
         const ow = x && (x.ExifImageWidth || x.ImageWidth), oh = x && (x.ExifImageHeight || x.ImageHeight);
@@ -5523,10 +5702,19 @@ function gpsUtcOf(x){
   return Date.UTC(+dm[1], +dm[2]-1, +dm[3], +ts[0], +ts[1], Math.floor(+ts[2]));
 }
 const fmtOffset = ms => { const h = ms/3600e3; return (h >= 0 ? '+' : '−') + fmt(Math.abs(h), Number.isInteger(h) ? 0 : 2) + ' h'; };
-function cameraOffset(){
-  const v = $('#photoClock').value.trim().replace(',', '.');
+/* A camera: whose photos, and which device. Each has its own clock. */
+const camOf = p => [p.extra || '', p.cam || ''].filter(Boolean).join(' · ') || '-';
+const readClocks = () => { try { return JSON.parse($('#photoClocks').value || '{}') || {}; } catch(e){ return {}; } };
+/* For one medium the clock of its camera; without a medium, the general one. */
+function offsets(){
+  const seen = new Map(), own = readClocks();
+  return p => { const k = p ? camOf(p) : ''; if (!seen.has(k)) seen.set(k, cameraOffset(p && k, own)); return seen.get(k); };
+}
+function cameraOffset(cam, own = {}){
+  const v = String((cam && own[cam]) || $('#photoClock').value).trim().replace(',', '.');
   if (v !== '' && Number.isFinite(+v)) return { ms:+v*3600e3, how:'entered manually' };
-  const diffs = photos.filter(p => p.wall != null && p.gpsUtc != null).map(p => p.wall - p.gpsUtc).sort((a,b) => a-b);
+  const fitted = photos.filter(p => p.wall != null && p.gpsUtc != null), mine = cam ? fitted.filter(p => camOf(p) === cam) : fitted;
+  const diffs = (mine.length ? mine : fitted).map(p => p.wall - p.gpsUtc).sort((a,b) => a-b);
   if (!diffs.length) return null;
   return { ms: Math.round(diffs[diffs.length >> 1] / 900e3) * 900e3, how:`fitted to ${diffs.length} GPS photo(s)` };
 }
@@ -5538,11 +5726,11 @@ const photoPos = p => p.lat != null ? { lat:p.lat, lon:p.lon } : p.proposal ? { 
    time — and at most 3 h before the first or after the last of them. */
 const EST_REACH = 3*3600e3;
 function positionsFromTime(cands, strict){
-  const off = cameraOffset(), found = new Map();
+  const offs = offsets(), found = new Map();
   // absolute time (UTC) if it can be known, otherwise the camera time:
   // to interpolate, all media only need to share the same clock
   const times = p => {
-    const utc = p.utc != null ? p.utc : p.wall == null ? null
+    const off = offs(p), utc = p.utc != null ? p.utc : p.wall == null ? null
               : p.tzMin != null ? p.wall - p.tzMin*60e3 : off ? p.wall - off.ms : null;
     return { utc, rel: utc != null ? utc : p.wall };
   };
@@ -5562,7 +5750,7 @@ function positionsFromTime(cands, strict){
         const d = distAtTime(hit.track, clamp(utc, hit.track.t0, hit.track.t1)), s = stateAt(hit.track, d);
         found.set(p, { d, lat:s.lat, lon:s.lon, method:'gpx',
           detail:`from the time of GPX “${hit.title || hit.gpxName}”` +
-                 (p.utc != null || p.tzMin != null ? ' (file time zone)' : ` (offset ${fmtOffset(off.ms)}, ${off.how})`) });
+                 (p.utc != null || p.tzMin != null ? ' (file time zone)' : ` (offset ${fmtOffset(offs(p).ms)}, ${offs(p).how})`) });
         continue;
       }
     }
@@ -6181,7 +6369,7 @@ const ChooseTab = (() => {
     if (cur && !photos.includes(cur)){ cur = null; $('#chStage').replaceChildren(); }
     for (const x of marks) if (!photos.includes(x)) marks.delete(x);
     const waitN = inPlace('sort').length; $('#chKeep').hidden = !waitN || !track; $('#chKeep').textContent = tr`✓ Keep all (${waitN} to sort)`;
-    $('#photoWait').checked = !!activeEntry()?.wait;
+    $('#photoWait').checked = !!activeEntry()?.wait; renderClocks();
     $('#chooser').classList.toggle('sorting', mode === 'sort');
     for (const b of $$('#chMode button')) b.classList.toggle('on', b.dataset.mode === mode);
     if (mode === 'sort') return renderSort();
@@ -6223,10 +6411,20 @@ const ChooseTab = (() => {
 
   /* ---- sorting the day: everything in the order of time, one after the other ---- */
   const FILTERS = [['sort', 'To decide'], ['keep', 'Kept'], ['strip', 'Strip only'], ['out', 'Left out'], ['all', 'All']];
-  const undecided = p => !p.bad && p.include == null && p.reel == null;       // also those that are in the video without having been looked at
   const fits = (p, w) => w === 'all' || (w === 'sort' ? undecided(p) || place(p) === 'sort' : place(p) === w && !undecided(p));
   const who = p => p.extra || '';
   function sortList(w = filter){ return photos.filter(p => !p.bad && listed[kindOf(p)] && !hidden.has(who(p)) && fits(p, w)).sort(byTime); }
+  /* One clock per camera, when the day has several. */
+  function renderClocks(){
+    const box = $('#clocks'), of = new Map(); if (box.contains(document.activeElement)) return;
+    for (const p of photos) if (p.wall != null && p.tzMin == null) of.set(camOf(p), (of.get(camOf(p)) || 0) + 1);
+    const own = readClocks(), offs = offsets(), h = o => o ? fmtOffset(o.ms).replace(/ h$/, '') : 'auto';
+    box.replaceChildren(...(of.size < 2 ? [] : [...of].map(([cam, n]) => {
+      const i = mk('input', { type:'text', value:own[cam] || '', placeholder:h(offs(photos.find(p => camOf(p) === cam))) });
+      i.onchange = () => { const c = readClocks(); i.value.trim() ? c[cam] = i.value.trim() : delete c[cam]; $('#photoClocks').value = Object.keys(c).length ? JSON.stringify(c) : ''; saveSettings(); refreshPhotos(); };
+      return mk('label', { title:tr`Clock of this camera minus UTC, in hours. Empty: worked out by itself.` }, cam === '-' ? tr`Mine` : cam, ` (${n})`, i);
+    })));
+  }
   function renderSort(){
     const box = $('#chList'), L = sortList(), grid = box.querySelector('#chDay .zz'), y = grid ? grid.scrollTop : 0;
     if (cur && !L.includes(cur) && L.length && !drag && filter !== 'all' && !cardFor(cur)) L.push(cur), L.sort(byTime);
@@ -6782,7 +6980,7 @@ function setExportUI(on, pct, label){
   $('#export').disabled=on; $('#cancelExport').style.display=on?'':'none';
   $('#expBar').style.width=(pct||0)+'%';
   $('#expHint').textContent = label || 'Frame-by-frame rendering: each tile is awaited before capture. Export continues if you switch windows.';
-  $$('#panel input,#panel select,#notesPanel input,#notesPanel select,#chOpts input,#trackSel').forEach(el=>el.disabled=on);
+  $$('#panel input:not(#expDays input),#panel select,#notesPanel input,#notesPanel select,#chOpts input,#trackSel').forEach(el=>el.disabled=on);
   $('#cancelExport').disabled=false;
   $('#play').disabled=on; $('#scrub').disabled=on; $('#rewind').disabled=on; $('#prefetch').disabled=on;
 }
@@ -7079,7 +7277,7 @@ const Keep = (() => {
   const plain = x => x && ({ ...x, folder:undefined, items:x.items.map(i => ({ ...i, on:i.on !== false, vol:i.vol ?? 1, fin:i.fin || 0, fout:i.fout || 0, off:i.off || 0, d:i.d ?? null, lat:i.lat ?? null, lon:i.lon ?? null })) });
   function signature(data){
     const { savedAt, active, name, removed, tracks:ts, settings, ...rest } = data, { title, subtitle, dur, ...set } = settings;   // those three belong to the track
-    return JSON.stringify([rest, set, ts.map(t => { const { gpx, media, mediaFolder, music, voice, script, ...o } = t;
+    return JSON.stringify([rest, set, ts.map(t => { const { gpx, media, mediaFolder, music, voice, script, info, ...o } = t;
       return [gpxId(gpx), o, plain(music), plain(voice), script && script.items.map(({ path, ...p }) => p),
               media.map(m => [m.name, m.extra || '', chosen(m)]).filter(x => x[2].some(v => v !== null)).map(x => JSON.stringify(x)).sort()]; })]);
   }
@@ -8863,7 +9061,7 @@ const Undo = (() => {
     script:{ name:'passages', files:true, get:e => e.script ? e.script.items : [], of:p => pick(p, ['text','d','off','lat','lon','on','vol','after']) },
   };
   const VALUES = {
-    texts:{ name:'titles and duration', of:e => pick(e, [...TRACK_FIELDS, ...TRACK_OPTIONS]), put:(e, v) => Object.assign(e, v) },
+    texts:{ name:'titles and duration', of:e => pick(e, [...TRACK_FIELDS, ...TRACK_OPTIONS]), put:(e, v) => Object.assign(e, v) },   // `own`: the settings kept for this day alone
     mix:{ name:'sound settings', of:e => ({ m:e.music ? pick(e.music, ['vol','xfade','endFade','loop','extend']) : null, v:e.voice ? pick(e.voice, ['vol','duck','duckFade']) : null }),
           put:(e, v) => { if (v.m && e.music) Object.assign(e.music, v.m); if (v.v && e.voice) Object.assign(e.voice, v.v); } },
   };
@@ -8927,7 +9125,7 @@ const Undo = (() => {
   function apply(s, to, from){
     if (s.part === 'settings'){
       const v = JSON.parse(to), w = JSON.parse(from), o = {}; for (const k in v) if (v[k] !== w[k]) o[k] = v[k];
-      applySettings(o); saveSettings(); return;
+      putSettings(o); return;
     }
     if (s.part === 'tracks'){
       const add = tracks.filter(e => !to.includes(e) && !from.includes(e)), empty = !tracks.length;
@@ -8982,7 +9180,7 @@ const Undo = (() => {
     const id = back ? back.id : e ? e.id : tracks.some(x => x.id === step.at) ? step.at : activeId;
     if (id !== activeId || days || !track){ activate(tracks.some(x => x.id === id) ? id : tracks[0].id); updateProjectInfo(); }
     else {
-      fillTrackFields(activeEntry()); syncLabels(); applyTrackWidth(); if (step.some(s => s.part === 'settings')) invalidateOverview();
+      fillTrackFields(activeEntry()); fillSettings(activeEntry()); syncLabels(); applyTrackWidth(); saveSettings(); if (step.some(s => s.part === 'settings')) invalidateOverview();
       pushRoute(); renderWpList(); renderRoadList(); renderNoteList(); showTrackInfo(); renderTrackList();
       refreshPhotos(); curT = Math.min(t, TL.total);
       if (editing){ refreshMarkers(); refreshPoiMarkers(); refreshRoadMarkers(); }
@@ -9038,7 +9236,7 @@ function syncLabels(){
   $('#exagV').textContent   = (+$('#exag').value).toFixed(1)+'×';
 }
 const PERSIST = ['title','subtitle','accent','units','showProfile','showGain','showCompass','showMinimap','showRoad','trackWidth','prefetchExport',
-                 'photoDur','photoMaxDist','photoSlow','showPhotos','photoStyle','photoClock','basemap','terrain','exag',
+                 'photoDur','photoMaxDist','photoSlow','showPhotos','photoStyle','photoClock','photoClocks','basemap','terrain','exag',
                  'showReel','reelW','reelFocus','reelDates',
                  'zoom','pitch','anchor','ahead','smooth','inertia','maxrot','freedom',
                  'dur','intro','outro','pace','fps','bitrate'];
@@ -9048,7 +9246,7 @@ function migrateSettings(o){
   return o.reelW === undefined && o.photoStyle === 'feature' ? { ...o, photoStyle:'split' } : o;
 }
 function saveSettings(){
-  const o={}; PERSIST.forEach(id=>{ const el=$('#'+id); o[id]= el.type==='checkbox'?el.checked:el.value; });
+  const o = collectSettings();
   try{ localStorage.setItem('gpxcine', JSON.stringify(o)); }catch(e){}
 }
 function restoreSettings(){
@@ -9126,7 +9324,9 @@ $('#scrub').addEventListener('input', e=>{
 });
 document.addEventListener('keydown', e=>{
   if (/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName)) return;
-  if (e.code==='Space'){ e.preventDefault(); setPlaying(!playing); }
+  if (e.code==='Space' && tab !== 'track'){ e.preventDefault(); setPlaying(!playing); }
+  if (e.code==='PageUp' || e.code==='PageDown'){ e.preventDefault(); stepDay(e.code==='PageUp' ? -1 : 1); return; }
+  if (tab === 'track') return;
   if (e.code==='ArrowLeft'){ setPlaying(false); curT=Math.max(0,curT-1); renderPreview(); }
   if (e.code==='ArrowRight'){ setPlaying(false); curT=Math.min(TL.total,curT+1); renderPreview(); }
   if (e.metaKey || e.ctrlKey) return;
@@ -9246,7 +9446,12 @@ document.addEventListener('keydown', e => {
 });
 
 /* ---- export ---- */
-$('#export').onclick = exportVideo;
+$('#export').onclick = () => exportDay();
+$('#expRun').onclick = exportDays;
+$('#expAll').onclick = () => { tracks.forEach(e => ticked.add(e)); renderQueue(); };
+$('#expNone').onclick = () => { ticked.clear(); renderQueue(); };
+$('#expNew').onclick = () => { const s = daySigs(); ticked.clear(); tracks.forEach(e => { if (!e.exported || e.exported.sig && s.get(e) !== e.exported.sig) ticked.add(e); }); renderQueue(); };
+$('#dayPrev').onclick = () => stepDay(-1); $('#dayNext').onclick = () => stepDay(1);
 $('#prefetch').onclick = runPrefetch;
 setInterval(updateCacheInfo, 1500);
 $('#cancelExport').onclick = ()=>{ cancelFlag=true; $('#cancelExport').disabled=true; };
