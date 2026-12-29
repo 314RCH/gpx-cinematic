@@ -1064,11 +1064,24 @@ function storeTile(url, buf){
     tileStore.delete(k); tileBytes -= v.byteLength;
   }
 }
+/* One download, tried three times: a tile lost to a hiccup of the network would
+   otherwise stay a hole (or, for the terrain, ground at 0 m). */
+async function getTile(url){
+  for (let k = 1;; k++){
+    try {
+      const r = await fetch(url, { mode:'cors', signal:AbortSignal.timeout(30000) });
+      if (!r.ok){ const e = new Error('HTTP '+r.status); e.status = r.status; throw e; }
+      return await r.arrayBuffer();
+    } catch(e){
+      if (e.status === 404 || e.status === 403 || k >= 3) throw e;
+      await delay(400*k*k);
+    }
+  }
+}
 function pumpTiles(){
   while (tileActive < TILE_PARALLEL && tileQueue.length){
     const job = tileQueue.shift(); tileActive++;
-    fetch(job.url, {mode:'cors'})
-      .then(r => { if (!r.ok){ const e = new Error('HTTP '+r.status); e.status = r.status; throw e; } return r.arrayBuffer(); })
+    getTile(job.url)
       .then(buf => { storeTile(job.url, buf); job.resolve(buf); })
       .catch(err => { if (err.status === 404 || err.status === 403) tileMissing.add(job.url); job.reject(err); })
       .finally(() => { tileActive--; tileInflight.delete(job.url); pumpTiles(); });
@@ -1109,6 +1122,28 @@ var demMax = DEM_FINE;                 // var: read by buildStyle for the very f
 function wantedDemMax(){
   const v = $('#relief').value;
   return v === 'fine' ? DEM_FINE : v === 'soft' ? DEM_SOFT : track && track.bounds[1][1] > ARCTIC_LAT ? DEM_SOFT : DEM_FINE;
+}
+/* Tiles of the current view whose download failed. MapLibre counts them as
+   “loaded” and never asks again, so we do. tileGiven: given up on by an export. */
+const tileGiven = new Set();
+function failedTiles(){
+  const out = [];
+  for (const sc of Object.values(map.style?.sourceCaches || {})){
+    const src = sc.getSource(); if (!src || !src.tiles) continue;
+    for (const [id, t] of Object.entries(sc._tiles || {})){
+      if (t.state !== 'errored') continue;
+      const url = t.tileID.canonical.url(src.tiles, map.getPixelRatio(), src.scheme).replace(/^cache:\/\//, 'https://');
+      if (!tileMissing.has(url) && !tileGiven.has(url)) out.push({ sc, id, url });
+    }
+  }
+  return out;
+}
+const retryTiles = list => list.forEach(({ sc, id }) => sc._reloadTile(id, 'expired'));
+/* Does this tile's server answer? Checked with a tile of its that did arrive. */
+async function serverUp(url){
+  const host = new URL(url).host, known = [...tileStore.keys()].reverse().find(u => new URL(u).host === host);
+  if (!known) return false;
+  try { return (await fetch(known, { mode:'cors', cache:'no-store', signal:AbortSignal.timeout(8000) })).ok; } catch(e){ return false; }
 }
 function buildStyle(key){
   const bm = BASEMAPS[key] || BASEMAPS.esri;
@@ -1717,13 +1752,28 @@ function nextTask(){ return new Promise(r => { _queue.push(r); _chan.port2.postM
    We force synchronous renders (map.redraw) rather than waiting for
    the 'idle' event: this stays reliable even if the tab loses focus
    and requestAnimationFrame is suspended. */
-const delay = ms => new Promise(r=>setTimeout(r, ms));
+/* Chrome slows the timers of a hidden tab down to one per second, which made an
+   export crawl; those of a worker are left alone. Returns a cancel function. */
+const timer = (() => {
+  const todo = new Map(); let w = null, n = 0;
+  try {
+    w = new Worker(URL.createObjectURL(new Blob(['onmessage = e => setTimeout(() => postMessage(e.data[0]), e.data[1])'], { type:'text/javascript' })));
+    w.onmessage = e => { const f = todo.get(e.data); todo.delete(e.data); if (f) f(); };
+    w.onerror = () => { w = null; for (const f of todo.values()) f(); todo.clear(); };
+  } catch(e){ w = null; }
+  return (ms, f) => {
+    if (!w){ const t = setTimeout(f, ms); return () => clearTimeout(t); }
+    const id = ++n; todo.set(id, f); w.postMessage([id, ms]);
+    return () => todo.delete(id);
+  };
+})();
+const delay = ms => new Promise(r => timer(ms, r));
 /* Resolves on the map's first 'data' event (a tile loading),
    or after `ms`. Network-driven: stays responsive even in the background. */
 function tileEvent(ms){
   return new Promise(res=>{
-    const h = ()=>{ clearTimeout(t); map.off('data', h); res(); };
-    const t = setTimeout(()=>{ map.off('data', h); res(); }, ms);
+    const h = ()=>{ stop(); map.off('data', h); res(); };
+    const stop = timer(ms, ()=>{ map.off('data', h); res(); });
     map.on('data', h);
   });
 }
@@ -1769,11 +1819,65 @@ async function waitIdle(timeout=15000){
     // Network busy: wait for a tile to arrive. Tiles already in memory:
     // MapLibre's internal loading only advances on the next render, no point
     // waiting for an event that will never come.
-    await tileEvent(netBusy() ? 120 : 16);
+    // everything is in place: confirm at once, without a timer.
+    if (stable === 1) await nextTask();
+    else await tileEvent(netBusy() ? 120 : 16);
   }
   map.redraw();
   return false;
 }
+
+/* Export: the map of this frame, complete. A tile that failed is asked for
+   again; with the network down, the export pauses and resumes by itself. Only a
+   tile that keeps failing while its server answers is given up on, and the
+   moment is noted in Exp.holes, reported at the end. */
+async function settleMap(t){
+  for (let k = 1, tries = 0; !cancelFlag && !Exp.lost; k++){
+    const ok = await waitIdle(), bad = failedTiles();
+    if (ok && !bad.length) return;
+    if (!bad.length){
+      if (netBusy() && k < 40) continue;                 // slow network, still coming
+      if (k < 2) continue;
+      Exp.holes.push(t); return;
+    }
+    const up = await serverUp(bad[0].url);
+    if (up && ++tries > 4){ bad.forEach(b => tileGiven.add(b.url)); Exp.holes.push(t); return; }
+    Exp.say(up ? `${bad.length} map tile(s) missing: trying again…` : 'No network: export paused, it resumes by itself when the network is back…');
+    await delay(up ? 700*tries : 3000);
+    retryTiles(failedTiles());
+  }
+}
+/* State of the running export, and what keeps the computer from stopping it:
+   no sleep while the page is visible, no freezing of the hidden tab. */
+const Exp = {
+  holes:[], lost:false, pct:0, say(msg){ setExportUI(true, Exp.pct, msg); },
+  async hold(){
+    Exp.holes = []; Exp.lost = false; Exp.pct = 0; tileGiven.clear();
+    let free; const lock = new Promise(r => free = r);
+    if (navigator.locks) navigator.locks.request('gpxcine-export', { mode:'shared' }, () => lock).catch(() => {});
+    let wake = null, over = false;
+    const awake = async () => {
+      if (over || document.hidden || !navigator.wakeLock) return;
+      try { const w = await navigator.wakeLock.request('screen'); if (over) w.release(); else wake = w; } catch(e){}
+    };
+    document.addEventListener('visibilitychange', awake); awake();
+    return () => { over = true; free(); document.removeEventListener('visibilitychange', awake); if (wake) wake.release().catch(() => {}); };
+  },
+  report(){
+    if (!Exp.holes.length) return '';
+    const at = []; for (const t of Exp.holes) if (!at.length || t - at[at.length-1] > 2) at.push(t);
+    return `the map is incomplete at ${at.slice(0, 5).map(mmss).join(', ')}${at.length > 5 ? '…' : ''}`;
+  }
+};
+map.on('webglcontextlost', () => { Exp.lost = true; });
+/* Outside an export too: holes left by a lost network are filled when it is back. */
+function fillHoles(){
+  if (exporting || playing) return;
+  const bad = failedTiles(); if (!bad.length) return;
+  retryTiles(bad); refreshPreviewSoon();
+}
+window.addEventListener('online', fillHoles);
+setInterval(fillHoles, 20000);
 
 /* Yields to the browser so it can repaint the UI during export.
    In the background requestAnimationFrame no longer fires: we switch to
@@ -1804,7 +1908,7 @@ async function renderFrame(t, wait){
   pushDone(f.d);
   // The map comes last: it is drawn right before it is copied, with nothing to
   // wait for in between (while a clip seeks, the browser may empty its canvas).
-  if (wait){ await syncVideos(f, true); const rj = reelPrefetch(t); if (rj) await rj; await waitIdle(); }
+  if (wait){ await syncVideos(f, true); const rj = reelPrefetch(t); if (rj) await rj; await settleMap(t); }
   else { map.triggerRepaint(); syncVideos(f, false); reelPrefetch(t); }
   composite(f);
   return f;
@@ -7029,6 +7133,7 @@ async function exportVideo(){
   setTab('export');                                    // its progress and its Cancel button
   setPlaying(false);
   cancelFlag=false; exporting=true;
+  const letGo = await Exp.hold();
   const fps=+$('#fps').value, bitrate=(+$('#bitrate').value)*1e6;
   const frames=Math.round(TL.total*fps);
 
@@ -7098,6 +7203,7 @@ async function exportVideo(){
     const t0 = performance.now();
     for (let i=0;i<frames;i++){
       if (cancelFlag || encError) break;
+      if (Exp.lost) throw new Error('the graphics card was reset. Start the export again.');
       curT = i/fps;
       await renderFrame(curT, true);
       const frame = new VideoFrame(view, {timestamp: Math.round(i*1e6/fps), duration: Math.round(1e6/fps)});
@@ -7110,7 +7216,7 @@ async function exportVideo(){
           encoder.ondequeue = ()=>{ if (encoder.encodeQueueSize <= 4) done(); };
         });
       }
-      const pct=(i+1)/frames*100, el=(performance.now()-t0)/1000;
+      const pct=Exp.pct=(i+1)/frames*100, el=(performance.now()-t0)/1000;
       const eta = el/(i+1)*(frames-i-1);
       setExportUI(true, pct, `Frame ${i+1}/${frames} · ${pct.toFixed(0)}% · ~${mmss(eta)} left`);
       await uiYield();
@@ -7132,10 +7238,11 @@ async function exportVideo(){
     }
     muxer.finalize();
     download(new Blob([muxer.target.buffer], {type:'video/mp4'}), `${slug()}-${W}x${H}.mp4`);
-    toast('MP4 exported ✔');
+    const holes = Exp.report(); toast(holes ? `MP4 exported, but ${holes}` : 'MP4 exported ✔', !!holes);
   } catch(err){
     console.error(err); toast('Export interrupted: '+(err.message||err), true);
   } finally {
+    letGo();
     exporting=false; setExportUI(false, 0); curT=0; renderPreview();
   }
 }
