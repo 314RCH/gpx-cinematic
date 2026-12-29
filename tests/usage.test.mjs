@@ -1,7 +1,7 @@
 /* Sorting, undo, days, settings per day, several exports. */
 import fs from 'node:fs';
 
-export default ({ test, equal, ok, sleep }) => {
+export default ({ test, equal, ok, sleep, ROOT }) => {
   const opened = async page => { await page.run(async () => { await T.trip(); await T.open(); await T.settled(); T.day('galibier'); await T.until(() => photos.length === 3); }); };
 
   test('undo and redo cover photos, places, texts, settings and a removed day', async page => {
@@ -134,7 +134,7 @@ export default ({ test, equal, ok, sleep }) => {
   });
 
   test('every text of the interface has its French', async page => {
-    const src = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8'), keys = new Set();
+    const src = ['index.html', ...(fs.existsSync(ROOT + '/src') ? fs.readdirSync(ROOT + '/src').map(f => 'src/' + f) : [])].map(f => fs.readFileSync(ROOT + '/' + f, 'utf8')).join('\n'), keys = new Set();
     for (const m of src.matchAll(/\btr\('((?:[^'\\]|\\.)*)'\)/g)) keys.add(m[1]);
     for (const m of src.matchAll(/\btr`([^`$]*)`/g)) keys.add(m[1]);
     ok(keys.size > 300, 'texts not found in the code');

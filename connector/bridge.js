@@ -1,4 +1,4 @@
-/* Runs inside the GPX Cinematic page, injected by the connector: index.html
+/* Runs inside the GPX Cinematic page, injected by the connector: the app
    itself is not modified. It calls the app's own functions, so an edit made
    from here is the same as one made by hand, and shows in the window. */
 (() => {

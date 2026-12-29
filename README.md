@@ -1,6 +1,6 @@
 # GPX Cinematic
 
-Web app (a single file, no build step) that turns a GPX track into a 16:9
+Web app (plain files, no build step) that turns a GPX track into a 16:9
 video animation over satellite imagery, with MP4 export straight from the
 browser.
 
@@ -22,7 +22,7 @@ cd gpx2mp4 && python3 serve.py
 
 then open <http://localhost:5178/index.html>.
 
-After updating `index.html`, reload the page. `serve.py` only answers this
+After updating the app, reload the page. `serve.py` only answers this
 computer. Another static server (`python3 -m http.server 5178`) also works,
 except for speaking the narration with a fish.audio plan.
 
@@ -320,6 +320,9 @@ choose what it lists.
 **Photos kept elsewhere, shown by themselves**: write the folder’s path in
 `other-photos.txt`, next to `serve.py` (one folder per line), and open the app
 through `python3 serve.py`. The files of the day then appear in “To sort”.
+They are read from their folder when needed, not copied when the day opens (a
+photo without a small picture inside is read once to make it):
+keep the server and the folder available until the export is over.
 
 **＋ Other photos…** does the same without that file: it adds a folder kept elsewhere, with one subfolder per day
 (`20260814`…). Only the files of the active track’s day are read; they wait in “To
@@ -491,7 +494,7 @@ The **✍ Text & voice** tab is for writing the narration and having
   its ID. The connection is forgotten when the tab is closed, unless **Stay
   connected in this browser** is ticked; it is never written in the project.
 - **Default voice**: VOIX DOCUMENTAIRE FR with the Drama 3 model, until you
-  choose others in **Voice** and **Model** (`DEF` in `TextTab`, `index.html`).
+  choose others in **Voice** and **Model** (`DEF` in `TextTab`, `src/voice.js`).
   The voice is found by its exact name; if it is missing, none is chosen for you.
 - **Takes**: fish.audio returns one take per generation here, while its site
   makes two. **↻ Again** draws a new take, paid again; to use a take made on the
@@ -582,6 +585,32 @@ replay/
 - Opening and saving to a folder require Chrome or Edge. Elsewhere: a `.json`
   file is opened, saving is done by download, and media folders must be
   chosen again (⚠ in the track list).
+
+### Sending or moving a project
+
+📤 Export tab, **Send or move the project**:
+
+- **📦 Whole project in a .zip…** gathers in one file the project, its GPX
+  tracks and the photos, videos, songs and voice recordings of every day,
+  wherever they are kept on this computer (project folder, folders chosen
+  elsewhere, “＋ Other photos…”, `other-photos.txt`). Two sizes are shown before
+  anything is written:
+  - *Everything*: also what is still to sort or left out. To move the project.
+  - *What the film shows*: without the photos and videos left out or still to
+    sort. The films are the same; positions worked out from the photos left out
+    are written down.
+- The zip is written straight to the disk, over 4 GB too, and needs as much free
+  space as the size shown. Files that cannot be found are listed before, after,
+  and in the `READ ME.txt` of the zip. Canceling leaves nothing.
+- Not in it: the MP4 videos already exported, other files of the project folder,
+  the fish.audio sign-in or key, and the paths of this computer.
+- **To open it** (Chrome or Edge): drop the zip on the page, or **Open a project
+  received…**, then choose a place: the app makes a new folder there, checks every
+  file, and opens the project. Unzipping it by hand and choosing the folder with
+  📂 Open works too. The photos of others are in
+  `other-photos/<their folder>/<day>/` and are found without any setting.
+- A zip can come from anyone: only the kinds of files a project is made of are
+  taken, and nothing is written outside the new folder.
 
 ## Places
 
@@ -828,13 +857,24 @@ use.
 
 ## Files
 
-- `index.html` — the whole app (interface, animation engine, export)
+- `index.html` — the page: its tabs, buttons and settings
+- `src/` — the app itself, one file per subject, run in the order given at the
+  end of `index.html`; `style.css` is its look. Keep it next to `index.html`
+  and update both together
+  - common ground: `base`, `language`, `track` (GPX, statistics)
+  - the film: `map`, `camera`, `render`, `draw-figures`, `draw-signs`,
+    `draw-media`, `draw-notes`, `export`
+  - the project: `tracks`, `days`, `project` (what is saved), `folders`,
+    `keep` (safety copies), `undo`, `share` (the project in a zip), `zip`
+  - the tabs: `tabs`, `playback`, `places`, `photos`, `carousel`, `choose`,
+    `photo-loading`, `other-photos`, `video-files`, `clips`, `soundtrack`,
+    `soundtrack-tab`, `voice`, `interface` (what connects the buttons)
 - `lib/` — the libraries it uses (map, photo data, MP4 writing); keep it next to
   `index.html`
 - `lib/fr.js` — the French texts of the interface; a text missing there is shown
   in English
 - `GPX Cinematic.command` — starts the app with a double-click
-- `serve.py` — the local server; it only gives `index.html` and `lib/`
+- `serve.py` — the local server; it only gives `index.html`, `src/` and `lib/`
 - `connector/` — lets Claude drive the app (see its README)
 - `tests/` — automatic tests: `node tests/run.mjs` (Node 22 and Chrome, about a
   minute, nothing to install; no file of yours is touched)
