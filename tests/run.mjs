@@ -23,10 +23,11 @@ const ok = (v, what) => { if (!v) throw new Error(what); };
 /* ---- the page, served as it is; /nolib/ hides the libraries, /nosrc/ a part of
    the app, /slow/ brings its parts one by one, /connector/ mimics the connector's window ---- */
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.jpg': 'image/jpeg' };
+let turn = 0;
 const server = http.createServer(async (q, r) => {
   const u = new URL(q.url, 'http://x'), rel = decodeURIComponent(u.pathname).replace(/^\/(full|nolib|nosrc|slow|connector)\//, '/'), f = path.join(ROOT, rel.endsWith('/') ? 'index.html' : rel);
   if (u.pathname.startsWith('/nolib/lib/') || u.pathname === '/nosrc/src/export.js' || !f.startsWith(ROOT) || !fs.existsSync(f)) { r.writeHead(404).end(); return; }
-  if (u.pathname.startsWith('/slow/src/')) await sleep(60);
+  if (u.pathname.startsWith('/slow/src/')) await sleep(60 * ++turn);       // each a little after the one before
   let b = fs.readFileSync(f);
   if (u.pathname === '/connector/') b = b.toString().replace('<head>', "<head><script>window.__gcBuild='test'</script>");
   r.writeHead(200, { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream', 'cache-control': 'no-store' }).end(b);

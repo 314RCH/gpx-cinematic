@@ -1,6 +1,6 @@
 # GPX Cinematic
 
-Web app (a single file, no build step) that turns a GPX track into a 16:9
+Web app (plain files, no build step) that turns a GPX track into a 16:9
 video animation over satellite imagery, with MP4 export straight from the
 browser.
 
@@ -22,7 +22,7 @@ cd gpx2mp4 && python3 serve.py
 
 then open <http://localhost:5178/index.html>.
 
-After updating `index.html`, reload the page. `serve.py` only answers this
+After updating the app, reload the page. `serve.py` only answers this
 computer. Another static server (`python3 -m http.server 5178`) also works,
 except for speaking the narration with a fish.audio plan.
 
@@ -494,7 +494,7 @@ The **✍ Text & voice** tab is for writing the narration and having
   its ID. The connection is forgotten when the tab is closed, unless **Stay
   connected in this browser** is ticked; it is never written in the project.
 - **Default voice**: VOIX DOCUMENTAIRE FR with the Drama 3 model, until you
-  choose others in **Voice** and **Model** (`DEF` in `TextTab`, `index.html`).
+  choose others in **Voice** and **Model** (`DEF` in `TextTab`, `src/voice.js`).
   The voice is found by its exact name; if it is missing, none is chosen for you.
 - **Takes**: fish.audio returns one take per generation here, while its site
   makes two. **↻ Again** draws a new take, paid again; to use a take made on the
@@ -831,13 +831,24 @@ use.
 
 ## Files
 
-- `index.html` — the whole app (interface, animation engine, export)
+- `index.html` — the page: its tabs, buttons and settings
+- `src/` — the app itself, one file per subject, run in the order given at the
+  end of `index.html`; `style.css` is its look. Keep it next to `index.html`
+  and update both together
+  - common ground: `base`, `language`, `track` (GPX, statistics)
+  - the film: `map`, `camera`, `render`, `draw-figures`, `draw-signs`,
+    `draw-media`, `draw-notes`, `export`
+  - the project: `tracks`, `days`, `project` (what is saved), `folders`,
+    `keep` (safety copies), `undo`
+  - the tabs: `tabs`, `playback`, `places`, `photos`, `carousel`, `choose`,
+    `photo-loading`, `other-photos`, `video-files`, `clips`, `soundtrack`,
+    `soundtrack-tab`, `voice`, `interface` (what connects the buttons)
 - `lib/` — the libraries it uses (map, photo data, MP4 writing); keep it next to
   `index.html`
 - `lib/fr.js` — the French texts of the interface; a text missing there is shown
   in English
 - `GPX Cinematic.command` — starts the app with a double-click
-- `serve.py` — the local server; it only gives `index.html` and `lib/`
+- `serve.py` — the local server; it only gives `index.html`, `src/` and `lib/`
 - `connector/` — lets Claude drive the app (see its README)
 - `tests/` — automatic tests: `node tests/run.mjs` (Node 22 and Chrome, about a
   minute, nothing to install; no file of yours is touched)

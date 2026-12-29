@@ -4,7 +4,7 @@ Lets Claude work in GPX Cinematic: open a project, look at the photos and
 clips, choose, place and cut them, write notes, set the music and the camera,
 check pictures of the video, save, and export the MP4.
 
-It is an MCP server with no dependencies. `index.html` is not modified: the
+It is an MCP server with no dependencies. The app is not modified: the
 connector serves it as it is, from the app folder, and calls its functions.
 
 ## Installing it
@@ -37,7 +37,7 @@ claude mcp add gpx-cinematic -- node ~/Projets/gpx2mp4/connector/server.mjs --fo
   Leave the window open and the computer awake until the end.
 - Photos and videos stay on the computer, except the pictures Claude asks to
   see (`view_media`, `preview`), which are sent to it reduced.
-- After a change to `index.html`: `reload_app`, then open the project again.
+- After a change to the app: `reload_app`, then open the project again.
 
 ## Files
 
@@ -48,7 +48,7 @@ claude mcp add gpx-cinematic -- node ~/Projets/gpx2mp4/connector/server.mjs --fo
 | `bridge.js` | Runs in the page and calls the app's functions |
 | `manifest.json` | Description of the extension |
 
-`bridge.js` relies on names in `index.html` (`openProjectDir`, `refreshPhotos`,
+`bridge.js` relies on names in `src/` (`openProjectDir`, `refreshPhotos`,
 `TL`…). If one disappears, the connector says which at start-up.
 
 To rebuild the extension after a change:

@@ -74,6 +74,9 @@ export default ({ test, equal, ok, sleep, ROOT }) => {
   test('without the libraries, the page explains itself', async p => {
     ok((await p.run(() => document.body.textContent)).includes('cannot start'), 'no message');
   }, { at: '/nolib/', errors: true });
+  test('a missing part of the app is said', async p => {
+    ok((await p.run(() => document.body.textContent)).includes('src/export.js'), 'no message');
+  }, { at: '/nosrc/', errors: true });
   test('the app starts well when its parts come slowly', async p => {
     equal(await p.run(async () => { await T.trip(); await T.open(); await T.until(() => photos.length || tracks.some(t => t.media.length)); return tracks.length; }), 2);
   }, { at: '/slow/' });
@@ -91,8 +94,8 @@ export default ({ test, equal, ok, sleep, ROOT }) => {
     const get = (p, headers = {}, method = 'GET') => new Promise((res, rej) => { const q = http.request({ host: '127.0.0.1', port, path: p, method, headers: { Host: `localhost:${port}`, ...headers } }, r => { r.resume(); res(r.statusCode); }); q.on('error', rej); q.end(); });
     try {
       for (let i = 0; i < 50; i++) { try { await get('/'); break; } catch { await sleep(100); } }
-      const out = {}; for (const p of ['/', '/index.html', '/lib/maplibre-gl.js', '/lib/', '/.git/config', '/serve.py', '/other-photos.txt', '//other-photos.txt', '/./other-photos.txt', '/lib/../other-photos.txt', '/lib/%2e%2e/other-photos.txt', '/README.md']) out[p] = await get(p);
-      equal(out, { '/': 200, '/index.html': 200, '/lib/maplibre-gl.js': 200, '/lib/': 404, '/.git/config': 404, '/serve.py': 404, '/other-photos.txt': 404, '//other-photos.txt': 404, '/./other-photos.txt': 404, '/lib/../other-photos.txt': 404, '/lib/%2e%2e/other-photos.txt': 404, '/README.md': 404 });
+      const out = {}; for (const p of ['/', '/index.html', '/lib/maplibre-gl.js', '/src/base.js', '/src/style.css', '/src/', '/src/../serve.py', '/lib/', '/.git/config', '/serve.py', '/other-photos.txt', '//other-photos.txt', '/./other-photos.txt', '/lib/../other-photos.txt', '/lib/%2e%2e/other-photos.txt', '/README.md']) out[p] = await get(p);
+      equal(out, { '/': 200, '/index.html': 200, '/lib/maplibre-gl.js': 200, '/src/base.js': 200, '/src/style.css': 200, '/src/': 404, '/src/../serve.py': 404, '/lib/': 404, '/.git/config': 404, '/serve.py': 404, '/other-photos.txt': 404, '//other-photos.txt': 404, '/./other-photos.txt': 404, '/lib/../other-photos.txt': 404, '/lib/%2e%2e/other-photos.txt': 404, '/README.md': 404 });
       equal([await get('/', { Host: 'evil.example' }), await get('/', { Origin: 'https://evil.example' }), await get('/.git/config', {}, 'HEAD'), await get('/fish/ready')], [403, 403, 404, 204]);
     } finally { py.kill(); }
   }, { noPage: true });
