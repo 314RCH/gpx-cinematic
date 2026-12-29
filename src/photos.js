@@ -9,6 +9,8 @@
 let photos = [];
 const PHOTO_MEMO = 'gpxcine.photos';
 const photoKey = f => `${f.name}|${f.size}|${f.lastModified}`;
+/* The same without the date, which changes when a file is copied. */
+const sizeKey = k => String(k).slice(0, String(k).lastIndexOf('|'));
 /* When it was shot, by the camera's own clock: tells apart two files of the same name. */
 const shotOf = p => p.shot ?? p.wall ?? p.utc ?? null;
 const sameShot = (a, b) => a == null || b == null || a === b;

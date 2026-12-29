@@ -2,6 +2,7 @@
 /* ---- file loading ------------------------------------------------------- */
 async function loadFiles(files, dirName){
   files = [...files];
+  const zip = files.find(f => /\.zip$/i.test(f.name)); if (zip) return Share.open(zip);
   const imgs = files.filter(f => MEDIA_RE.test(f.name));
   if (imgs.length){
     files = files.filter(f => !imgs.includes(f));
@@ -160,9 +161,9 @@ function mediaMetaForSave(t){
   const loaded = t.media.map(p => ({ key:p.key, name:p.name, kind:p.kind, ...mediaChoices(p), extra:p.extra ?? null }));
   // a reloaded file replaces the old entry with the same name (even if its key
   // changed: edited file, modified date…) — no duplicates piling up
-  const keys = new Set(loaded.map(m => m.key)), names = new Map();
+  const keys = new Set(loaded.map(m => m.key)), names = new Map(), others = new Set(loaded.filter(m => m.extra).map(m => sizeKey(m.key)));
   for (const m of loaded) if (!m.extra) names.set(m.name, [...(names.get(m.name) || []), m.shot]);
-  return loaded.concat((t.savedMedia || []).filter(m => !keys.has(m.key) && (m.extra || !(names.get(m.name) || []).some(s => sameShot(s, m.shot)))));
+  return loaded.concat((t.savedMedia || []).filter(m => !keys.has(m.key) && (m.extra ? !others.has(sizeKey(m.key)) : !(names.get(m.name) || []).some(s => sameShot(s, m.shot)))));
 }
 function buildProjectData(){
   rememberTrackFields();

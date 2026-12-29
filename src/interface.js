@@ -69,8 +69,8 @@ document.addEventListener('drop', e=>{
   const plain = [...(e.dataTransfer.files || [])];
   (async ()=>{
     const { files, dirName } = entries.length ? await filesFromEntries(entries) : { files:plain, dirName:null };
-    if (files.some(f => /\.(gpx|json)$/i.test(f.name) || MEDIA_RE.test(f.name))) loadFiles(files, dirName);
-    else if (files.length) toast(tr('Drop .gpx files, photos/videos, a folder or a .json project'), true);
+    if (files.some(f => /\.(gpx|json|zip)$/i.test(f.name) || MEDIA_RE.test(f.name))) loadFiles(files, dirName);
+    else if (files.length) toast(tr('Drop .gpx files, photos/videos, a folder, a .json or a .zip project'), true);
   })();
 });
 

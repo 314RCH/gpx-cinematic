@@ -30,7 +30,7 @@ async function loadPhotos(files, owner, quiet, extra){
         if (m.wall != null) p.date = wallDate(m.wall);
         else if (m.utc != null) p.date = new Date(m.utc);
       } catch(e){ unreadable++; console.warn('unreadable video metadata', f.name, e.message); }
-      applyPhotoMeta(p, extra ? memo[key] || (owner.savedMedia || []).find(m => m.key === key) : metaFor(memo, owner, key, p));
+      applyPhotoMeta(p, metaFor(memo, owner, key, p));
       list.push(p); added++;
       continue;
     }
@@ -58,7 +58,7 @@ async function loadPhotos(files, owner, quiet, extra){
         if (Number.isFinite(ow) && Number.isFinite(oh) && ow > 0 && oh > 0) p.ar = turned ? oh/ow : ow/oh;
       } catch(e){ unreadable++; console.warn('unreadable EXIF', f.name, e.message); }
     }
-    applyPhotoMeta(p, extra ? memo[key] || (owner.savedMedia || []).find(m => m.key === key) : metaFor(memo, owner, key, p));
+    applyPhotoMeta(p, metaFor(memo, owner, key, p));
     list.push(p); added++;
   }
   owner.expectedMedia = 0;

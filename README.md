@@ -586,6 +586,32 @@ replay/
   file is opened, saving is done by download, and media folders must be
   chosen again (⚠ in the track list).
 
+### Sending or moving a project
+
+📤 Export tab, **Send or move the project**:
+
+- **📦 Whole project in a .zip…** gathers in one file the project, its GPX
+  tracks and the photos, videos, songs and voice recordings of every day,
+  wherever they are kept on this computer (project folder, folders chosen
+  elsewhere, “＋ Other photos…”, `other-photos.txt`). Two sizes are shown before
+  anything is written:
+  - *Everything*: also what is still to sort or left out. To move the project.
+  - *What the film shows*: without the photos and videos left out or still to
+    sort. The films are the same; positions worked out from the photos left out
+    are written down.
+- The zip is written straight to the disk, over 4 GB too, and needs as much free
+  space as the size shown. Files that cannot be found are listed before, after,
+  and in the `READ ME.txt` of the zip. Canceling leaves nothing.
+- Not in it: the MP4 videos already exported, other files of the project folder,
+  the fish.audio sign-in or key, and the paths of this computer.
+- **To open it** (Chrome or Edge): drop the zip on the page, or **Open a project
+  received…**, then choose a place: the app makes a new folder there, checks every
+  file, and opens the project. Unzipping it by hand and choosing the folder with
+  📂 Open works too. The photos of others are in
+  `other-photos/<their folder>/<day>/` and are found without any setting.
+- A zip can come from anyone: only the kinds of files a project is made of are
+  taken, and nothing is written outside the new folder.
+
 ## Places
 
 One list in the 📍 Places & roads tab, in the order of the route, from the
@@ -839,7 +865,7 @@ use.
   - the film: `map`, `camera`, `render`, `draw-figures`, `draw-signs`,
     `draw-media`, `draw-notes`, `export`
   - the project: `tracks`, `days`, `project` (what is saved), `folders`,
-    `keep` (safety copies), `undo`
+    `keep` (safety copies), `undo`, `share` (the project in a zip), `zip`
   - the tabs: `tabs`, `playback`, `places`, `photos`, `carousel`, `choose`,
     `photo-loading`, `other-photos`, `video-files`, `clips`, `soundtrack`,
     `soundtrack-tab`, `voice`, `interface` (what connects the buttons)

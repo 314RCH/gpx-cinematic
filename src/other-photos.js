@@ -3,10 +3,14 @@
    A folder holding one subfolder per day (someone else's photos, say). Only
    the active track's day is read. Its files wait in “To sort” and are in the
    video only once chosen. The browser remembers the folder for the project. */
-let sources = [], sourcesFor = null, extrasHold = false;
+let sources = [], sourcesFor = null, sourcesJob = null, extrasHold = false;
 const sourcesKey = () => '__sources:' + (projectBase || '');
 async function readSources(){
-  if (sourcesFor !== sourcesKey()){ sourcesFor = sourcesKey(); sources = (HAS_FSA && await idb.get(sourcesFor)) || []; for (const s of sources) s.wait = false; }
+  if (sourcesFor !== sourcesKey()){                      // everyone waits for the same reading
+    const key = sourcesFor = sourcesKey();
+    sourcesJob = (async () => { const L = (HAS_FSA && await idb.get(key)) || []; for (const s of L) s.wait = false; if (key === sourcesFor) sources = L; })();
+  }
+  await sourcesJob;
   return sources;
 }
 const extraWaiting = () => sources.find(s => s.wait) || null;
@@ -53,7 +57,7 @@ function loadExtras(e = activeEntry()){
   return e.extraJob = e.extraJob || (async () => {
     e.extraDone = e.extraDone || new Set();
     ChooseTab.render();
-    try { await servedFiles(e); await pickedFiles(e); }
+    try { await projectExtras(e); await servedFiles(e); await pickedFiles(e); }
     catch(err){ toast(tr('Other photos not read: ') + err.message, true); }
     e.extraJob = null;
     ChooseTab.render();

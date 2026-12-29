@@ -48,7 +48,7 @@ addEventListener('error', e => {
   <span id="undoBtns"><button id="undoBtn" title="Undo (⌘Z)" disabled>↶</button><button id="redoBtn" title="Redo (⇧⌘Z)" disabled>↷</button></span>
   <button id="reopenProject"></button>
   <p id="projectInfo">No project open</p>
-  <input type="file" id="projectFile" accept=".json,.gpx,application/json" multiple hidden>
+  <input type="file" id="projectFile" accept=".json,.gpx,.zip,application/json" multiple hidden>
   <span id="dayNav" hidden><button id="dayPrev" title="Previous day (Page up)">◀</button><select id="trackSel" title="Active track: every tab works on this one"></select><button id="dayNext" title="Next day (Page down)">▶</button></span>
   <button id="helpBtn" title="Keyboard shortcuts (key ?)">?</button>
   <button id="themeBtn" title="Interface theme: follow the system, light or dark (the video itself is not affected)"></button>
@@ -73,6 +73,7 @@ addEventListener('error', e => {
       <p>Choose the folder of your project: the GPX tracks, the photos, the videos and the music it holds are found by themselves.</p>
       <button id="wOpen" class="pri">📂 Open the project folder</button>
       <label class="lk" for="file">or choose .gpx files, or drop a folder here</label>
+      <button id="wZip" class="lk">or open a project received as a .zip</button>
     </div>
     <div id="board"><div id="boardTop"><b id="boardSum"></b></div><ul id="trackList"></ul>
       <p class="hint" id="trackHint" style="display:none">One video per day. Click a day to work on it; click a figure to go straight to that task.</p></div>
@@ -174,7 +175,7 @@ addEventListener('error', e => {
     <label id="drop" for="file">
       <b>Drop a .gpx file</b>
       <small>one or more .gpx files to add to the project</small>
-      <input type="file" id="file" multiple accept=".gpx,.json,application/gpx+xml,text/xml,application/json" hidden>
+      <input type="file" id="file" multiple accept=".gpx,.json,.zip,application/gpx+xml,text/xml,application/json" hidden>
     </label>
     <div class="row" style="margin-top:10px">
       <button id="clearTracks">Clear list</button>
@@ -384,6 +385,14 @@ addEventListener('error', e => {
     <p class="hint" id="expHint">Frame-by-frame rendering: every tile is awaited before capture. Export keeps going if you switch windows.</p>
     </section>
   </details>
+  <details class="pan" data-pan="zip" open>
+    <summary>Send or move the project</summary>
+    <section class="grp">
+    <button id="zipMake" title="The project, its tracks, photos, videos, music and voice in a single file">📦 Whole project in a .zip…</button>
+    <button id="zipOpen" title="A project made on another computer with this button">Open a project received…</button>
+    <p class="hint">One file with everything: to go on with the project on another computer, or give it to someone who also uses GPX Cinematic.</p>
+    </section>
+  </details>
       </div>
     </aside>
   </div>
@@ -431,6 +440,8 @@ addEventListener('error', e => {
 <div id="toast" role="status"></div>
 <div id="errs" role="alert"></div>
 <dialog id="help"></dialog>
+<dialog id="zipBox"></dialog>
+<input type="file" id="zipFile" accept=".zip,application/zip" hidden>
 <!-- map dedicated to the minimap: off-screen, rendered on demand -->
 <div id="miniWrap" style="position:fixed;left:-10000px;top:0;width:320px;height:200px"><div id="mini" style="width:100%;height:100%"></div></div>
 
@@ -474,6 +485,8 @@ if (!window.maplibregl){
 <script defer src="src/soundtrack.js"></script>
 <script defer src="src/soundtrack-tab.js"></script>
 <script defer src="src/voice.js"></script>
+<script defer src="src/zip.js"></script>
+<script defer src="src/share.js"></script>
 <script defer src="src/undo.js"></script>
 <script defer src="src/interface.js"></script>
 </body>

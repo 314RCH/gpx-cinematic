@@ -16,8 +16,8 @@ function rememberDayInfo(){
 }
 const fnv = s => { let h = 2166136261; for (let i = 0; i < s.length; i++){ h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); };
 /* What a day's video is made of: tells whether it changed since it was exported. */
-function daySigs(){
-  const data = buildProjectData(), set = data.settings, look = id => PER_DAY().includes(id) || ['units', 'videoLang'].includes(id);
+function daySigs(data = buildProjectData()){
+  const set = data.settings, look = id => PER_DAY().includes(id) || ['units', 'videoLang'].includes(id);
   return new Map(tracks.map((e, i) => {
     const { gpx, media, mediaFolder, info, exported, own, wait, voice, script, ...t } = data.tracks[i];
     const m = media.map(choiceSig).filter(Boolean).sort();

@@ -161,7 +161,7 @@ async function syncGpxFromDir(dir){
 /* Reloads the media of every track that has none yet. */
 async function autoLoadMedia(){
   if (!projectDir) return { tracks:0, files:0 };
-  const dirs = await listDirs(projectDir, 3);
+  const dirs = (await listDirs(projectDir, 3)).filter(d => d.path[0] !== OTHERS);        // these belong to someone else
   let n = 0, files = 0;
   for (const t of tracks){
     if (t.media.length) continue;
@@ -432,12 +432,16 @@ async function pickTrackFolder(){
 }
 
 /* A file's remembered settings (hand-placed position, video choice,
-   pass). Exact key first; if the file was edited (different size or
+   pass). Exact key first, then the same name and size (a copied file has another
+   date; photos of others only go this far); if the file was edited (different size or
    date), they are found by its name, in the project then in the browser —
    where all tracks are mixed, so only for a picture shot at the same second. */
 function metaFor(memo, owner, key, p){
   const name = p.name, shot = shotOf(p);
   const saved = owner.savedMedia || [];
-  return memo[key] || saved.find(m => m.key === key) || saved.find(m => m.name === name && !m.extra && sameShot(m.shot, shot))
+  const exact = memo[key] || saved.find(m => m.key === key)
+    || saved.find(m => !m.extra === !p.extra && sizeKey(m.key) === sizeKey(key) && sameShot(m.shot, shot));
+  if (exact || p.extra) return exact || null;
+  return saved.find(m => m.name === name && !m.extra && sameShot(m.shot, shot))
       || (shot != null && Object.entries(memo).filter(([k, m]) => m.shot === shot && k.startsWith(name + '|')).pop() || [])[1] || null;
 }
