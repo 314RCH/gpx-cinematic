@@ -320,6 +320,9 @@ choose what it lists.
 **Photos kept elsewhere, shown by themselves**: write the folder’s path in
 `other-photos.txt`, next to `serve.py` (one folder per line), and open the app
 through `python3 serve.py`. The files of the day then appear in “To sort”.
+They are read from their folder when needed, not copied when the day opens (a
+photo without a small picture inside is read once to make it):
+keep the server and the folder available until the export is over.
 
 **＋ Other photos…** does the same without that file: it adds a folder kept elsewhere, with one subfolder per day
 (`20260814`…). Only the files of the active track’s day are read; they wait in “To

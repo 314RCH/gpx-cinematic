@@ -5242,7 +5242,7 @@ function reelRequest(p){
         else bmp = await createImageBitmap(await (await fetch(p.thumb)).blob(),
                                            { resizeHeight:reelH(p), resizeQuality:'medium' });
       } else {
-        bmp = await createImageBitmap(p.file, { resizeHeight:reelH(p), resizeQuality:'medium' });
+        bmp = await createImageBitmap(await fileBlob(p.file), { resizeHeight:reelH(p), resizeQuality:'medium' });
       }
     } catch(e){ bmp = null; }
     if (known) reelBmp.set(p, bmp);
@@ -5297,7 +5297,7 @@ async function reelMeasure(onProgress){
     if (onProgress && onProgress(i, todo.length) === false) return;
     if (i % 8 === 0) await uiYield();              // keep the progress bar alive
     try {
-      const b = await createImageBitmap(p.file, { resizeHeight:REEL.measureH, resizeQuality:'pixelated' });
+      const b = await createImageBitmap(await fileBlob(p.file), { resizeHeight:REEL.measureH, resizeQuality:'pixelated' });
       p.ar = b.width / b.height; p.arM = true; b.close();
     } catch(e){ p.arM = true; }
   }
@@ -5514,6 +5514,38 @@ async function readVideoMeta(file){
 const VIDEO_RE = /\.(mp4|mov|m4v|webm)$/i;
 const MEDIA_RE = /\.(jpe?g|png|webp|heic|heif|mp4|mov|m4v|webm)$/i;
 
+/* A photo or video handed over by serve.py: read from its folder piece by piece
+   when needed, never copied whole on opening a day. It answers like a File where
+   the app reads one (name, size, date, slice, arrayBuffer); for the picture
+   itself use fileBlob(), for a player or an <img> mediaUrl(). */
+const SERVED_HEAD = 131072;                            // holds the date, place and small picture of a JPEG
+class ServedFile {
+  constructor(url, name, size, lastModified){ Object.assign(this, { url, name, size, lastModified, head:null }); }
+  async get(range){
+    for (let k = 0; ; k++){
+      let q = null; try { q = await fetch(this.url, range ? { headers:{ Range:`bytes=${range[0]}-${range[1] - 1}` } } : {}); } catch(e){}
+      if (q && q.ok) return q;
+      if (k === 2 || (q && q.status < 500)) throw Object.assign(new Error(tr`“${this.name}” cannot be read: is the window of the local server still open, and its folder still there?`), { served:true });
+      await delay(400);
+    }
+  }
+  async bytes(a, b){
+    a = Math.max(0, a); b = Math.min(this.size, b);
+    if (a >= b) return new ArrayBuffer(0);
+    if (this.head && b <= this.head.byteLength) return this.head.slice(a, b);
+    const q = await this.get([a, b]), all = await q.arrayBuffer();
+    return q.status === 206 ? all : all.slice(a, b);
+  }
+  slice(a = 0, b = this.size){ return { arrayBuffer:() => this.bytes(a, b) }; }
+  async arrayBuffer(){ return (await this.get()).arrayBuffer(); }
+  blob(){ return this.get().then(q => q.blob()); }
+  async readHead(){ this.head = await this.bytes(0, SERVED_HEAD); }
+}
+const fileBlob = async f => f instanceof ServedFile ? f.blob() : f;
+const mediaUrl = p => p.url = p.url || (p.file instanceof ServedFile ? p.file.url : URL.createObjectURL(p.file));
+/* What exifr reads: the start is enough for a JPEG; other formats may keep it anywhere. */
+const exifPart = async f => !(f instanceof ServedFile) ? f : f.head && /\.jpe?g$/i.test(f.name) ? f.head : f.arrayBuffer();
+
 /* A clip's <video> element: duration, dimensions, thumbnail. It is then used
    for playback in the preview and frame-by-frame extraction at export. */
 function probeVideo(p){
@@ -5521,7 +5553,7 @@ function probeVideo(p){
   return new Promise(res => {
     const v = document.createElement('video');
     v.muted = true; v.playsInline = true; v.preload = 'auto';
-    p.url = p.url || URL.createObjectURL(p.file);
+    mediaUrl(p);
     let settled = false;
     const done = ok => { if (settled) return; settled = true; clearTimeout(to); res(ok); };
     const to = setTimeout(() => done(false), 10000);
@@ -6065,7 +6097,7 @@ async function loadPhotos(files, owner, quiet, extra){
     }
     if (window.exifr){
       try {
-        const x = await exifr.parse(f, { gps:true, exif:true, tiff:true, xmp:false, icc:false, iptc:false, jfif:false, ihdr:false });
+        const x = await exifr.parse(await exifPart(f), { gps:true, exif:true, tiff:true, xmp:false, icc:false, iptc:false, jfif:false, ihdr:false });
         if (x && Number.isFinite(x.latitude) && Number.isFinite(x.longitude)){
           p.lat = p.exifLat = x.latitude; p.lon = p.exifLon = x.longitude; p.exifGeo = true;
         }
@@ -6420,16 +6452,18 @@ async function makeThumbs(){
       p.thumbTried = true;
       try {
         let url = null;
-        try { url = window.exifr ? await exifr.thumbnailUrl(p.file) : null; } catch(e){}
+        try { url = window.exifr ? await exifr.thumbnailUrl(await exifPart(p.file)) : null; } catch(e){}
         if (!url){
-          const bmp = await createImageBitmap(p.file, { resizeWidth:320, resizeQuality:'medium' });
+          const bmp = await createImageBitmap(await fileBlob(p.file), { resizeWidth:320, resizeQuality:'medium' });
           const c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height;
           c.getContext('2d').drawImage(bmp, 0, 0); bmp.close();
           url = await new Promise(r => c.toBlob(b => r(URL.createObjectURL(b)), 'image/jpeg', 0.8));
         }
         p.thumb = url;
         updateThumbImg(p);
-      } catch(e){                            // format this browser cannot decode (HEIC outside Safari…)
+      } catch(e){
+        if (e.served){ console.warn(e.message); continue; }    // the server, not the picture
+                                             // format this browser cannot decode (HEIC outside Safari…)
         p.bad = true; p.badReason = tr('image this browser cannot decode');
         refreshPhotos();
       }
@@ -6461,7 +6495,7 @@ function photoBitmap(p){
   const job = (async () => {
     try {
       const crop = p.crop;
-      let full = await createImageBitmap(p.file);
+      let full = await createImageBitmap(await fileBlob(p.file));
       if (crop){ const cut = await createImageBitmap(full, ...cropRect({ crop }, full.width, full.height)); full.close(); full = cut; }
       if (p.crop !== crop){ full.close(); bmpPending.delete(p); return photoBitmap(p); }      // cropped again meanwhile
       const k = photoPx / Math.max(full.width, full.height);
@@ -6470,7 +6504,7 @@ function photoBitmap(p){
         full.close();
       } else p.bmp = full;
       if (!exporting && !playing) refreshPreviewSoon();
-    } catch(e){ p.bad = true; }
+    } catch(e){ if (e.served) Keep.bar(e.message, [['OK']], true); else p.bad = true; }
     bmpPending.delete(p);
     return p.bmp;
   })();
@@ -6905,7 +6939,7 @@ const ChooseTab = (() => {
       const old = vid(); if (old){ old.pause(); old.removeAttribute('src'); old.load(); }
       if (p.bad) st.replaceChildren(mk('div', { className:'msg', textContent:tr`Unreadable: ${p.badReason || ''}` }));
       else {
-        p.url = p.url || URL.createObjectURL(p.file);
+        mediaUrl(p);
         if (p.kind === 'video'){
           const v = mk('video', { playsInline:true, preload:'auto' });
           v.onloadedmetadata = () => { v.currentTime = effSegs(p)[0].a; frame(); };
@@ -6919,7 +6953,7 @@ const ChooseTab = (() => {
         }
       }
       const C = [...$$('#chList .cc')].map(c => c.dataset.key), n = photos.find(x => x.key === C[C.indexOf(p.key) + 1]);
-      if (n && n.kind !== 'video' && !n.bad){ n.url = n.url || URL.createObjectURL(n.file); new Image().src = n.url; }
+      if (n && n.kind !== 'video' && !n.bad)new Image().src = mediaUrl(n);
     }
     render(); if (!same) markCur(true);
     const c = $('#chList .cc.sel'); if (c) c.scrollIntoView({ block:'nearest' });
@@ -7287,7 +7321,7 @@ async function pickedFiles(e){
   }
 }
 /* Folders listed in other-photos.txt: serve.py hands them over, nothing to
-   choose and no access to give. Without serve.py, only “＋ Other photos…”. */
+   choose and no access to give; only their start is read at first. Without serve.py, only “＋ Other photos…”. */
 async function servedFiles(e){
   const r = await fetch('/photos/list').catch(() => null);
   if (!r || !r.ok || !/json/.test(r.headers.get('Content-Type') || '')) return;
@@ -7300,8 +7334,8 @@ async function servedFiles(e){
       while (i < day.length){
         const f = day[i++];
         try {
-          const q = await fetch(`/photos/file?id=${s.id}&path=${encodeURIComponent(f.path)}`); if (!q.ok) throw 0;
-          files.push(new File([await q.blob()], f.path.split('/').pop(), { lastModified:f.mtime }));
+          const x = new ServedFile(`/photos/file?id=${s.id}&path=${encodeURIComponent(f.path)}&v=${f.mtime}`, f.path.split('/').pop(), f.size, f.mtime);
+          await x.readHead(); files.push(x);
         } catch(err){ lost++; }
       }
     }));

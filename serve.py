@@ -13,7 +13,6 @@ import http.server
 import json
 import os
 import re
-import shutil
 import socket
 import ssl
 import sys
@@ -132,12 +131,32 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             self.send_error(404)
             return
         with f:
-            self.send_response(200)
+            size = os.fstat(f.fileno()).st_size
+            first, last = 0, size - 1
+            part = re.fullmatch(r'bytes=(\d*)-(\d*)', self.headers.get('Range') or '')      # one piece at a time: videos are read that way
+            if part and any(part.groups()):
+                a, b = part.groups()
+                first, last = (int(a), min(int(b), size - 1) if b else size - 1) if a else (max(0, size - int(b)), size - 1)
+                if first > last:
+                    self.send_response(416)
+                    self.send_header('Content-Range', f'bytes */{size}')
+                    self.send_header('Content-Length', '0')
+                    self.end_headers()
+                    return
+                self.send_response(206)
+                self.send_header('Content-Range', f'bytes {first}-{last}/{size}')
+            else:
+                self.send_response(200)
+            self.send_header('Accept-Ranges', 'bytes')
             self.send_header('Content-Type', self.guess_type(file))
-            self.send_header('Content-Length', str(os.fstat(f.fileno()).st_size))
+            self.send_header('Content-Length', str(last - first + 1))
             self.end_headers()
+            f.seek(first)
+            left = last - first + 1
             try:
-                shutil.copyfileobj(f, self.wfile, 1 << 20)
+                while left > 0 and (data := f.read(min(left, 1 << 20))):
+                    self.wfile.write(data)
+                    left -= len(data)
             except (BrokenPipeError, ConnectionResetError):
                 self.close_connection = True
 
