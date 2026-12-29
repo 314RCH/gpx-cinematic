@@ -1872,11 +1872,12 @@ function drawHUD(f){
   ctx.fillStyle=g; ctx.fillRect(0,0,W,240);
 
   const cur = colorAt(f.d);             // color of the current section
+  drawPhotoSpheres(f);                  // right on the map: signs, labels, marker and panels go over them
+  drawPoiSpots(f);
   drawOtherEndpoints(f);
   drawWaypoints(f, acc);
   drawPois(f, st);
   if (f.endA < 0.85) drawMarker(f, st, cur);
-  drawPhotoSpheres(f);                  // last thing on the map: the panels go over it
   drawRose(f);
   drawMinimap(f);
   drawRoad(f);
@@ -2420,10 +2421,26 @@ function drawRoad(f){
 /* Points of interest: a sign anywhere on the map (not on the track), with
    its own background and text colors. Drawn in screen space, so the text
    stays upright and readable whatever the camera heading. */
+/* The spots the signs point at: drawn before every sign and label, so that
+   one place's spot never lands on another one's name. */
+const poiAlpha = f => f.hud * (1 - f.titleA) * (1 - f.endA) * (1 - f.photoF);
+function drawPoiSpots(f){
+  const a = poiAlpha(f);
+  if (a < 0.02) return;
+  ctx.save(); ctx.globalAlpha = a;
+  for (const poi of curPois()){
+    if (!(poi.name || '').trim()) continue;
+    const p = map.project([poi.lon, poi.lat]);
+    if (!isFinite(p.x) || p.x < -10 || p.x > W + 10 || p.y < -10 || p.y > H + 10) continue;
+    ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.beginPath(); ctx.arc(p.x, p.y, 5, 0, 7); ctx.fill();
+    ctx.fillStyle = poi.bg || '#1f6fb8'; ctx.beginPath(); ctx.arc(p.x, p.y, 3, 0, 7); ctx.fill();
+  }
+  ctx.restore();
+}
 function drawPois(f, st){
   const pois = curPois();
   if (!pois.length) return;
-  const a = f.hud * (1 - f.titleA) * (1 - f.endA) * (1 - f.photoF);
+  const a = poiAlpha(f);
   if (a < 0.02) return;
   // lay the signs out first: two nearby spots would otherwise stack on top of
   // each other, so a sign that overlaps another is pushed up, and a stem then
@@ -2458,9 +2475,9 @@ function drawPois(f, st){
     const bg = b.poi.bg || '#1f6fb8';
     ctx.lineCap = 'round';
     ctx.strokeStyle = bg; ctx.lineWidth = 4;
-    ctx.beginPath(); ctx.moveTo(b.px, b.y + H0); ctx.lineTo(b.px, b.py); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(b.px, b.y + H0); ctx.lineTo(b.px, b.py - 5); ctx.stroke();
     ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 1.5;
-    ctx.beginPath(); ctx.moveTo(b.px, b.y + H0); ctx.lineTo(b.px, b.py); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(b.px, b.y + H0); ctx.lineTo(b.px, b.py - 5); ctx.stroke();
   }
   for (const b of boxes){
     if (b.fixed) continue;
@@ -2475,10 +2492,6 @@ function drawPois(f, st){
     ctx.fillStyle = bg; ctx.fill();
     ctx.fillStyle = fg; ctx.font = FONT(700, 30);
     ctx.fillText(b.name, b.px, b.y + H0/2 + 11);
-    ctx.fillStyle = 'rgba(255,255,255,0.9)';       // the spot itself
-    ctx.beginPath(); ctx.arc(b.px, b.py, 5, 0, 7); ctx.fill();
-    ctx.fillStyle = bg;
-    ctx.beginPath(); ctx.arc(b.px, b.py, 3, 0, 7); ctx.fill();
   }
   ctx.restore(); ctx.textAlign = 'left';
 }
