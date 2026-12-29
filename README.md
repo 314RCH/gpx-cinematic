@@ -11,7 +11,10 @@ install; your tracks, photos and videos stay on your computer, and nothing is
 sent anywhere except, on request, the track for OpenStreetMap road detection
 and the narration text for fish.audio).
 
-**Locally**:
+**Locally, on a Mac**: double-click **`GPX Cinematic.command`**. It starts the
+app and opens it in Chrome; leave its window open while you work. The first
+time, macOS may refuse a file downloaded from the internet: right-click it, then
+*Open*. Or from a terminal:
 
 ```bash
 cd gpx2mp4 && python3 serve.py
@@ -30,15 +33,22 @@ Tested on Chrome / Edge / Brave and Safari 17+ (MP4 export uses WebCodecs).
 
 ## Usage
 
-1. Drop a `.gpx` file (or click the drop zone).
-2. Set the title in **🧭 Tracks**, the color, camera and pacing in **🎨 Look**.
-3. `Space` (or ▶) to preview, the timeline to move through time.
-4. **📤 Export**, then **Export MP4**: frame-by-frame rendering at 1920×1080.
+1. **📂 Open the project folder**, or drop `.gpx` files or a folder on the page.
+2. Follow the tabs from left to right: pick a day, sort its photos, name its
+   places, write and place the narration, choose the music and the look.
+3. **🎬 Preview** to watch, then **📤 Export**, for one day or several.
 
-Everything is in the tabs (see “Tabs”). The bar above them holds the project
-(📂 Open, 💾 Save), the **active track** and the theme, whatever the tab.
-Inside a tab, settings are grouped in collapsible bands; which ones are open
-is remembered by the browser.
+The bar at the top holds the project (📂 Open, 💾 Save), **↶ ↷ undo and redo**,
+the **active day** with ◀ ▶, the shortcuts (**?**) and the theme.
+
+**Undo** (⌘Z, ⇧⌘Z) covers everything: photos, extracts, places, roads, notes,
+texts, settings, even a day removed. In a field you are typing in, it first
+undoes the typing. Files on the disk are never part of it.
+
+**Shortcuts**: the key **?** lists them. 1 to 9 go to a tab, Page up / down to the
+previous or next day.
+
+**Messages** about a problem stay on the screen until you click them.
 
 ## How the animation unfolds
 
@@ -50,10 +60,12 @@ is remembered by the browser.
 
 ## Multiple tracks
 
-You can load several GPX files at once: multiple selection in the file
+One video per track, usually one per day. You can load several GPX files at once: multiple selection in the file
 picker, or drag and drop several files or a whole folder (subfolders
 included) onto the drop zone.
-The tracks appear in a list; clicking one makes it **active**.
+The **🗓 Days** tab shows them all: distance, photos kept and still to sort, music,
+voice, length and last export (“changed since” when the day was modified after
+it). Clicking a day makes it **active**; clicking a figure goes straight to that task.
 
 - The active track is the one the camera follows and the one that is **exported**.
 - Each track keeps its own places (start, pins and signs,
@@ -65,25 +77,31 @@ The tracks appear in a list; clicking one makes it **active**.
 
 ## Tabs
 
-- **🧭 Tracks**: the GPX files of the project, and the titles of the active
-  one. The page starts here.
-- **🎬 Preview**: only for watching: the video exactly as it will be exported.
-- **📷 Photos & videos**: everything about the photos and videos in one place.
-  On the left, the files to sort and the stops; on the right, the chosen file
-  and the real, interactive map (scroll wheel, drag), with the track, the
-  numbered stops, the places and photos (see “Choosing, cropping and
-  cutting”). **📁 Folder & positions** loads the track’s folder and suggests
-  positions.
-- **✂ Clips**: trimming of the active track’s video clips (see below).
+- **🗓 Days**: the board of the project, its GPX files, and the titles of the
+  active day. The page starts here.
+- **📷 Photos & videos**: everything about them in one place: sorting, cropping,
+  cutting, placing (see “Choosing, cropping and cutting”).
 - **📍 Places & roads**: the named places and the roads beside a large map. The red
   dot is the playhead: move it with the bar below, then **+ At playhead**.
-- **✍ Text & voice**: the voice comments, and the notes shown on screen.
-- **🎵 Soundtrack**: the active track’s music, on a timeline under the video
-  (see below).
+- **✍ Text & voice**: what is said (narration and recorded comments) and the
+  notes shown on screen.
+- **🎵 Soundtrack**: the songs on a timeline, and the levels of the music, the
+  voice and the clips.
 - **🎨 Look**: what the video shows, photo style, carousel, map, camera and
-  pacing, with the preview beside them.
-- **📤 Export**: frame rate, quality, tiles and the MP4. Starting an export
-  opens this tab, where its progress and **Cancel** are.
+  pacing. Beside each setting, a small button says whether its value is for **all
+  days** or for **this day** only; click it to change.
+- **🎬 Preview**: only for watching: the video exactly as it will be exported.
+- **📤 Export**: size, frame rate, quality and the MP4, for one day, a part of it, or
+  several days in a row.
+- **⚙ Configuration**: the two languages.
+
+**Languages**, chosen separately in ⚙ Configuration:
+- *Interface*: French or English, kept in the browser for all projects. At first,
+  the language of the browser.
+- *Project*: what the app writes in the videos (labels, numbers, dates, compass,
+  Start / Finish, default subtitle), saved with the project. Titles, places, notes
+  and captions you typed are never changed. A project saved before this choice
+  existed takes the language of the interface.
 
 **Theme**: the button at the top right switches the interface
 between ◐ Auto (follows the system setting), ☀ Light and ☾ Dark. The choice
@@ -104,11 +122,11 @@ active track’s media. A simple layout: one subfolder per day or per GPX.
   macOS). Location and date are read from the QuickTime metadata
   (`com.apple.quicktime.location.ISO6709` or `©xyz`, date with time zone),
   reading only the file header. In the video, the clip is played in full
-  (or as edited in the ✂ Clips tab) while the marker is stopped, with no
+  (or its extracts, see “Choosing, cropping and cutting”) while the marker is stopped, with no
   duration limit. The caption shows playback progress
   (“▶ 0:04 / 0:12”), with a progress bar at the bottom of the clip. On
   export, each frame is synced exactly to the matching moment in the clip.
-  Audio is not included.
+  Its sound is heard too (see “Soundtrack”).
 
 ### Adding media to a track
 
@@ -174,12 +192,12 @@ video at its moment (dashed: estimated from time; faded: strip only).
 - **Along time**: drag a medium in the lane. The km is shown while you drag
   and, when paused, the map follows. Clicking it goes there.
 - **By dropping**: in the Photos & videos tab, drag a card onto the map.
-- **⌘Z** undoes the last placements.
+- **⌘Z** undoes.
 
 Adding, moving or removing a stop keeps the playhead at the same km, so
 playback carries on from where it was.
 
-**All at once…**, at the top of the Photos & videos tab, keeps, leaves out or
+**Every one of the day…**, at the top of the Photos & videos tab, keeps, leaves out or
 puts in the strip every photo or every video of the track. Files with no
 position are not added. **Undo** brings everything back.
 
@@ -264,13 +282,19 @@ video, then what is **only in the strip** and what is **left out**. **To sort**
 stays at the top while the stops scroll under it; its **Photos** and **Videos** boxes
 choose what it lists.
 
-- **Keep**, **Strip only**, **Leave out** (keys **G**, **B**, **E**): in “To
-  sort”, the next file comes up at once. ← → go through the files.
+- **Sort the day** (key **T**) shows all the files of the day in the order of time,
+  with the chosen one in large. **Keep**, **Strip only**, **Leave out** (keys **G**,
+  **B**, **E**) decide, and the next file comes up at once. ← → go through the
+  files; with ⇧ or ⌘, several are selected and decided together. **✓ Keep all**
+  takes everything still waiting. **Stops of the video** shows the result.
+- In a new day, photos **wait** for this choice before entering the video. Days saved
+  before keep working as they did. **📁 Folder & positions** has a box to change it.
+- The first *Strip only* turns the carousel on, since that is where it shows.
 - **Drag** a card to change its order or its stop, or to move it to another
   zone. A file dropped into a stop far from where it was taken is placed at that
   stop.
 - Stops carry the names of the **places** (pins and signs, road
-  signs aside) less than 3 km away, in the list. A place
+  and direction signs aside) less than 3 km away, in the list. A place
   without a stop has its own row: drop a file there to stop at it.
 - Click the **name of a stop** to change it: its place is renamed, or a new sign
   is added to the places when the stop has none of its own. The
@@ -284,10 +308,13 @@ choose what it lists.
   file is not modified.
 - **Videos**: move the mouse along the bar to see the picture and hear the
   sound, click to stay there, leave the bar to come back. **I** / **O** set the
-  start and the end of the extract, **,** and **.** move by 0.1 s. Several
-  extracts are possible; **✂ Transitions…** opens the Clips tab.
+  start and the end of the extract, **,** and **.** move by 0.1 s, **S** splits
+  the extract in two and **Delete** removes one: split twice, then remove the middle,
+  to take a passage out. Between two extracts, choose the **transition**: hard cut,
+  crossfade, slide, fade to black or white, blur. **▶ The edit** (**M**) plays the
+  result. In the video, the marker stays stopped for the whole edit.
 - **Duration** and **Caption** can be set for each photo.
-- **⌘Z** undoes, step by step. Choices are kept in the browser at once, and in
+- **⌘Z** undoes. Choices are kept in the browser at once, and in
   the project with 💾 Save.
 
 **Photos kept elsewhere, shown by themselves**: write the folder’s path in
@@ -299,39 +326,6 @@ through `python3 serve.py`. The files of the day then appear in “To sort”.
 sort” and are in the video only once chosen. The browser remembers the folder;
 when it asks for access again, **↻ Reload** appears at the top of the tab. This
 needs Chrome or Edge.
-
-### Editing videos (✂ Clips tab)
-
-On the left, the active track’s videos (edit duration, number of segments,
-km or status: unplaced, excluded, off track). On the right, the editor’s
-player (with sound, which the exported video does not have; 🔇/🔊) and a
-timeline illustrated with frames from the clip.
-
-A clip can keep **several segments**, played in order:
-- move the mouse along the timeline to see the picture (and hear it, with 🔊
-  on); click to move there (and select the segment located there);
-  drag the **yellow handles** to adjust the start or end of a segment, the
-  frame at the cut point is shown;
-- **⟦ In here** / **Out here ⟧** (keys **I** / **O**): segment edge at the
-  current position;
-- **✂ Split here** (**S**): splits the segment in two; **🗑 Segment**
-  (**Delete**) removes the selected segment. Splitting twice then deleting
-  the middle piece removes a passage;
-- **✚ Segment here**: new 4 s segment starting at the current position,
-  outside existing segments;
-- **↺ Whole clip**: reverts to the whole clip.
-
-Below the timeline, the list of segments and, between two segments, the
-**transition**: hard cut, crossfade, slide (the next image pushes the
-previous one out), fade to black, fade to white, blur. Their duration is set
-in “Transitions” (0.8 s by default). **▶ Play edit** (**M**) plays the result
-as it will appear in the video. Space = play/pause the file,
-← → = ±1 s, ⇧← ⇧→ = ±1 frame.
-
-In the video, the marker stays stopped for the whole edit. Two players take
-turns on the same file: while one plays a segment, the other is already
-waiting, cued to the next one, which gives clean cuts and makes crossfades
-possible.
 
 ## Carousel (film strip)
 
@@ -445,6 +439,12 @@ without affecting the export); playback is clocked on the audio, so picture
 and sound stay in sync, and both wait together if tiles are still loading.
 Only the songs the video actually reaches are decoded.
 
+**Sound of the clips**: what was recorded with the videos is heard in the
+preview and in the film, over the extracts shown. *Clips* sets the overall
+volume (0: silent) and each clip has its own in Photos & videos. The music goes
+down a little under a clip, and a clip goes down under a comment. *Even out the
+songs* gives every song about the same loudness.
+
 The music is mixed into the exported MP4 as a 48 kHz stereo AAC track. The
 order, volumes, fades and settings are saved in the project; the audio files
 stay in their folder.
@@ -452,14 +452,13 @@ stay in their folder.
 ### Voice comments
 
 Recorded comments (mp3, m4a, wav…) sit in their own folder per track, for
-example `audio/20260816/` — **🎙 Voice folder** in the 🎵 Soundtrack tab, or
+example `audio/20260816/` — **📁 Voice folder** under *Comments already recorded* in the ✍ Text & voice tab, or
 found automatically when the project is opened (a folder named after the
 track under `audio/`, `voice/`, `voix/`, `comments/`, `narration/`; music is
 never taken from those folders, and comments never from `music/`).
 
-- **Placing**: drag a comment from the list onto the **VOICE** lane of the
-  timeline, or put the playhead where it should start and click **⤓ Here**.
-  Drag a block on the lane to move it; ✕ takes it off the timeline, ▸ jumps
+- **Placing**: put the playhead where it should start and click **⤓ Here**.
+  In 🎵 Soundtrack, drag a block of the **VOICE** lane to move it; ✕ takes it off the timeline, ▸ jumps
   to it. A new comment is not placed until you do so.
 - **Anchoring**: each comment is tied to a km of the track plus an offset
   in seconds, so it stays at its place when the route duration, the photos
@@ -470,8 +469,8 @@ never taken from those folders, and comments never from `music/`).
   **Music under voice** (25 % by default, i.e. −12 dB), over **Duck fade**
   seconds before the comment, and comes back up the same way afterwards.
   The music’s volume envelope on the timeline shows these dips.
-- **Volumes**: **Voice** for all comments (up to 200 %), and a volume per
-  comment in the list.
+- **Volumes**: **Voice**, in 🎵 Soundtrack, for all comments (up to 200 %), and a
+  volume per comment in ✍ Text & voice.
 
 Comments play in the preview and are mixed into the exported MP4 with the
 music. Their placement, volumes and settings are saved in the project and
@@ -560,7 +559,19 @@ replay/
   the update.
 - **💾 Save** (or ⌘S): writes directly to the project file; the first time,
   choose the folder to create it in. Media folders are stored in it as
-  relative paths.
+  relative paths. The previous version stays beside it as `.gpxcine.json.bak`.
+  A dot on the button means that something is not saved yet. If the file was
+  changed meanwhile by another window, the app asks before replacing it, and
+  if saving fails it says why and offers a copy to download.
+- **Safety copy**: a few seconds after each change, the browser keeps a copy of
+  the project. If the page closes before 💾 Save, the changes are put back the
+  next time the project is opened, with a button to go back to the saved
+  file. If the file has changed since, you choose between the two versions.
+  Saving deletes the copy.
+- **Removing a track** (×): asks first; a removed track is not picked up again
+  from the folder. To have it back, drop its GPX file onto the page.
+- **Missing sound file**: its settings and its place are kept until the file is
+  back, or until **Forget it** is clicked in the 🎵 Soundtrack tab.
 - Contents: GPX tracks, titles, subtitles, durations, waypoints (name,
   exact location, color), start/finish, settings, active track, and for each
   media item its hand-placed location, its inclusion choice and, for a video,
@@ -606,10 +617,17 @@ a **style**, picked from a list, after the road signs you see out there:
 | **Road** | blue, white text | a road number |
 | **Service** | green, white text | a shop, fuel, a guesthouse |
 | **Viewpoint** | brown, white text | a viewpoint, a waterfall, a sight |
+| **← Direction, → Direction** | yellow arrow, black text | the way to a place, “Askja 90 km” |
+| **↗ Toward a road** | the same arrow, turned toward a point you choose | a crossroads |
 | **Custom** | your two colors | anything else |
 
 Picking a style sets the two color swatches, which you can then change
-yourself (the style becomes “Custom”). The border always takes the text
+yourself (the style becomes “Custom”; a direction sign stays an arrow). A
+direction sign points left or right **on the screen**, whatever the camera
+heading. Click 🎯 in its row, then the road it shows on the map: it now points
+toward that spot and turns with the camera, like a real sign at a crossroads,
+its text never upside down. ← or → in the list goes back to a fixed arrow. A
+direction sign never gives its name to a stop. The border always takes the text
 color. An emoji typed in the text shows on the sign (⛽, ☕, 🏛…).
 
 - In the video, the signs of the active track are shown for the whole clip,
@@ -620,6 +638,8 @@ color. An emoji typed in the text shows on the sign (⛽, ☕, 🏛…).
   overlap another is stacked above it and a stem, in its own color, links it
   to its spot. The position marker is treated the same way, so a sign never
   hides it (and stems are drawn under every sign).
+- A **direction sign** stays close to the ground: it is fixed by its tail on a
+  short post and goes off the way it points. The other signs move up above it.
 - They fade out like the rest of the overlay behind a photo, under the title
   and on the end card. Signs of the other tracks are not drawn.
 
@@ -697,7 +717,7 @@ far (and speed if the GPX is timestamped). On the end card: distance,
 cliffs and embankments along the road, and the elevation gain is heavily
 overestimated (on a 357 km drive through the Westfjords: from 3,200 to
 4,800 m depending on smoothing). The **Show elevation gain** checkbox
-(Overlay) brings it back, for a track recorded with an altimeter.
+(🎨 Look) brings it back, for a track recorded with an altimeter.
 
 ## Compass rose
 
@@ -707,7 +727,7 @@ lubber line at the top and the heading shown below it (“NE · 042°”) give
 the camera direction. A second triangle, in the current section’s color,
 shows the **true heading** (direction of travel along the track): the gap
 between the two triangles shows how much the smoothed camera differs from the road. It is part of the exported image; *Compass rose* checkbox
-in Overlay to hide it.
+in 🎨 Look to hide it.
 
 ## Minimap
 
@@ -716,7 +736,7 @@ active track’s extent enlarged by 20%: basemap, full track, route covered so
 far in each section’s color, current position and a cone showing the
 camera direction. Other loaded tracks appear in gray if they pass through
 the area. It appears when the title fades out and disappears for the final
-view. *Minimap* checkbox in Overlay.
+view. *Minimap* checkbox in 🎨 Look.
 
 ## Notable settings
 
@@ -748,14 +768,33 @@ frame-by-frame export is identical to the preview.
 - **Pace**: constant speed, or following the GPX timestamps
   (stops are then visible).
 - **3D terrain**: elevation from Terrarium tiles (Mapzen/AWS).
+- **Terrain detail**: *Auto* uses soft relief north of 60°N (Iceland, Norway…)
+  and fine relief elsewhere. In the far north the fine tiles mix two surveys
+  about 65 m apart, which made the ground and the camera jump. *Fine* and
+  *Soft* force one or the other.
+- **Camera height**: the ground under the camera path is read ahead and
+  smoothed over a second, so the picture no longer shakes with every bump.
+- When a long track goes by too fast for the chosen zoom, the Camera settings
+  suggest one that stays smooth.
 
 ## Export
 
-- MP4 H.264 1920×1080, 24/30/60 fps, 8 to 28 Mbps, with the soundtrack as
+- MP4 H.264, 1920×1080 or 4K (3840×2160, finer satellite tiles, about 2.5
+  times the bit rate), 24/30/60 fps, 8 to 28 Mbps, with the soundtrack as
   a 48 kHz stereo AAC track (192 kbps) when the track has music.
 - Deterministic rendering: each frame waits for tiles to be fully loaded,
-  no blurry tiles or stutter. Export continues if the window goes into the
-  background.
+  no blurry tiles or stutter. Export goes on at full speed in the background.
+- **From** / **To** export only a part of the film, for example 1:30 to 2:15:
+  type the moments, or put the playhead there and click **⤓ Here**. The part is
+  shown above the timeline, and picture, music, comments and clips are the same
+  as in the whole film. **Whole film** goes back to everything. The choice is
+  not saved with the project.
+- **Several days in a row**: tick the days (**Not exported** ticks those without a
+  video, or changed since), choose the folder once, and each day gets its own MP4
+  there. **Cancel** stops the series; the finished videos stay.
+- A map tile that fails is asked for again. With no network, the export pauses
+  and resumes by itself. If tiles stay missing, the moments are listed at the end.
+- The computer is kept awake while the page is visible.
 - **Preload tiles** (ticked by default): before rendering frames, the app
   runs through the camera path, lists the tiles each view will need and
   downloads them in parallel into an in-memory cache. The
@@ -772,7 +811,9 @@ frame-by-frame export is identical to the preview.
 - The cache holds up to 700 MB of tiles for the session (status shown below
   the button); since terrain tiles have no HTTP cache header, it is what
   avoids downloading them again.
-- The file is assembled in memory: allow ~2 MB per second of video.
+- Chrome, Edge: the file is chosen first and written as the film is made
+  (~2 MB per second of video at 16 Mbps); canceling leaves nothing behind.
+  Other browsers: it is assembled in memory, then downloaded.
 - Browser without WebCodecs: falls back to real-time capture (WebM, or MP4 in Safari).
 
 ## Data sources
@@ -788,6 +829,15 @@ use.
 ## Files
 
 - `index.html` — the whole app (interface, animation engine, export)
+- `lib/` — the libraries it uses (map, photo data, MP4 writing); keep it next to
+  `index.html`
+- `lib/fr.js` — the French texts of the interface; a text missing there is shown
+  in English
+- `GPX Cinematic.command` — starts the app with a double-click
+- `serve.py` — the local server; it only gives `index.html` and `lib/`
+- `connector/` — lets Claude drive the app (see its README)
+- `tests/` — automatic tests: `node tests/run.mjs` (Node 22 and Chrome, about a
+  minute, nothing to install; no file of yours is touched)
 - `samples/photos/` — test photos geotagged along the tracks (including
   a group of 3 at Plan Lachat, one off track and one without GPS)
 - `samples/` — adjoining test tracks: Télégraphe → Valloire, Valloire →

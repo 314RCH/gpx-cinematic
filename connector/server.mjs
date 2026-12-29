@@ -79,6 +79,12 @@ const web = http.createServer((q, r) => {
   if (q.method !== 'GET' || !['localhost', '127.0.0.1'].includes(host)) { r.writeHead(403).end(); return; }
   const p = q.url.split('?')[0];
   if (p === '/__gpxcine') { r.end('gpx-cinematic-connector'); return; }
+  const lib = /^\/lib\/([\w-]+(?:\.[\w-]+)*\.(js|css))$/.exec(p);          // the libraries delivered with the app
+  if (lib) {
+    try { const b = fs.readFileSync(path.join(opt.app, 'lib', lib[1])); r.writeHead(200, { 'content-type': lib[2] === 'js' ? 'text/javascript' : 'text/css', 'cache-control': 'no-cache' }).end(b); }
+    catch { r.writeHead(404).end(); }
+    return;
+  }
   if (p !== '/' && p !== '/index.html') { r.writeHead(404).end(); return; }
   try { const s = readApp(); r.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }).end(s.replace('<head>', `<head><script>window.__gcBuild='${buildOf(s)}'</script>`)); }
   catch (e) { r.writeHead(500, { 'content-type': 'text/plain; charset=utf-8' }).end(e.message); }
@@ -208,7 +214,7 @@ const TOOLS = [
       transition_s: num('Length of its transitions') }, ['name'])) }, ['edits']), run: async ({ edits }) => { await ready(); return call('editMedia', edits); } },
   { name: 'edit_items', description: 'Adds, updates or deletes notes, narration passages, waypoints, signs and roads of the active track. A passage is text to be spoken in the user’s voice: the user generates the voice in the ✍ Text & voice tab, which is a paid service. A note is a caption strip, or a card that stops the marker while it is read. A road names the stretch that starts at its km and can color it. Indexes are those of get_project before the call.',
     input: S({ changes: list(S({ action: oneOf(['add', 'update', 'delete']), kind: oneOf(['note', 'passage', 'waypoint', 'sign', 'road']), index: int('For update and delete'), km: num('Position along the track'), name: str('Waypoint, sign or road'),
-      title: str('Note'), text: str('Note or passage'), style: oneOf(['caption', 'card'], 'Note'), seconds: num('Note: reading time; 0 for automatic'), lat: num('Sign, with lon'), lon: num(), type: oneOf(['town', 'road', 'service', 'viewpoint', 'custom'], 'Sign'),
+      title: str('Note'), text: str('Note or passage'), style: oneOf(['caption', 'card'], 'Note'), seconds: num('Note: reading time; 0 for automatic'), lat: num('Sign, with lon'), lon: num(), type: oneOf(['town', 'road', 'service', 'viewpoint', 'left', 'right', 'aim', 'custom'], 'Sign; left and right are direction signs, arrows pointing that way on the screen; aim points toward aim_lat, aim_lon and turns with the camera'), aim_lat: num('Sign of type aim, with aim_lon: a point of the road it shows'), aim_lon: num(),
       background: str('Sign color, #rrggbb'), foreground: str('Sign text color'), color: str('Road: track color, #rrggbb; empty to inherit') }, ['action', 'kind'])) }, ['changes']), run: async ({ changes }) => { await ready(); return call('editItems', changes); } },
   { name: 'edit_soundtrack', description: 'Music and voice comments of the active track: volumes (1 = 100 %), order, fades, which are used, and where each comment is heard.',
     input: S({ music: S({ volume: num('0 to 1'), crossfade_s: num(), end_fade_s: num(), loop: bool(), order: list({ type: 'string' }, 'Song names; the ones left out follow'), songs: list(S({ name: str(), on: bool(), volume: num('0 to 1.5'), fade_in_s: num(), fade_out_s: num() }, ['name'])) }),
