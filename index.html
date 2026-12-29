@@ -7309,6 +7309,7 @@ async function exportRealtime(fps, bitrate, frames){
 { let last = 0;
   const seen = e => {
     if (!e || e.name === 'AbortError' || e.name === 'NotAllowedError' || Date.now() - last < 10000) return;
+    if (/maplibre/.test(e.stack || '')) return;            // a frame drawn while the map changes style: the next one is right
     last = Date.now(); toast(`Unexpected problem: ${String(e.message || e).slice(0, 140)}. If something looks wrong, save the project and reload the page.`, true);
   };
   addEventListener('error', e => seen(e.error));
