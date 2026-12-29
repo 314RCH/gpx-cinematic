@@ -4,8 +4,8 @@
 Serves the page, and carries its requests to fish.audio's MCP server, which
 speaks the narration with the credits of a fish.audio plan (tab "Text & voice")
 and does not answer web pages directly. It also reads, never writes, the photo
-folders listed in other-photos.txt (one path per line), for the tab "Choose &
-crop". Nothing else goes through here, nothing is written, and the sign-in is neither kept nor logged.
+folders listed in other-photos.txt (one path per line), for the tab "Photos &
+videos". Nothing else goes through here, nothing is written, and the sign-in is neither kept nor logged.
 Only this computer can reach it. No dependency: Python 3 is enough.
 """
 import http.client
@@ -27,6 +27,7 @@ PASS = ('Authorization', 'Content-Type', 'Accept', 'Mcp-Session-Id', 'MCP-Protoc
 MAX_BODY = 2_000_000
 MAX_AUDIO = 200_000_000
 MEDIA = re.compile(r'\.(jpe?g|png|webp|heic|heif|mp4|mov|m4v|webm)$', re.I)
+APP = re.compile(r'/(index\.html|favicon\.ico|lib/[\w-]+(\.[\w-]+)*\.(js|css))?')     # the only files of this folder that are served
 audio_urls = set()                       # links fish.audio gave us: the only ones we fetch
 
 TLS = ssl.create_default_context()
@@ -93,10 +94,18 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             self.send_response(204)
             self.end_headers()
             return
-        if self.path.startswith('/photos/') or urllib.parse.unquote(self.path).startswith('/other-photos'):
+        if self.path.startswith('/photos/'):
             self.photos()
             return
-        super().do_GET()
+        if self.app_file():
+            super().do_GET()
+
+    def app_file(self):
+        """Only the app itself: not .git, nor other-photos.txt, nor a list of the folder."""
+        if APP.fullmatch(urllib.parse.urlsplit(self.path).path):
+            return True
+        self.send_error(404)
+        return False
 
     def photos(self):
         """The folders of other-photos.txt, for this page only."""
@@ -133,7 +142,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 self.close_connection = True
 
     def do_HEAD(self):
-        if self.local():
+        if self.local() and self.app_file():
             super().do_HEAD()
 
     def do_POST(self):

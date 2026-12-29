@@ -3,6 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- The sites this page may talk to. A new map, relief or service must be added here, or the browser refuses it. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' blob: https://cdn.jsdelivr.net; worker-src blob:; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' data: blob:; connect-src 'self' data: blob: https://server.arcgisonline.com https://*.tile.opentopomap.org https://s3.amazonaws.com https://demotiles.maplibre.org https://overpass-api.de https://fish.audio https://*.fish.audio; object-src 'none'; base-uri 'none'">
 <script>
 /* Theme applied before the page is drawn (no flash): 'auto' follows the system. */
 (function(){
@@ -26,7 +28,7 @@
   setTimeout(() => window.close(), 300);
 })();
 </script>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.1/dist/maplibre-gl.css">
+<link rel="stylesheet" href="lib/maplibre-gl.css" onerror="this.onerror=null;this.integrity='sha384-Nq6PQ+9vJPvw7U/VfDELyrWoGQMsy0gi6QShhaSrGzkpF5KkM40csg2leky+YMTd';this.crossOrigin='anonymous';this.href='https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.1/dist/maplibre-gl.css'">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&display=swap">
 <style>
 :root{
@@ -797,7 +799,14 @@ body.tab-text #textCol{display:flex}
 <!-- map dedicated to the minimap: off-screen, rendered on demand -->
 <div id="miniWrap" style="position:fixed;left:-10000px;top:0;width:320px;height:200px"><div id="mini" style="width:100%;height:100%"></div></div>
 
-<script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.1/dist/maplibre-gl.js"></script>
+<script src="lib/maplibre-gl.js"></script>
+<script>window.maplibregl || document.write('<script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.1/dist/maplibre-gl.js" integrity="sha384-/L1njH4bbgNt9Uk3HwJ272N9fxJzRBQCxhtwGkZiqgl+Nxpq2ETUNZhNMNV1RgyW" crossorigin="anonymous"><\/script>');</script>
+<script>
+if (!window.maplibregl){
+  document.body.textContent = 'GPX Cinematic cannot start: the map library is missing. Check that the “lib” folder is next to index.html, or your internet connection, then reload the page.';
+  document.body.style.cssText = 'display:block;padding:40px;font-size:16px';
+}
+</script>
 <script>
 "use strict";
 /* ==========================================================================
@@ -5460,8 +5469,8 @@ async function loadPhotos(files, owner, quiet, extra){
   if (!files.length){ if (!quiet) toast('No photos or videos (jpg, png, webp, heic, mp4, mov) in this selection.', true); return; }
   if (!window.exifr){
     // full build: the “lite” build only reads JPEG and HEIC, not PNG
-    try { await loadScript('https://cdn.jsdelivr.net/npm/exifr@7.1.3/dist/full.umd.js'); }
-    catch(e){ toast('EXIF reading unavailable (library not loaded).', true); }
+    try { await loadLib('exifr.full.umd.js', 'exifr@7.1.3/dist/full.umd.js', 'sha384-KrOocIA+lZcNUz2MDavnT/FuX+CbTREJihUi0bp8QUSwhE2AkGTNpv2b7yMbBkx5'); }
+    catch(e){ Keep.bar('The dates and positions of the photos could not be read: the “lib” folder is missing and the internet cannot be reached. Reload the page once it is back.', [['OK']], true); }
   }
   const memo = readPhotoMemo();
   let added = 0, unreadable = 0;
@@ -7009,9 +7018,11 @@ function refreshPhotoMarkers(){
 /*  VIDEO EXPORT                                                            */
 /* ======================================================================== */
 let cancelFlag=false;
-function loadScript(src){
+/* A library: the copy delivered with the app, else the same one from the internet. */
+const loadLib = (file, npm, sum) => loadScript('lib/' + file).catch(() => loadScript('https://cdn.jsdelivr.net/npm/' + npm, sum));
+function loadScript(src, sum){
   return new Promise((res,rej)=>{
-    const s=document.createElement('script'); s.src=src; s.onload=res; s.onerror=()=>rej(new Error('Failed to load: '+src));
+    const s=document.createElement('script'); if (sum){ s.integrity=sum; s.crossOrigin='anonymous'; } s.src=src; s.onload=res; s.onerror=()=>rej(new Error('Failed to load: '+src));
     document.head.appendChild(s);
   });
 }
@@ -7050,7 +7061,7 @@ async function exportVideo(){
 
   try {
     if (!('VideoEncoder' in window)) { await exportRealtime(fps, bitrate, frames); return; }
-    if (!window.Mp4Muxer) await loadScript('https://cdn.jsdelivr.net/npm/mp4-muxer@5.2.1/build/mp4-muxer.min.js');
+    if (!window.Mp4Muxer) await loadLib('mp4-muxer.js', 'mp4-muxer@5.2.1/build/mp4-muxer.js', 'sha384-wr0AQH9RBAKio/g7bHM5245MBCU5B/b0Y9u42cTxRYQQJXKEijZvWEJKL9JG26hs');
 
     const candidates = fps>30
       ? ['avc1.64002A','avc1.640028','avc1.4d002A','avc1.42002A']
@@ -7444,7 +7455,7 @@ const Keep = (() => {
   function leaving(e){ if (exporting && !off || dirty()){ flush(); e.preventDefault(); e.returnValue = ''; } }
 
   /* A track removed by the user is not picked up again from the folder. */
-  const K = { off, dirty, clean, opened, loaded, draftFor, saved, failed, mayWrite, mayReplace, leaving, flush, removed:[],
+  const K = { off, bar, dirty, clean, opened, loaded, draftFor, saved, failed, mayWrite, mayReplace, leaving, flush, removed:[],
     trackRemoved:t => { K.removed.push(t.gpxName); },
     removedNames:() => [...new Set(K.removed.map(n => n.toLowerCase()))].filter(n => !tracks.some(t => t.gpxName.toLowerCase() === n)),
     done:() => { loading = false; },                     // opening is over, even if it failed
@@ -9030,6 +9041,8 @@ const TextTab = (() => {
     $('#txConnect').onclick = login;
     $('#txKey').onkeydown = ev => { if (ev.key === 'Enter') login(); };
     $('#txRefresh').onclick = () => { connErr = ''; connect(); };
+    // online, the browser's storage is shared with the other sites of the same address
+    if (!/^(localhost|127\.0\.0\.1)$/.test(location.hostname)){ const c = $('#txRemember'); c.checked = false; c.disabled = true; c.parentElement.title = 'Only when the app runs on your own computer (python3 serve.py).'; }
     $('#txLogout').onclick = logout;
     $('#txPlan').onclick = signIn;
     $('#txCancel').onclick = () => { if (signing) signing(); };
