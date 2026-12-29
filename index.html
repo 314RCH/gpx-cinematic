@@ -680,6 +680,11 @@ body.tab-text #textCol{display:flex}
     <label>Active track width <span class="v" id="trackWidthV">1.5×</span>
       <input type="range" id="trackWidth" min="1" max="2.5" step="0.1" value="1.5"></label>
     <label class="chk"><input type="checkbox" id="terrain" checked> 3D terrain (tile elevation)</label>
+    <label title="Auto: soft north of 60°N (Iceland, Norway…), where the fine tiles mix two surveys about 65 m apart and make the ground jump; fine everywhere else.">Terrain detail<select id="relief">
+      <option value="auto">Auto</option>
+      <option value="fine">Fine</option>
+      <option value="soft">Soft (no false steps)</option>
+    </select></label>
     <label>Terrain exaggeration <span class="v" id="exagV">1.4×</span>
       <input type="range" id="exag" min="1" max="2.5" step="0.1" value="1.4">
     </label>
@@ -1093,13 +1098,24 @@ maplibregl.addProtocol('cache', (params, abortController) => new Promise((resolv
     err => { abortController.signal.removeEventListener('abort', onAbort); reject(err); });
 }));
 
+/* Terrain detail. From zoom 11 up, these tiles mix two surveys north of 60°N:
+   ArcticDEM, whose heights are counted from the ellipsoid, and EU-DEM, counted
+   from sea level. In Iceland they are some 65 m apart, so the ground (and the
+   camera standing on it) drops or climbs a cliff wherever one patches the
+   other. Zoom 10 has no ArcticDEM: softer relief, but no false steps. */
+const DEM_TILES = ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'].map(viaCache);
+const DEM_FINE = 14, DEM_SOFT = 10, ARCTIC_LAT = 59.5;
+var demMax = DEM_FINE;                 // var: read by buildStyle for the very first style
+function wantedDemMax(){
+  const v = $('#relief').value;
+  return v === 'fine' ? DEM_FINE : v === 'soft' ? DEM_SOFT : track && track.bounds[1][1] > ARCTIC_LAT ? DEM_SOFT : DEM_FINE;
+}
 function buildStyle(key){
   const bm = BASEMAPS[key] || BASEMAPS.esri;
   const sources = {
     terrainDEM: {
-      type:'raster-dem', encoding:'terrarium', tileSize:256, maxzoom:14,
-      tiles:['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'].map(viaCache),
-      attribution:'Tilezen / Mapzen'
+      type:'raster-dem', encoding:'terrarium', tileSize:256, maxzoom:demMax,
+      tiles:DEM_TILES, attribution:'Tilezen / Mapzen'
     }
   };
   const layers = [];
@@ -1186,8 +1202,15 @@ const ACCENT = () => $('#accent').value;
    a color change only requires rebuilding the traveled track. */
 function refreshAccent(){ lastDoneIdx = -1; }
 function applyTerrain(){
-  const on = $('#terrain').checked;
+  const on = $('#terrain').checked, z = wantedDemMax();
   try {
+    if (z !== demMax){                 // another level of detail: the source is declared again
+      demMax = z;
+      if (map.getSource('terrainDEM')){
+        map.setTerrain(null); map.removeSource('terrainDEM');
+        map.addSource('terrainDEM', { type:'raster-dem', encoding:'terrarium', tileSize:256, maxzoom:demMax, tiles:DEM_TILES, attribution:'Tilezen / Mapzen' });
+      }
+    }
     map.setTerrain(on ? {source:'terrainDEM', exaggeration:+$('#exag').value} : null);
   } catch(e){ /* DEM unavailable: carry on flat */ }
 }
@@ -3523,7 +3546,7 @@ function activate(id){
   $('#endSubtitle').value = e.endSubtitle || '';
   $('#dur').value = e.dur;
   $('#startName').value = e.startName; $('#endName').value = e.endName;
-  syncLabels(); rebuildMotion();
+  syncLabels(); applyTerrain(); rebuildMotion();
   lastDoneIdx=-1; invalidateOverview(); curT=0;
   mini = null; scheduleMinimap();
   pushRoute(); renderWpList(); renderRoadList(); renderPoiList(); renderNoteList(); showTrackInfo(); renderTrackList();
@@ -8826,7 +8849,7 @@ function syncLabels(){
   $('#exagV').textContent   = (+$('#exag').value).toFixed(1)+'×';
 }
 const PERSIST = ['title','subtitle','accent','units','showProfile','showGain','showCompass','showMinimap','showRoad','trackWidth','prefetchExport',
-                 'photoDur','photoMaxDist','photoSlow','showPhotos','photoStyle','photoClock','basemap','terrain','exag',
+                 'photoDur','photoMaxDist','photoSlow','showPhotos','photoStyle','photoClock','basemap','terrain','relief','exag',
                  'showReel','reelW','reelFocus','reelDates',
                  'zoom','pitch','anchor','ahead','smooth','inertia','maxrot','freedom',
                  'dur','intro','outro','pace','fps','bitrate'];
@@ -8900,7 +8923,7 @@ onChange(['zoom'], computeCameraTrackSafe);          // the freedom radius depen
 onChange(['ahead','smooth','inertia','maxrot','freedom'], rebuildMotion);
 onChange(['dur','intro','outro','pace'], ()=>{ rememberTrackFields(); rebuildMotion(); curT=Math.min(curT, TL.total); });
 onChange(['units'], ()=>{ renderTrackList(); if (track){ renderWpList(); showTrackInfo(); } });
-onChange(['terrain','exag'], ()=>{ applyTerrain(); invalidateOverview(); });
+onChange(['terrain','relief','exag'], ()=>{ applyTerrain(); invalidateOverview(); });
 $('#basemap').addEventListener('change', ()=>{ saveSettings(); setBasemap($('#basemap').value); });
 
 /* ---- transport ---- */
