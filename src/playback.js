@@ -31,6 +31,10 @@ function renderPreview(){
     updateClock(frameAt(curT)); drawHere();
     return;
   }
+  if (bestLen && curT > TL.film){                        // after the film: the map is no longer seen
+    const f = frameAt(curT);
+    if (bestCovers(f)){ syncVideos(f, false); updateClock(f); photosAround(curT); composite(f); return; }
+  }
   if (!ensureStyle()){ refreshPreviewSoon(); return; }   // style still loading
   const f = frameAt(curT);
   applyCam(f.cam); pushDone(f.d);
@@ -51,7 +55,7 @@ function updateClock(f){
   if (laneDirty && !laneDrag && tab !== 'choose' && !exporting) renderMediaLane();
   $('#clock').textContent = `${mmss(curT)} / ${mmss(TL.total)}`;
   if (tab === 'music') drawMusicTimeline();
-  $('#phase').textContent = !track ? '—' : {intro:tr('Intro'), travel:tr('Route'), outro:tr('Outro')}[f?f.phase:'intro'];
+  $('#phase').textContent = !track ? '—' : {intro:tr('Intro'), travel:tr('Route'), outro:tr('Outro'), best:tr`BestOf`}[!f ? 'intro' : f.best != null ? 'best' : f.phase];
   if (document.activeElement !== $('#scrub')) $('#scrub').value = Math.round(clamp(curT/TL.total,0,1)*1000);
 }
 function setPlaying(v){
@@ -94,11 +98,11 @@ function laHorizon(){
 function laStep(){
   const t = LA.i/LA.K;
   if (t > TL.total + 1/LA.K) return false;
-  const f = frameAt(Math.min(TL.total, t));
-  applyCam(f.cam); map.redraw();
+  const f = frameAt(Math.min(TL.total, t)), hidden = bestCovers(f);
+  if (!hidden){ applyCam(f.cam); map.redraw(); }
   const fr = { pending:0 }, done = () => { fr.pending--; };
   LA.frames.push(fr);
-  for (const u of wantedTileUrls()){
+  for (const u of hidden ? [] : wantedTileUrls()){
     const key = u.replace(/^cache:\/\//, 'https://');
     if (LA.seen.has(key)) continue;
     LA.seen.add(key);
@@ -107,7 +111,7 @@ function laStep(){
     fetchTile(key).then(done, done);
   }
   // upcoming photos and videos are decoded ahead of time too
-  for (const e of photoPlan){
+  for (const e of shownMedia()){
     const te = TL.intro + e.t0 - 1;
     if (te >= t && te < t + 1/LA.K) mediaSource(e.photo);
   }

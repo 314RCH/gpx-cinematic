@@ -57,6 +57,7 @@ previous or next day.
 | Intro | Overview of the track, north up, then zoom in to the start point |
 | Route | Tilted camera following the current point and looking ahead, persistent track |
 | Outro | Zoom out to the north-up overview + end card: title, **end subtitle** (free text, specific to each track, nothing if empty), then distance, max altitude, duration (if the GPX is timestamped) |
+| BestOf | Only if some photos or videos were chosen for it: a title, then these media one after the other filling the picture, without the map (see [BestOf](#bestof)) |
 
 ## Multiple tracks
 
@@ -278,13 +279,13 @@ stopping, while the marker keeps moving.
 ### Choosing, cropping and cutting (📷 Photos & videos tab)
 
 The whole choice of a day in one place. On the left, one row per **stop** of the
-video, then what is **only in the strip** and what is **left out**. **To sort**
+video, then the **BestOf**, what is **only in the strip** and what is **left out**. **To sort**
 stays at the top while the stops scroll under it; its **Photos** and **Videos** boxes
 choose what it lists.
 
 - **Sort the day** (key **T**) shows all the files of the day in the order of time,
-  with the chosen one in large. **Keep**, **Strip only**, **Leave out** (keys **G**,
-  **B**, **E**) decide, and the next file comes up at once. ← → go through the
+  with the chosen one in large. **Keep**, **Strip only**, **BestOf**, **Leave out**
+  (keys **G**, **B**, **F**, **E**) decide, and the next file comes up at once. ← → go through the
   files; with ⇧ or ⌘, several are selected and decided together. **✓ Keep all**
   takes everything still waiting. **Stops of the video** shows the result.
 - In a new day, photos **wait** for this choice before entering the video. Days saved
@@ -329,6 +330,25 @@ keep the server and the folder available until the export is over.
 sort” and are in the video only once chosen. The browser remembers the folder;
 when it asks for access again, **↻ Reload** appears at the top of the tab. This
 needs Chrome or Edge.
+
+### BestOf
+
+Photos and videos that have no place in the journey but deserve to be seen
+*after* it. Optional, one per day; a day without one keeps the same film.
+
+- Choose **BestOf** (key **F**) for a photo or a video, or drag it into the **★**
+  row under the stops. It is then no longer in the film nor in the strip. A file
+  without a position can be in it.
+- The order is that of time until you drag a card; the order shown is then kept,
+  and what is added later goes to the end.
+- The name in the ★ row is the title shown first (“BestOf” if left empty), above
+  the title of the day.
+- Crop, duration, caption, extracts and sound work as elsewhere. Without a
+  caption, the date and time are shown.
+- A landscape picture fills the screen: a 4:3 photo loses some of its top and
+  bottom (crop it to choose what stays). A portrait or square one is shown whole,
+  on a blurred copy of itself.
+- The music goes on until the end of the BestOf, which ends in a fade to black.
 
 ## Carousel (film strip)
 
@@ -863,7 +883,7 @@ use.
   and update both together
   - common ground: `base`, `language`, `track` (GPX, statistics)
   - the film: `map`, `camera`, `render`, `draw-figures`, `draw-signs`,
-    `draw-media`, `draw-notes`, `export`
+    `draw-media`, `draw-notes`, `bestof`, `export`
   - the project: `tracks`, `days`, `project` (what is saved), `folders`,
     `keep` (safety copies), `undo`, `share` (the project in a zip), `zip`
   - the tabs: `tabs`, `playback`, `places`, `photos`, `carousel`, `choose`,

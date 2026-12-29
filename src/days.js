@@ -7,12 +7,12 @@ const undecided = p => !p.bad && p.include == null && p.reel == null;
 function dayInfo(e){
   if (e.info) return { ...e.info, sure:true };
   const own = e.own || {}, num = id => +(id in own ? own[id] : common[id] ?? valueOf(id)) || 0;
-  const kept = e.media.filter(p => !p.bad && (p.include ?? !(p.extra || e.wait))), stop = (own.photoSlow ?? common.photoSlow) !== false;
-  return { total:num('intro') + num('outro') + (+e.dur || 0) + (stop ? kept.reduce((s, p) => s + mediaDur(p) + 1, 0) : 0), kept:kept.length, left:e.media.filter(p => undecided(p) && (p.extra || e.wait)).length, sure:false };
+  const kept = e.media.filter(p => !p.bad && (p.include ?? !(p.extra || e.wait))), best = e.media.filter(isBest), stop = (own.photoSlow ?? common.photoSlow) !== false;
+  return { total:num('intro') + num('outro') + (+e.dur || 0) + (stop ? kept.reduce((s, p) => s + mediaDur(p) + 1, 0) : 0) + bestLength(best), kept:kept.length + best.length, left:e.media.filter(p => undecided(p) && (p.extra || e.wait)).length, sure:false };
 }
 function rememberDayInfo(){
   const e = activeEntry(); if (!e || !track) return;
-  e.info = { total:Math.round(TL.total*10)/10, kept:photoPlan.length, left:photos.filter(p => undecided(p) && waits(p)).length };
+  e.info = { total:Math.round(TL.total*10)/10, kept:photoPlan.length + bestPlan.length, left:photos.filter(p => undecided(p) && waits(p)).length };
 }
 const fnv = s => { let h = 2166136261; for (let i = 0; i < s.length; i++){ h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); };
 /* What a day's video is made of: tells whether it changed since it was exported. */

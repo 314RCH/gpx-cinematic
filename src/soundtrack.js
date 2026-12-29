@@ -77,7 +77,7 @@ function voicePlan(v = curVoice()){
    their transitions. The music goes down less than under a comment, and the
    clips themselves go down while a comment plays. */
 const clipVol = p => (curVoice()?.clips ?? VOICE_DEFAULTS.clips) * (p.vol ?? 1);
-const clipsWithSound = () => $('#showPhotos').checked ? photoPlan.filter(e => e.photo.kind === 'video' && !e.photo.bad && clipVol(e.photo) > 0.005) : [];
+const clipsWithSound = () => ($('#showPhotos').checked ? shownMedia() : bestPlan).filter(e => e.photo.kind === 'video' && !e.photo.bad && clipVol(e.photo) > 0.005);
 const sndKey = p => clipPlan(p).segs.map(s => s.a.toFixed(3) + '-' + s.b.toFixed(3)).join();
 const CLIP_SOUND_MAX = 1.9e9;                        // a bigger file cannot be read at once
 async function decodeClipSound(p){

@@ -283,16 +283,15 @@ function placeAt(p, d){
 function placeHere(p){
   if (!p || !track || exporting) return;
   const when = p => p.date ? p.date.getTime() : Infinity;
-  const list = photos.filter(x => !x.bad && (x === p || photoIncluded(x) || !photoLink(x))).sort((a, b) => when(a) - when(b) || a.name.localeCompare(b.name, 'en', { numeric:true }));
+  const list = photos.filter(x => !x.bad && (x === p || photoIncluded(x) || !photoLink(x) && !isBest(x))).sort((a, b) => when(a) - when(b) || a.name.localeCompare(b.name, 'en', { numeric:true }));
   const next = list[list.indexOf(p) + 1] || null;
   placeAt(p, frameAt(curT).d);
   pickMedia(next);
   if (next) toast(tr`“${p.name}” placed · ⌘Z to undo · P now places “${next.name}”`);
 }
 function gotoMedia(p){
-  const l = photoLink(p); if (!l || exporting) return;
+  const l = photoLink(p), e = shownMedia().find(e => e.photo === p); if (!(l || e) || exporting) return;
   setPlaying(false);
-  const e = photoPlan.find(e => e.photo === p);
   curT = e ? TL.intro + Math.min(e.t1, e.t0 + FEATURE_FADE) : roadTime(l.d);
   pickMedia(p); renderPreview();
 }
@@ -312,7 +311,12 @@ function renderMediaLane(){
   if (!track) return;
   const at = new Map(photoPlan.map(e => [e.photo, e]));
   for (const p of photos){
-    const l = photoLink(p);
+    const l = photoLink(p), b = bestPlan.find(e => e.photo === p);
+    if (b){                                            // after the film: click to go there, nothing to drag
+      const el = document.createElement('div'); el.className = 'm best' + (p.kind === 'video' ? ' v' : '') + (picked === p ? ' sel' : ''); el.dataset.key = p.key;
+      el.style.left = (TL.intro + b.t0)/TL.total*100 + '%'; if (p.thumb) el.style.backgroundImage = `url("${p.thumb}")`;
+      el.title = tr`${p.name} · BestOf — click to go there`; el.onclick = () => gotoMedia(p); box.appendChild(el); continue;
+    }
     if (!l || p.bad || !(l.near || at.has(p) || reelIncluded(p))) continue;
     const e = at.get(p), el = document.createElement('div');
     el.className = 'm' + (p.est ? ' est' : '') + (p.kind === 'video' ? ' v' : '') + (e ? '' : tr(' off')) + (picked === p ? ' sel' : '');
@@ -416,7 +420,7 @@ const bmpPending = new Map();
 let photoPx = 1600;                    // longest side kept; more for a 4K export
 function photosAround(t, wait){
   const tt = t - TL.intro, near = new Set(), jobs = [];
-  for (const e of photoPlan){
+  for (const e of shownMedia()){
     const p = e.photo; if (p.kind === 'video') continue;
     if (tt < e.t0 - (wait ? 6 : 25) || tt > e.t1 + 3) continue;
     near.add(p);
@@ -437,7 +441,7 @@ function photoBitmap(p){
       let full = await createImageBitmap(await fileBlob(p.file));
       if (crop){ const cut = await createImageBitmap(full, ...cropRect({ crop }, full.width, full.height)); full.close(); full = cut; }
       if (p.crop !== crop){ full.close(); bmpPending.delete(p); return photoBitmap(p); }      // cropped again meanwhile
-      const k = photoPx / Math.max(full.width, full.height);
+      const k = photoPx*(isBest(p) ? 1.3 : 1) / Math.max(full.width, full.height);
       if (k < 1){
         p.bmp = await createImageBitmap(full, { resizeWidth:Math.round(full.width*k), resizeHeight:Math.round(full.height*k), resizeQuality:'high' });
         full.close();

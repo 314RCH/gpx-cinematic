@@ -19,7 +19,7 @@ async function pickedFiles(e){
     if (e.extraDone.has(s.name)){ s.wait = false; continue; }
     s.wait = await s.handle.queryPermission({ mode:'read' }).catch(() => 'denied') !== 'granted';
     if (s.wait){
-      const n = (e.savedMedia || []).filter(m => m.extra === s.name && (m.include || m.reel)).length;
+      const n = (e.savedMedia || []).filter(m => m.extra === s.name && (m.include || m.reel || m.best)).length;
       if (n) toast(tr`${n} chosen file(s) of “${s.name}” are missing from the video until you click ↻ in 📷 Photos & videos.`, true);
       continue;
     }

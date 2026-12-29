@@ -81,7 +81,7 @@ function drawHUD(f){
   /* --- progress bar + credits --- */
   ctx.globalAlpha = 1;
   ctx.fillStyle='rgba(255,255,255,0.18)'; ctx.fillRect(0,H-5,W,5);
-  ctx.fillStyle=acc; ctx.fillRect(0,H-5, W*clamp(f.t/TL.total,0,1), 5);
+  ctx.fillStyle=acc; ctx.fillRect(0,H-5, W*clamp(f.t/TL.film,0,1), 5);
   ctx.globalAlpha=0.5; ctx.fillStyle='#fff'; ctx.font=FONT(400,15); ctx.textAlign='right';
   // credits: left of the strip, then at the edge of the map when a photo holds the right half
   ctx.fillText((BASEMAPS[$('#basemap').value]||BASEMAPS.esri).attr, lerp(W - 18 - reelInset()*reelAlpha(f), W/2 - 18, f.split), H-16);

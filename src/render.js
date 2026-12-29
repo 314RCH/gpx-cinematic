@@ -226,6 +226,7 @@ function keepStill(){
 }
 const mapImage = () => exporting && still.ok ? still.cv : map.getCanvas();
 function composite(f){
+  if (bestCovers(f)) return drawBest(f);
   ctx.fillStyle='#05070a'; ctx.fillRect(0,0,W,H);
   ctx.drawImage(mapImage(), 0, 0, W, H);
   f.photoF = track ? photoFocus(f) : 0;
@@ -237,9 +238,15 @@ function composite(f){
     ctx.restore();
   }
   drawHUD(f);
+  if (f.best != null) drawBest(f);
 }
 async function renderFrame(t, wait){
-  const f = frameAt(t), sig = wait && exporting ? stillSig(f) : '';
+  const f = frameAt(t);
+  if (bestCovers(f)){                                   // no map: nothing to wait for but the media
+    const media = [syncVideos(f, wait), photosAround(t, wait)]; if (wait) await Promise.all(media);
+    composite(f); return f;
+  }
+  const sig = wait && exporting ? stillSig(f) : '';
   if (sig && still.ok && still.sig === sig){            // same map as the previous frame
     await Promise.all([syncVideos(f, true), reelPrefetch(t), photosAround(t, true)]);
     composite(f); return f;
@@ -267,13 +274,13 @@ function seekVideo(v, t){
   });
 }
 async function syncVideos(f, exact){
-  if (!photoPlan.length) return;
+  const all = shownMedia(); if (!all.length) return;
   const on = track && photosActive(f), tt = f.t - TL.intro, F = FEATURE_FADE + 0.1;
   const waits = [];
-  for (const e of photoPlan){
+  for (const e of all){
     const p = e.photo;
     if (p.kind !== 'video' || !p.el) continue;
-    if (!on || tt < e.t0 - F || tt > e.t1 + F){ pauseClip(p); continue; }
+    if (!(on || bestPlan.includes(e)) || tt < e.t0 - F || tt > e.t1 + F){ pauseClip(p); continue; }
     driveClip(p, tt - e.t0, exact ? 'exact' : (playing && tt >= e.t0 && tt <= e.t1 ? 'play' : 'still'), waits);
   }
   if (waits.length) await Promise.all(waits);

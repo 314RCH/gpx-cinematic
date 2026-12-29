@@ -301,7 +301,7 @@ function updateReelInfo(){
   const out = photos.filter(p => !reelIncluded(p)), why = {};
   for (const p of out){
     const l = photoLink(p);
-    const k = p.bad ? tr`unreadable` : !l ? tr('no location, and no usable time (📍 to place, or set Clock − UTC)') : p.reel === false ? tr`unticked` : tr('off track (tick “strip” to add)');
+    const k = p.bad ? tr`unreadable` : isBest(p) ? tr`BestOf` : !l ? tr('no location, and no usable time (📍 to place, or set Clock − UTC)') : p.reel === false ? tr`unticked` : tr('off track (tick “strip” to add)');
     (why[k] = why[k] || []).push(p);
   }
   el.textContent = tr`In the strip: ${kinds(photos.filter(reelIncluded))}.` +
@@ -309,7 +309,7 @@ function updateReelInfo(){
 }
 /* Put every media of the active track in the strip, or take them all out. */
 function reelSetAll(on){
-  const sel = photos.filter(p => !p.bad && photoLink(p));
+  const sel = photos.filter(p => !p.bad && photoLink(p) && !isBest(p));
   for (const p of sel) p.reel = on;
   writePhotoMemo(sel);
   reelDirty = true;
