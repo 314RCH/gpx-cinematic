@@ -13,6 +13,14 @@
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
 })();
 </script>
+<script>
+/* A part of the app that does not arrive is said, rather than a page that half works. */
+addEventListener('error', e => {
+  const s = e.target; if (!s || s.tagName !== 'SCRIPT' && s.tagName !== 'LINK' || !/\/src\/[\w-]+\.(js|css)$/.test(s.src || s.href || '')) return;
+  const say = () => { document.body.textContent = 'GPX Cinematic cannot start: “' + (s.src || s.href).split('/').slice(-2).join('/') + '” is missing. Check that the “src” folder is next to index.html, then reload the page.'; document.body.style.cssText = 'display:block;padding:40px;font-size:16px'; };
+  document.readyState === 'loading' ? addEventListener('DOMContentLoaded', say) : say();
+}, true);
+</script>
 <title>GPX Cinematic — video animation of GPX tracks</title>
 <script>
 /* Return from the fish.audio sign-in (✍ Text & voice): this small window hands
@@ -865,6 +873,11 @@ const easeOutCubic = t => 1-Math.pow(1-t,3);
 const R_EARTH = 6371008.8;
 const D2R = Math.PI/180, R2D = 180/Math.PI;
 
+/* The app comes in several files: what the map calls may stand in one not there yet. */
+let pageRead = false;
+document.addEventListener('DOMContentLoaded', () => { pageRead = true; });
+const oncePageRead = f => (...a) => pageRead ? f(...a) : document.addEventListener('DOMContentLoaded', () => f(...a), { once:true });
+
 function haversine(a, b){
   const dLat=(b.lat-a.lat)*D2R, dLon=(b.lon-a.lon)*D2R;
   const la1=a.lat*D2R, la2=b.lat*D2R;
@@ -1417,8 +1430,8 @@ function ensureStyle(){
   if (!styleReady){ styleReady = true; invalidateOverview(); }
   return true;
 }
-map.on('load',      ()=>{ ensureStyle(); renderPreview(); });
-map.on('styledata', ()=>{ ensureStyle(); });
+map.on('load',      oncePageRead(()=>{ ensureStyle(); renderPreview(); }));
+map.on('styledata', oncePageRead(()=>{ ensureStyle(); }));
 map.on('error', e => { if (e && e.error && /terrain|dem/i.test(e.error.message||'')) return; });
 
 /* ======================================================================== */
@@ -3590,11 +3603,11 @@ let playing=false, curT=0, rafId=null, lastTs=0, exporting=false, editing=false,
 
 /* Tiles arrive asynchronously: we recomposite as soon as the map
    has finished loading, otherwise the preview would stay frozen on an incomplete frame. */
-map.on('idle', ()=>{
+map.on('idle', oncePageRead(()=>{
   if (!track || playing || exporting || editing || !styleReady) return;
   if (!map.areTilesLoaded()) return;
   composite(frameAt(curT));
-});
+}));
 
 function renderPreview(){
   if (!track){
@@ -4292,7 +4305,6 @@ function buildProjectData(){
     }))
   };
 }
-const saveProject = saveProjectFlow;
 function openProject(data, fromDir){
   if (!data || data.format !== 'gpx-cinematic') throw new Error(tr('This file is not a GPX Cinematic project.'));
   let list, active = 0;

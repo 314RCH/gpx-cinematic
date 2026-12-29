@@ -26,7 +26,7 @@ PASS = ('Authorization', 'Content-Type', 'Accept', 'Mcp-Session-Id', 'MCP-Protoc
 MAX_BODY = 2_000_000
 MAX_AUDIO = 200_000_000
 MEDIA = re.compile(r'\.(jpe?g|png|webp|heic|heif|mp4|mov|m4v|webm)$', re.I)
-APP = re.compile(r'/(index\.html|favicon\.ico|lib/[\w-]+(\.[\w-]+)*\.(js|css))?')     # the only files of this folder that are served
+APP = re.compile(r'/(index\.html|favicon\.ico|(lib|src)/[\w-]+(\.[\w-]+)*\.(js|css))?')     # the only files of this folder that are served
 audio_urls = set()                       # links fish.audio gave us: the only ones we fetch
 
 TLS = ssl.create_default_context()

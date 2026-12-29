@@ -73,15 +73,21 @@ function writeFile({ root, rel, data, mtime, force }) {
 
 /* ---- the app itself, served to that window only from this computer ---- */
 const readApp = () => { try { return fs.readFileSync(path.join(opt.app, 'index.html'), 'utf8'); } catch { return fail(`index.html was not found in ${opt.app}: check the app folder in the connector’s settings.`); } };
-const buildOf = s => crypto.createHash('sha1').update(s).digest('hex').slice(0, 12);
+/* The version of the app: its page and every file of src/. */
+const buildOf = s => {
+  const h = crypto.createHash('sha1').update(s), dir = path.join(opt.app, 'src');
+  let parts = []; try { parts = fs.readdirSync(dir).filter(f => /\.(js|css)$/.test(f)).sort(); } catch {}
+  for (const f of parts) h.update(f).update(fs.readFileSync(path.join(dir, f)));
+  return h.digest('hex').slice(0, 12);
+};
 const web = http.createServer((q, r) => {
   const host = (q.headers.host || '').replace(/:\d+$/, '');
   if (q.method !== 'GET' || !['localhost', '127.0.0.1'].includes(host)) { r.writeHead(403).end(); return; }
   const p = q.url.split('?')[0];
   if (p === '/__gpxcine') { r.end('gpx-cinematic-connector'); return; }
-  const lib = /^\/lib\/([\w-]+(?:\.[\w-]+)*\.(js|css))$/.exec(p);          // the libraries delivered with the app
+  const lib = /^\/((?:lib|src)\/[\w-]+(?:\.[\w-]+)*\.(js|css))$/.exec(p);     // the parts of the app and its libraries
   if (lib) {
-    try { const b = fs.readFileSync(path.join(opt.app, 'lib', lib[1])); r.writeHead(200, { 'content-type': lib[2] === 'js' ? 'text/javascript' : 'text/css', 'cache-control': 'no-cache' }).end(b); }
+    try { const b = fs.readFileSync(path.join(opt.app, lib[1])); r.writeHead(200, { 'content-type': lib[2] === 'js' ? 'text/javascript' : 'text/css', 'cache-control': 'no-cache' }).end(b); }
     catch { r.writeHead(404).end(); }
     return;
   }
@@ -111,7 +117,7 @@ async function ready(launch = true) {
   for (let i = 0; i < 100; i++) {
     if (await chrome.eval(`document.readyState === 'complete' && location.origin === ${JSON.stringify(ORIGIN)}`)) {
       try { await chrome.eval(bridge); return true; }
-      catch (e) { if (i > 20) fail(`GPX Cinematic did not start properly (${e.message}). Check the internet connection, or whether index.html has changed.`); }
+      catch (e) { if (i > 20) fail(`GPX Cinematic did not start properly (${e.message}). Check the internet connection, or whether the app has changed.`); }
     }
     await new Promise(r => setTimeout(r, 200));
   }
@@ -184,7 +190,7 @@ const TOOLS = [
       try { const r = await long(key, 'openProject', dir, path.basename(dir), withTimes(dir, files)); if (!r.still_working) opening = null; return r; }
       catch (e) { opening = null; throw e; }
     } },
-  { name: 'reload_app', description: 'Reloads the page, to pick up a new version of index.html. The project has to be opened again afterwards.', input: S({ discard_changes: bool('Lose unsaved changes. Only if the user agreed.') }),
+  { name: 'reload_app', description: 'Reloads the page, to pick up a new version of the app. The project has to be opened again afterwards.', input: S({ discard_changes: bool('Lose unsaved changes. Only if the user agreed.') }),
     run: async ({ discard_changes }) => { await ready(); if ((await call('status')).busy) fail('Something is running: wait for it or cancel it.'); await guardUnsaved(discard_changes, 'call reload_app'); await chrome.reload(); await ready(); return { reloaded: true }; } },
   { name: 'get_project', ro: true, description: 'The open project: tracks, video length, and for the active track its waypoints, notes, signs, roads, music, voice comments, and the stretches where nothing is shown. Times are seconds of the video; positions are km along the track.',
     input: S({ details: oneOf(['settings'], 'Add every setting, with its value, meaning and allowed values') }), run: async ({ details }) => { await ready(); return call('project', details); } },

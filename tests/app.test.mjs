@@ -74,6 +74,9 @@ export default ({ test, equal, ok, sleep, ROOT }) => {
   test('without the libraries, the page explains itself', async p => {
     ok((await p.run(() => document.body.textContent)).includes('cannot start'), 'no message');
   }, { at: '/nolib/', errors: true });
+  test('the app starts well when its parts come slowly', async p => {
+    equal(await p.run(async () => { await T.trip(); await T.open(); await T.until(() => photos.length || tracks.some(t => t.media.length)); return tracks.length; }), 2);
+  }, { at: '/slow/' });
   test('nothing is taken from another site to start', async p => {
     equal(await p.run(async () => { await T.trip(); await T.open(); return [!!window.exifr, tracks.some(t => t.media.some(m => m.exifGeo)), performance.getEntriesByType('resource').map(r => new URL(r.name).host).filter(h => h.includes('jsdelivr'))]; }), [true, true, []]);
   });
