@@ -257,6 +257,12 @@ be accepted (✓) or rejected (✗), or all at once.
   caption below; the print keeps a minimum width so that a portrait photo has
   room for its caption (on two lines if needed).
 
+- **Full screen**, chosen for one photo or video with its button in 📷 Photos &
+  videos, whatever the style of the others: it opens until it fills the frame,
+  with its caption at the bottom. A landscape picture loses what sticks out (a
+  4:3 photo: some of its top and bottom); a portrait or square one is shown whole,
+  on a blurred copy of itself. It can share a stop with others: they crossfade.
+
 **Order inside a stop**: media shown at the same place form a group
 (one stop, shown one after the other). In the Photos & videos tab, drag the cards of a stop to change
 their order (the strip itself stays in chronological order). Without a chosen order, a group follows distance, then
@@ -304,6 +310,15 @@ choose what it lists.
   photo, drop a card to place it (a file waiting in “To sort” also enters the
   video). **⤢ Larger map** hides the picture; the map also grows by itself while
   you place something. From afar, road badges and unused photos are hidden.
+- **Light & colour** (photos): brightness, contrast, colour and warmth, seen at once
+  on the large picture and kept when the slider is let go. *Hold: before* shows
+  the photo as it was taken; double-click a slider to put it back to 0. With
+  several photos selected, they all get the same settings. The preview, the
+  strip, the BestOf and the exported video show the result; the file itself is
+  never changed. An older version of the application ignores these settings, and
+  loses them if it saves the project.
+- **Full screen** (photos and videos of the film): at its stop, this one fills the
+  whole frame instead of the right half (see *Presentation in the video*).
 - **Crop** (photos and videos): pull the corners of the yellow frame or move it,
   then **Done** (Esc). The video and the strip show the cropped picture; the
   file is not modified.
@@ -884,7 +899,7 @@ use.
   end of `index.html`; `style.css` is its look. Keep it next to `index.html`
   and update both together
   - common ground: `base`, `language`, `track` (GPX, statistics)
-  - the film: `map`, `camera`, `render`, `draw-figures`, `draw-signs`,
+  - the film: `map`, `camera`, `render`, `draw-figures`, `draw-signs`, `look`,
     `draw-media`, `draw-notes`, `bestof`, `export`
   - the project: `tracks`, `days`, `project` (what is saved), `folders`,
     `keep` (safety copies), `undo`, `share` (the project in a zip), `zip`

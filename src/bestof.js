@@ -36,7 +36,7 @@ function drawBest(f){
     const src = mediaSource(e.photo, tt - e.t0); if (!src) return;
     // the one coming in fades over the one before, which stays: no dip to black
     ctx.save(); ctx.globalAlpha = easeInOut(clamp((tt - (e.t0 - F))/(2*F), 0, 1));
-    const ar = src.w/src.h, fill = ar > 1.3 && ar < 2.4, prog = clamp((tt - (e.t0 - F))/(e.t1 - e.t0 + 2*F), 0, 1);
+    const fill = fillsFrame(src), prog = clamp((tt - (e.t0 - F))/(e.t1 - e.t0 + 2*F), 0, 1);
     const z = src.video ? 1 : 1 + 0.05*(i % 2 ? 1 - prog : prog);      // very slow, in then out
     const k = (fill ? Math.max(W/src.w, H/src.h) : Math.min(W/src.w, H/src.h))*z, w = src.w*k, h = src.h*k;
     if (!fill){ ctx.save(); drawBackdrop(src, 0, 0, W, H); ctx.restore(); shadow(50, 0.6, 0); ctx.fillStyle = '#000'; ctx.fillRect((W - w)/2, (H - h)/2, w, h); noShadow(); }

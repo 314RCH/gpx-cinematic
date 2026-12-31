@@ -114,7 +114,7 @@ export default ({ test, equal, ok }) => {
   test('each choice about a photo or a clip is noticed, saved, restored and undone', async p => {
     await p.run(async () => { await T.trip(); await T.open(); T.day('galibier'); await saveProjectFlow(); });
     equal(await p.run(async () => {
-      const give = { include: false, pass: 1234, segs: [{ a: 1, b: 2, tr: 'fade' }], xd: 0.5, ord: 0, reel: false, crop: [10, 10, 50, 50], dur: 7, cap: 'Hello', vol: 0, best: true }, bad = [];
+      const give = { include: false, pass: 1234, segs: [{ a: 1, b: 2, tr: 'fade' }], xd: 0.5, ord: 0, reel: false, crop: [10, 10, 50, 50], dur: 7, cap: 'Hello', vol: 0, look: [20, -10, 0, 5], full: true, best: true }, bad = [];
       const x = () => photos[0], show = v => JSON.stringify(v);
       for (const k in MEDIA_CHOICES) {
         if (!(k in give)) { bad.push(k + ': no value in this test'); continue; }

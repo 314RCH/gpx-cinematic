@@ -33,6 +33,8 @@ const MEDIA_CHOICES = {
   dur:{ ok:isNum },
   cap:{ prop:'caption', ok:v => !!v, read:String },
   vol:{ ok:isNum, added:true },
+  look:{ ok:v => Array.isArray(v) && v.length === 4 && v.every(isNum), read:v => lookValue(v), added:true },   // light and colour of a photo (look.js)
+  full:{ ok:isBool, added:true },                      // fills the whole frame at its stop, whatever the presentation
   best:{ ok:isBool, added:true },                      // shown after the film (bestof.js)
 };
 /* The choices of a loaded media item, or of a saved entry, as they are saved. */
