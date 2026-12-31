@@ -345,7 +345,7 @@ function drawMusicTimeline(rebuild){
         if (!im.complete) im.onload = () => drawMusicTimeline(true);
         else if (im.naturalWidth){
           const h = vh - 32, w = Math.min(b - a - 2, h * im.naturalWidth / im.naturalHeight);
-          g.drawImage(im, a + 1, vy + 17, w, h);
+          g.filter = lookCss(p) || 'none'; g.drawImage(im, a + 1, vy + 17, w, h); g.filter = 'none';
         }
       }
     }

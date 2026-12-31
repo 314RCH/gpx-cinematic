@@ -43,7 +43,7 @@ const ClipSound = (() => {
 })();
 
 const ChooseTab = (() => {
-  let cur = null, k = 0, cropping = false, drag = null, until = null, hover = null, aim = null, armed = true, mode = 'stops', filter = 'sort', mont = null;
+  let cur = null, k = 0, cropping = false, tuning = false, drag = null, until = null, hover = null, aim = null, armed = true, mode = 'stops', filter = 'sort', mont = null;
   const marks = new Set(), hidden = new Set();               // several media chosen at once; authors not listed while sorting
   const mk = (t, o = {}, ...kids) => { const e = Object.assign(document.createElement(t), o); e.append(...kids); return e; };
   const btn = (t, f, title = '', on = false) => mk('button', { textContent:t, title, className:on ? 'on' : '', onclick:ev => { ev.currentTarget.blur(); f(); } });
@@ -193,7 +193,7 @@ const ChooseTab = (() => {
     const b = mk('div', { className:'cc' + (p === cur ? ' sel' : '') + (marks.has(p) ? ' mark' : '') + (mode === 'sort' ? ' is-' + place(p) : ''), draggable:true, tabIndex:0, title:p.name + (p.extra ? ` · ${p.extra}` : '') + (p.bad ? tr(' · unreadable') : '') });
     b.dataset.key = p.key; b.setAttribute('role', 'button');
     const im = mk('img', { alt:'', draggable:false }); im.onload = () => fit(im, CW, CH, p.crop, true);
-    if (p.thumb) im.src = p.thumb;
+    im.style.filter = lookCss(p); if (p.thumb) im.src = p.thumb;
     b.append(im, mk('span', { textContent:(p.kind === 'video' ? '▶ ' : '') + hour(p) + (stop ? ' · ' + fmtS(mediaDur(p)) : p.bad || photoLink(p) ? '' : p.proposal ? tr(' · place?') : tr(' · no place')) }));
     b.onclick = ev => {
       if (ev.shiftKey && cur){                                // from the current one to this one
@@ -434,6 +434,7 @@ const ChooseTab = (() => {
   function frame(){
     const st = $('#chStage'), m = st.querySelector('img,video'); st.querySelector('#chCrop')?.remove();
     if (!m || !cur) return;
+    m.style.filter = lookCss(cur);
     const r = fit(m, st.clientWidth, st.clientHeight, cropping ? null : cur.crop, false);
     if (!r || !cropping) return;
     const p = cur, box = mk('div', { id:'chCrop' }, mk('i'), mk('i'), mk('i'), mk('i'));
@@ -468,6 +469,31 @@ const ChooseTab = (() => {
   }
   const crop = on => { cropping = on; vid()?.pause(); controls(); };
 
+  /* ---- light and colour of a photo ----
+     Seen at once on the large picture; kept when the slider is let go. With several
+     photos selected, they all get the same settings. Stays open from one photo to the next. */
+  function setLook(p, v){
+    v = lookValue(v); const L = chosen(p).filter(x => x.kind !== 'video' && !x.bad);
+    change(L, () => L.forEach(x => { x.look = v && [...v]; cropChanged(x); }));
+  }
+  function tuner(p){
+    const v = [...(p.look || [0, 0, 0, 0])], box = mk('div', { className:'chLook' }), st = () => $('#chStage img');
+    const see = q => { const m = st(); if (m) m.style.filter = lookFilter(q, 'look-live'); };
+    LOOK.forEach(([name, tip], i) => {
+      const r = mk('input', { type:'range', min:-100, max:100, step:1, value:v[i], title:tr(tip) }), n = mk('b', { textContent:v[i] > 0 ? '+' + v[i] : String(v[i]) });
+      let keys = false; r.dataset.look = i; r.onkeydown = () => { keys = true; }; r.onpointerdown = () => { keys = false; };
+      r.oninput = () => { v[i] = +r.value; n.textContent = v[i] > 0 ? '+' + v[i] : String(v[i]); see(v); };
+      r.onchange = () => { setLook(p, v); if (keys) $(`#chCtl [data-look="${i}"]`)?.focus(); };      // the arrows go on with the same slider
+      r.ondblclick = () => { v[i] = 0; setLook(p, v); };
+      box.append(mk('label', {}, mk('span', { textContent:tr(name) }), r, n));
+    });
+    const before = btn(tr`Hold: before`, () => {}, tr`The photo as it was taken, as long as the button is held`);
+    before.onpointerdown = ev => { before.setPointerCapture(ev.pointerId); see(null); };
+    before.onpointerup = before.onpointercancel = () => see(v);
+    box.append(mk('div', { className:'ln' }, Object.assign(before, { disabled:!hasLook(p) }), Object.assign(btn(tr`Back to the original`, () => setLook(p, null)), { disabled:!hasLook(p) })));
+    return box;
+  }
+
   /* ---- controls under the medium ---- */
   function controls(){
     frame();
@@ -483,16 +509,20 @@ const ChooseTab = (() => {
     choice.classList.add('choice'); box.append(choice);
     const cr = cropping ? [btn(tr('Done'), () => crop(false), tr('Esc'), true), note(tr('Pull the corners of the yellow frame, or move it.'))]
                         : [btn(p.crop ? tr('Change the crop') : tr('Crop'), () => crop(true))];
+    if (!cropping && p.kind !== 'video') cr.push(btn(tr`Light & colour` + (hasLook(p) ? ' •' : ''), () => { tuning = !tuning; controls(); }, tr`Brightness, contrast, colour and warmth of this photo`, tuning));
+    if (!cropping && w === 'keep') cr.push(btn(tr`Full screen`, () => { const on = !p.full, L = chosen(p).filter(x => !x.bad); change(L, () => L.forEach(x => { x.full = on || null; cropChanged(x); })); },
+      tr`At its stop, fills the whole picture, without the map. A landscape photo loses a little at the top and bottom: crop it to choose what stays`, !!p.full));
+    const tune = () => { if (tuning && !cropping && p.kind !== 'video') box.append(tuner(p)); };
     if (p.crop) cr.push(btn(tr('Remove the crop'), () => { cropping = false; setCrop(p, null); }));
     if (!cropping) cr.push(...(w === 'best' ? [btn(tr('▸ In the video'), () => { setTab('video'); gotoMedia(p); }, tr('Go to this moment in the Preview tab'))] : position(p)));
-    if (w !== 'keep' && w !== 'best'){ box.append(row(...(w === 'strip' ? cr : position(p)))); return; }
+    if (w !== 'keep' && w !== 'best'){ box.append(row(...(w === 'strip' ? cr : position(p)))); if (w === 'strip') tune(); return; }
     const cap = mk('input', { type:'text', className:'cap', placeholder:w === 'best' ? tr`Caption (otherwise date and time)` : tr('Caption (otherwise date and km)'), value:p.caption || '' });
     cap.setAttribute('aria-label', tr('Caption'));
     cap.onchange = () => change([p], () => { p.caption = cap.value.trim() || null; });
     if (p.kind !== 'video'){
       const d = mk('input', { type:'number', min:1, max:60, step:.5, value:mediaDur(p) });
       d.onchange = () => { const v = clamp(+d.value || photoSeconds(), 1, 60); change([p], () => { p.dur = v === photoSeconds() ? null : v; }); };
-      box.append(row(mk('label', {}, tr('Duration '), d, ' s'), cap), row(...cr)); return;
+      box.append(row(mk('label', {}, tr('Duration '), d, ' s'), cap), row(...cr)); tune(); return;
     }
     if (p.duration){
       const S = effSegs(p);
@@ -742,6 +772,7 @@ const ChooseTab = (() => {
       if (/^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName) && !(el.type === 'checkbox' && e.code !== 'Space')){ if (key === 's' && (e.metaKey || e.ctrlKey)) el.blur(); return; }
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.key === 'Escape' && cropping){ stop(); crop(false); return; }
+      if (e.key === 'Escape' && tuning && !mont && !marks.size){ stop(); tuning = false; controls(); return; }
       if (e.code === 'Space'){ stop(); stopEdit(); const v = vid(); if (v && !cropping) v.paused ? play() : v.pause(); return; }
       if (e.key === 'Escape' && (mont || marks.size)){ stop(); mont ? stopEdit() : (marks.clear(), render()); return; }
       if (key === 't'){ stop(); setMode(mode === 'sort' ? 'stops' : 'sort'); return; }

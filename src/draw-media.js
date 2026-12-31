@@ -37,14 +37,17 @@ function photoFocus(f){
    Photos chained at the same stop count as one stretch, so the map holds
    still while they follow one another. */
 const SPLIT_ZOOM = 0.6;         // the map also steps back a little: half the width, about as much context
+/* Two media of the same stop follow each other, without going back to the map. */
+const chained = (a, b) => !!(a && b) && Math.abs(b.t0 - a.t1) < 0.05;
 function photoSplit(t, phase, endA){
   if (!splitStyle() || !photosActive({ phase })) return 0;
   const tt = t - TL.intro, F = FEATURE_FADE;
   let m = 0;
   for (let i=0; i<photoPlan.length; i++){
-    const t0 = photoPlan[i].t0;
-    while (i+1 < photoPlan.length && Math.abs(photoPlan[i+1].t0 - photoPlan[i].t1) < 0.05) i++;
+    const t0 = photoPlan[i].t0; let half = !photoPlan[i].photo.full;
+    while (chained(photoPlan[i], photoPlan[i+1])) half = !photoPlan[++i].photo.full || half;
     const t1 = photoPlan[i].t1;
+    if (!half) continue;                                 // full screen only: the map has no need to move
     if (tt < t0 - F || tt > t1 + F) continue;
     m = Math.max(m, Math.min(easeInOut(clamp((tt - (t0 - F))/(2*F), 0, 1)), easeInOut(clamp(((t1 + F) - tt)/(2*F), 0, 1))));
   }
@@ -67,10 +70,12 @@ function drawPhotoSpheres(f){
 /* The photo itself: large in the foreground, or as a corner frame. */
 function drawPhotoCards(f){
   if (!photosActive(f)) return;
-  if (splitStyle()) return drawPhotoSplit(f);
-  if (featureStyle()) return drawPhotoFeature(f);
+  if (splitStyle()) drawPhotoSplit(f); else if (featureStyle()) drawPhotoFeature(f); else drawPhotoPrints(f);
+  drawPhotoFull(f);
+}
+function drawPhotoPrints(f){
   const tt = f.t - TL.intro, fade = 0.4, fadeOut = 1 - f.endA;
-  const shown = photoPlan.filter(e => tt > e.t0 - fade && tt < e.t1 + fade);
+  const shown = photoPlan.filter(e => tt > e.t0 - fade && tt < e.t1 + fade && !e.photo.full);
   for (const e of shown){
     const a = clamp((tt - (e.t0 - fade))/(2*fade), 0, 1) * clamp(((e.t1 + fade) - tt)/(2*fade), 0, 1) * fadeOut;
     if (a < 0.01) continue;
@@ -123,6 +128,7 @@ function cropRect(p, w, h){
   const [x, y, cw, ch] = p.crop, sx = Math.round(x*w/100), sy = Math.round(y*h/100);
   return [sx, sy, Math.max(1, Math.min(w - sx, Math.round(cw*w/100))), Math.max(1, Math.min(h - sy, Math.round(ch*h/100)))];
 }
+/* The picture itself has changed (crop, light, colour): decoded again when needed. */
 function cropChanged(p){
   if (p.bmp){ p.bmp.close(); p.bmp = null; }
   reelDrop([p]); reelDirty = true;
@@ -291,14 +297,14 @@ function drawPhotoFeature(f){
   const tt = f.t - TL.intro, F = FEATURE_FADE, fadeOut = 1 - f.endA;
   for (let i=0; i<photoPlan.length; i++){
     const e = photoPlan[i];
-    if (tt < e.t0 - F || tt > e.t1 + F) continue;
+    if (tt < e.t0 - F || tt > e.t1 + F || e.photo.full) continue;
     const src = mediaSource(e.photo, tt - e.t0);
     if (!src) continue;
     const prev = photoPlan[i-1], next = photoPlan[i+1];
-    const chainIn  = prev && Math.abs(prev.t1 - e.t0) < 0.05;
-    const chainOut = next && Math.abs(next.t0 - e.t1) < 0.05;
-    const kin  = easeInOut(clamp((tt - (e.t0 - F))/(2*F), 0, 1));
-    const kout = easeInOut(clamp(((e.t1 + F) - tt)/(2*F), 0, 1));
+    const chainIn = chained(prev, e), chainOut = chained(e, next);
+    // beside a full-screen one, which comes and goes above it, it simply waits underneath
+    const kin  = chainIn && prev.photo.full ? 1 : easeInOut(clamp((tt - (e.t0 - F))/(2*F), 0, 1));
+    const kout = chainOut && next.photo.full ? 1 : easeInOut(clamp(((e.t1 + F) - tt)/(2*F), 0, 1));
     // g: 0 = resting on its sphere, 1 = full size; a: opacity
     let g = 1, a = 1;
     if (chainIn) a = Math.min(a, kin);  else { g = Math.min(g, kin);  a = Math.min(a, clamp(kin*2.5, 0, 1)); }
@@ -403,14 +409,14 @@ function drawPhotoSplit(f){
   const CAP = 112;                                       // room kept under the image for the caption
   for (let i=0; i<photoPlan.length; i++){
     const e = photoPlan[i];
-    if (tt < e.t0 - F || tt > e.t1 + F) continue;
+    if (tt < e.t0 - F || tt > e.t1 + F || e.photo.full) continue;
     const src = mediaSource(e.photo, tt - e.t0);
     if (!src) continue;
     const prev = photoPlan[i-1], next = photoPlan[i+1];
-    const chainIn  = prev && Math.abs(prev.t1 - e.t0) < 0.05;
-    const chainOut = next && Math.abs(next.t0 - e.t1) < 0.05;
-    const kin  = easeInOut(clamp((tt - (e.t0 - F))/(2*F), 0, 1));
-    const kout = easeInOut(clamp(((e.t1 + F) - tt)/(2*F), 0, 1));
+    const chainIn = chained(prev, e), chainOut = chained(e, next);
+    // beside a full-screen one, which comes and goes above it, it simply waits underneath
+    const kin  = chainIn && prev.photo.full ? 1 : easeInOut(clamp((tt - (e.t0 - F))/(2*F), 0, 1));
+    const kout = chainOut && next.photo.full ? 1 : easeInOut(clamp(((e.t1 + F) - tt)/(2*F), 0, 1));
     // g: 0 = resting in the strip, 1 = right half; a: opacity. In a chain only
     // the incoming photo fades: the one below stays opaque, the map never shows through
     let g = 1, a = 1;
@@ -474,5 +480,54 @@ function drawPhotoSplit(f){
     if (g < 1){ rrect(x, y, w, h, rad); ctx.stroke(); }
     else { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }     // edge between the map and the photo
   }
+  ctx.textAlign = 'left'; ctx.globalAlpha = 1;
+}
+
+/* “Full screen”, chosen photo by photo (p.full): out of its thumbnail in the
+   strip, or of its sphere, until it fills the whole frame. Drawn above the
+   others of its stop. As in the BestOf, a landscape picture fills the frame and
+   loses what sticks out; another shape is shown whole on a blurred copy of itself. */
+const fillsFrame = src => src.w/src.h > 1.3 && src.w/src.h < 2.4;
+function drawPhotoFull(f){
+  const tt = f.t - TL.intro, F = FEATURE_FADE, fadeOut = 1 - f.endA;
+  photoPlan.forEach((e, i) => {
+    if (!e.photo.full || tt < e.t0 - F || tt > e.t1 + F) return;
+    const src = mediaSource(e.photo, tt - e.t0); if (!src) return;
+    const prev = photoPlan[i-1], next = photoPlan[i+1], chainIn = chained(prev, e), chainOut = chained(e, next);
+    const kin = easeInOut(clamp((tt - (e.t0 - F))/(2*F), 0, 1)), kout = easeInOut(clamp(((e.t1 + F) - tt)/(2*F), 0, 1));
+    let g = 1, a = 1;
+    if (chainIn) a = kin; else { g = kin; a = clamp(kin*6, 0, 1); }
+    if (!chainOut){ g = Math.min(g, kout); a = Math.min(a, clamp(kout*6, 0, 1)); }
+    else if (!next.photo.full) a = Math.min(a, kout);    // uncovers the next one; a full-screen one fades in above it instead
+    a *= fadeOut; if (a < 0.01) return;
+    let from = { x:0, y:0, w:W, h:H };
+    if (g < 1) from = reelRect(e.photo, f.t);
+    if (!from){
+      const q = map.project([e.photo.lon, e.photo.lat]), h0 = 60, w0 = h0*src.w/src.h;
+      from = { x:(isFinite(q.x) ? clamp(q.x, 0, W) : W/2) - w0/2, y:(isFinite(q.y) ? clamp(q.y, 0, H) : H/2) - h0/2, w:w0, h:h0 };
+    }
+    const x = lerp(from.x, 0, g), y = lerp(from.y, 0, g), w = lerp(from.w, W, g), h = lerp(from.h, H, g), rad = REEL.radius*(1 - g);
+    ctx.save(); ctx.globalAlpha = a;
+    if (g < 1){ shadow(50, 0.6, 12); ctx.fillStyle = '#05070a'; rrect(x, y, w, h, rad); ctx.fill(); noShadow(); }
+    rrect(x, y, w, h, rad); ctx.clip();
+    const fill = fillsFrame(src), z = src.video ? 1 : 1 + 0.05*clamp((tt - (e.t0 - F))/(e.t1 - e.t0 + 2*F), 0, 1);
+    const k = (fill ? Math.max(w/src.w, h/src.h) : Math.min(w/src.w, h/src.h))*z, iw = src.w*k, ih = src.h*k;
+    if (!fill) drawBackdrop(src, x, y, w, h);
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(src.img, x + (w - iw)/2, y + (h - ih)/2, iw, ih);
+    const la = clamp((g - 0.75)/0.25, 0, 1);
+    if (la > 0.01){                                      // caption, over a shade at the bottom
+      ctx.globalAlpha = a*la;
+      const s = ctx.createLinearGradient(0, H - 210, 0, H); s.addColorStop(0, 'rgba(0,0,0,0)'); s.addColorStop(1, 'rgba(0,0,0,0.65)');
+      ctx.fillStyle = s; ctx.fillRect(0, H - 210, W, 210);
+      const vt = src.video ? videoClock(e, tt) : null; ctx.textAlign = 'center';
+      const cap = bestText(photoCaption(e), 600, 32, 22, W - 200);
+      shadow(8, 0.7, 1); ctx.fillStyle = '#fff'; ctx.fillText(cap, W/2, H - 74);
+      ctx.fillStyle = 'rgba(255,255,255,0.82)'; ctx.font = FONT(500, 22);
+      ctx.fillText((vt ? `▶ ${vt.txt}  ·  ` : '') + `${e.photo.est ? '≈ ' : ''}km ${vfmt(U.dist(e.d).v, 1)}`, W/2, H - 38); noShadow();
+    }
+    ctx.restore();
+    if (g < 1){ ctx.save(); ctx.globalAlpha = a; ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 2.5; rrect(x, y, w, h, rad); ctx.stroke(); ctx.restore(); }
+  });
   ctx.textAlign = 'left'; ctx.globalAlpha = 1;
 }

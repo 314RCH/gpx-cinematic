@@ -314,7 +314,7 @@ function renderMediaLane(){
     const l = photoLink(p), b = bestPlan.find(e => e.photo === p);
     if (b){                                            // after the film: click to go there, nothing to drag
       const el = document.createElement('div'); el.className = 'm best' + (p.kind === 'video' ? ' v' : '') + (picked === p ? ' sel' : ''); el.dataset.key = p.key;
-      el.style.left = (TL.intro + b.t0)/TL.total*100 + '%'; if (p.thumb) el.style.backgroundImage = `url("${p.thumb}")`;
+      el.style.left = (TL.intro + b.t0)/TL.total*100 + '%'; el.style.filter = lookCss(p); if (p.thumb) el.style.backgroundImage = `url("${p.thumb}")`;
       el.title = tr`${p.name} · BestOf — click to go there`; el.onclick = () => gotoMedia(p); box.appendChild(el); continue;
     }
     if (!l || p.bad || !(l.near || at.has(p) || reelIncluded(p))) continue;
@@ -322,6 +322,7 @@ function renderMediaLane(){
     el.className = 'm' + (p.est ? ' est' : '') + (p.kind === 'video' ? ' v' : '') + (e ? '' : tr(' off')) + (picked === p ? ' sel' : '');
     el.dataset.key = p.key;
     el.style.left = (e ? TL.intro + e.t0 : roadTime(l.d))/TL.total*100 + '%';
+    el.style.filter = lookCss(p);
     if (p.thumb) el.style.backgroundImage = `url("${p.thumb}")`;
     el.title = tr`${p.name} · ${p.est ? '≈ ' : ''}km ${fmt(U.dist(l.d).v, 1)} — drag to move it, click to go there`;
     el.addEventListener('pointerdown', ev => laneGrab(ev, p, el));
@@ -437,15 +438,18 @@ function photoBitmap(p){
   if (bmpPending.has(p)) return bmpPending.get(p);
   const job = (async () => {
     try {
-      const crop = p.crop;
+      const { crop, look } = p, again = () => p.crop !== crop || p.look !== look;      // changed meanwhile
       let full = await createImageBitmap(await fileBlob(p.file));
       if (crop){ const cut = await createImageBitmap(full, ...cropRect({ crop }, full.width, full.height)); full.close(); full = cut; }
-      if (p.crop !== crop){ full.close(); bmpPending.delete(p); return photoBitmap(p); }      // cropped again meanwhile
-      const k = photoPx*(isBest(p) ? 1.3 : 1) / Math.max(full.width, full.height);
+      if (again()){ full.close(); bmpPending.delete(p); return photoBitmap(p); }
+      const k = photoPx*(isBest(p) || p.full ? 1.3 : 1) / Math.max(full.width, full.height);
       if (k < 1){
-        p.bmp = await createImageBitmap(full, { resizeWidth:Math.round(full.width*k), resizeHeight:Math.round(full.height*k), resizeQuality:'high' });
-        full.close();
-      } else p.bmp = full;
+        const small = await createImageBitmap(full, { resizeWidth:Math.round(full.width*k), resizeHeight:Math.round(full.height*k), resizeQuality:'high' });
+        full.close(); full = small;
+      }
+      full = await lookBitmap(full, look);
+      if (again()){ full.close(); bmpPending.delete(p); return photoBitmap(p); }
+      p.bmp = full;
       if (!exporting && !playing) refreshPreviewSoon();
     } catch(e){ if (e.served) Keep.bar(e.message, [['OK']], true); else p.bad = true; }
     bmpPending.delete(p);

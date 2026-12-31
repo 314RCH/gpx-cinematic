@@ -135,7 +135,7 @@ function reelRequest(p){
   if (reelBmp.has(p) || p.bad) return null;
   if (reelPend.has(p)) return reelPend.get(p);
   const job = (async () => {
-    let bmp = null, known = true;
+    let bmp = null, known = true; const look = p.look;
     try {
       if (p.kind === 'video'){
         if (!p.thumb && !p.el) await probeVideo(p);  // gave up at load time (slow to decode): try again
@@ -155,6 +155,8 @@ function reelRequest(p){
         if (!exporting) reelDirty = true;            // the layout never shifts mid-export
       }
       if (p.crop){ const cut = await createImageBitmap(bmp, ...cropRect(p, bmp.width, bmp.height)); bmp.close(); bmp = cut; reelBmp.set(p, bmp); }
+      if (hasLook(p)){ bmp = await lookBitmap(bmp, p.look); reelBmp.set(p, bmp); }
+      if (p.look !== look) reelBmp.delete(p);         // adjusted meanwhile: asked for again
       if (!exporting && !playing) refreshPreviewSoon();
     }
     reelPend.delete(p);

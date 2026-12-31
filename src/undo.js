@@ -106,7 +106,7 @@ const Undo = (() => {
     const fixed = k === 'media' || k === 'music', touched = [];
     to.refs.forEach((r, i) => {
       if (was.get(r) === to.json[i] || (fixed && !cur.has(r))) return;
-      const v = JSON.parse(to.json[i]), crop = k === 'media' && JSON.stringify(r.crop ?? null) !== JSON.stringify(v.crop);
+      const v = JSON.parse(to.json[i]), crop = k === 'media' && JSON.stringify([r.crop ?? null, r.look ?? null, r.full ?? null]) !== JSON.stringify([v.crop, v.look, v.full]);
       Object.assign(r, v);
       if (k === 'media'){ r.est = null; if (crop) cropChanged(r); touched.push(r); }
     });
