@@ -395,6 +395,28 @@ addEventListener('error', e => {
   </details>
       </div>
     </aside>
+    <aside id="musicSide">
+      <div class="mhead">
+        <div class="ln"><button id="musicFolder" title="Choose this track’s music folder (mp3, m4a, wav, ogg…)">📁 Music folder</button><span id="musicInfo"></span></div>
+        <label title="Overall music volume">Volume <input type="range" id="mVol" min="0" max="100"> <b id="mVolV"></b></label>
+        <div class="ln two">
+          <label title="Overlap between consecutive songs, faded out / in (s)">Crossfade <input type="text" id="mXfade"> s</label>
+          <label title="Fade-out over the last seconds of the video (s)">End fade-out <input type="text" id="mEnd"> s</label>
+        </div>
+        <label title="What to do when the music is shorter than the video. Extend: a song is joined to itself between two passages that sound alike, and its real ending falls at the end of the video. Start again: the playlist restarts with a crossfade. Stop: silence.">If too short <select id="mShort"><option value="extend">Extend to the end</option><option value="loop">Start again</option><option value="stop">Stop</option></select></label>
+      </div>
+      <div id="mList"></div>
+      <div class="mhead">
+        <div class="ln"><button id="voiceTab" title="Write, record, choose and place what you say">🎙 Text &amp; voice…</button><span id="voiceMix"></span></div>
+        <label title="Volume of the voice comments">Voice <input type="range" id="vVol" min="0" max="200"> <b id="vVolV"></b></label>
+        <label title="Music level while a comment plays (ducking)">Music under voice <input type="range" id="vDuck" min="0" max="100"> <b id="vDuckV"></b></label>
+        <label title="Time for the music to go down before a comment and back up after it (s)">Duck fade <input type="text" id="vFade"> s</label>
+      </div>
+      <div class="mhead">
+        <div class="ln"><span title="What was recorded with the videos shown in the film. Each clip also has its own volume in Photos &amp; videos.">🎬 Sound of the clips</span><button id="mEven" title="Sets the volume of each song so that they all sound about as loud">Even out the songs</button></div>
+        <label title="Volume of the sound recorded with the clips (0: silent)">Clips <input type="range" id="cVol" min="0" max="200"> <b id="cVolV"></b></label>
+      </div>
+    </aside>
   </div>
   <div id="transport">
     <button id="play" title="Play / pause">▶</button>
@@ -409,31 +431,7 @@ addEventListener('error', e => {
     <button id="mute" title="Mute / unmute the soundtrack in the preview (the export is not affected)">🔊</button>
   </div>
   <div id="musicPanel">
-    <div class="mhead">
-      <button id="musicFolder" title="Choose this track’s music folder (mp3, m4a, wav, ogg…)">📁 Music folder</button>
-      <span id="musicInfo"></span>
-      <span class="sp"></span>
-      <label title="Overall music volume">Volume <input type="range" id="mVol" min="0" max="100"> <b id="mVolV"></b></label>
-      <label title="Overlap between consecutive songs, faded out / in (s)">Crossfade <input type="text" id="mXfade"> s</label>
-      <label title="Fade-out over the last seconds of the video (s)">End fade-out <input type="text" id="mEnd"> s</label>
-      <label title="What to do when the music is shorter than the video. Extend: a song is joined to itself between two passages that sound alike, and its real ending falls at the end of the video. Start again: the playlist restarts with a crossfade. Stop: silence.">If too short <select id="mShort" style="width:auto;margin:0;padding:3px 6px"><option value="extend">Extend to the end</option><option value="loop">Start again</option><option value="stop">Stop</option></select></label>
-    </div>
-    <div class="mhead">
-      <button id="voiceTab" title="Write, record, choose and place what you say">🎙 Text &amp; voice…</button>
-      <span id="voiceMix"></span>
-      <span class="sp"></span>
-      <label title="Volume of the voice comments">Voice <input type="range" id="vVol" min="0" max="200"> <b id="vVolV"></b></label>
-      <label title="Music level while a comment plays (ducking)">Music under voice <input type="range" id="vDuck" min="0" max="100"> <b id="vDuckV"></b></label>
-      <label title="Time for the music to go down before a comment and back up after it (s)">Duck fade <input type="text" id="vFade"> s</label>
-    </div>
-    <div class="mhead">
-      <span title="What was recorded with the videos shown in the film. Each clip also has its own volume in Photos &amp; videos.">🎬 Sound of the clips</span>
-      <span class="sp"></span>
-      <label title="Volume of the sound recorded with the clips (0: silent)">Clips <input type="range" id="cVol" min="0" max="200"> <b id="cVolV"></b></label>
-      <button id="mEven" title="Sets the volume of each song so that they all sound about as loud">Even out the songs</button>
-    </div>
     <div id="mTLWrap"><canvas id="mTL"></canvas></div>
-    <div id="mList"></div>
     <input type="file" id="musicDirInput" webkitdirectory multiple hidden>
   </div>
 </main>

@@ -444,7 +444,8 @@ automatically (the folder recorded in the project, otherwise a folder named
 after the GPX’s name or date that contains audio files — a folder under
 `music/` or `audio/` wins). The track list shows 🎵 with the number of songs.
 
-The tab keeps the video preview on top and shows below it:
+The settings and the playlist are in a column beside the video preview; under
+it, the timeline takes the whole width:
 - a **timeline**: time ruler, then the video — intro / route / outro,
   waypoints, photo and clip stops with their thumbnails — then the songs on
   two lanes, so that crossfades show as overlaps. Each song block shows its
