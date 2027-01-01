@@ -264,6 +264,13 @@ function driveClip(p, u, mode, waits){
     }
   }
 }
+/* The edit heard from its own players, as loud as an extract alone and with the
+   fades of the video; without `u`, they are silent again. */
+function hearClip(p, u){
+  const S = clipPlan(p).segs, g = [0, 0], q = x => Math.sin(Math.PI/2*clamp(x, 0, 1));
+  if (u != null) for (const c of clipFades(S)) if (u >= S[c.i].pos && u < S[c.i].pos + S[c.i].len) g[c.i % 2] = q((u - S[c.i].pos)/c.fin)*q((S[c.i].pos + S[c.i].len - u)/c.fout);
+  [p.el, p.el2].forEach((v, i) => { if (v){ v.muted = g[i] < .005; v.volume = clamp(g[i], 0, 1); } });
+}
 function pauseClip(p){ for (const v of [p.el, p.el2]) if (v && !v.paused) v.pause(); }
 /* Frame of the edit at time u, composited on the clip's own canvas. */
 function clipFrame(p, u){
@@ -333,6 +340,7 @@ function drawPhotoFeature(f){
     noShadow();
     ctx.save(); rrect(-iw/2, -ih/2, iw, ih, 16); ctx.clip();
     ctx.drawImage(src.img, srcX, srcY, sw, sh, -iw/2, -ih/2, iw, ih);
+    if (src.video) drawClipTags(ctx, e.photo, tt - e.t0, -iw/2, -ih/2, iw, ih);
     ctx.restore();
     ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 2.5/s; rrect(-iw/2, -ih/2, iw, ih, 16); ctx.stroke();
     ctx.restore();
@@ -451,6 +459,7 @@ function drawPhotoSplit(f){
     ctx.save(); rrect(ix, iy, iw, ih, 10*g); ctx.clip();
     const z = src.video ? 1 : 1 + 0.04*prog, zw = iw*z, zh = ih*z;   // very slow push-in (photos only)
     ctx.drawImage(src.img, ix - (zw - iw)/2, iy - (zh - ih)/2, zw, zh);
+    if (src.video) drawClipTags(ctx, e.photo, tt - e.t0, ix, iy, iw, ih);
     const vt = src.video ? videoClock(e, tt) : null;
     if (vt){
       ctx.fillStyle = 'rgba(255,255,255,0.25)'; ctx.fillRect(ix, iy + ih - 6, iw, 6);
@@ -526,6 +535,8 @@ function drawPhotoFull(f){
       ctx.fillStyle = 'rgba(255,255,255,0.82)'; ctx.font = FONT(500, 22);
       ctx.fillText((vt ? `▶ ${vt.txt}  ·  ` : '') + `${e.photo.est ? '≈ ' : ''}km ${vfmt(U.dist(e.d).v, 1)}`, W/2, H - 38); noShadow();
     }
+    ctx.globalAlpha = a;                                 // above the shade, the labels stay clear of the caption
+    if (src.video) drawClipTags(ctx, e.photo, tt - e.t0, x + (w - iw)/2, y + (h - ih)/2, iw, ih, tagRoom(x, y, w, h, (w - iw)/2, (h - ih)/2, 130*g));
     ctx.restore();
     if (g < 1){ ctx.save(); ctx.globalAlpha = a; ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 2.5; rrect(x, y, w, h, rad); ctx.stroke(); ctx.restore(); }
   });

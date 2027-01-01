@@ -39,11 +39,20 @@ const ClipSound = (() => {
     for (let i = 0; i < L; i++) y[i] = x[a+i]*Math.min(1, i/f, (L-i)/f);
     const s = ac.createBufferSource(); s.buffer = b; s.connect(ac.destination); s.start();
   }
-  return { load, grain, peaks:p => cache.get(p)?.peaks || null, clear:() => cache.clear() };
+  /* The same, for a part of the clip only (from 0 to 1): finer when the bar is zoomed. */
+  function part(p, a, b){
+    const o = cache.get(p); if (!o?.pcm || (a <= 0 && b >= 1)) return o?.peaks || null;
+    const N = 600, x = o.pcm, i0 = a*x.length, k = (b - a)*x.length/N, st = Math.max(1, Math.floor(k/400)), pk = new Float32Array(N); let top = 1e-4;
+    for (let i = 0; i < N; i++){ let m = 0; for (let j = Math.floor(i0 + i*k), e = i0 + (i + 1)*k; j < e; j += st) m = Math.max(m, Math.abs(x[j] || 0)); pk[i] = m; top = Math.max(top, m); }
+    return pk.map(v => v/top);
+  }
+  return { load, grain, peaks:part, clear:() => cache.clear() };
 })();
 
 const ChooseTab = (() => {
   let cur = null, k = 0, cropping = false, tuning = false, drag = null, until = null, hover = null, aim = null, armed = true, mode = 'stops', filter = 'sort', mont = null;
+  let tagging = false, tagSel = 0, tagNew = false, tagJob = null, tagBoxes = [], tagMouse = null, tagDrag = null, tagAim = TAG.r, tagFrame = null, stageBox = null;   // labels: see “labels that follow an object”
+  let view = null, fine = null, fineTimer = 0;               // the part of the clip shown by the bar, when zoomed: { a, b }; its pictures
   const marks = new Set(), hidden = new Set();               // several media chosen at once; authors not listed while sorting
   const mk = (t, o = {}, ...kids) => { const e = Object.assign(document.createElement(t), o); e.append(...kids); return e; };
   const btn = (t, f, title = '', on = false) => mk('button', { textContent:t, title, className:on ? 'on' : '', onclick:ev => { ev.currentTarget.blur(); f(); } });
@@ -73,6 +82,7 @@ const ChooseTab = (() => {
   /* “To sort” can list the photos only, or the videos only. */
   const KINDS = [['photo', 'Photos'], ['video', 'Videos']], listed = { photo:true, video:true };
   const kindOf = p => p.kind === 'video' ? 'video' : 'photo', toSort = () => inPlace('sort').filter(p => listed[kindOf(p)]);
+  let folded = false; try { folded = !!localStorage.getItem('gpxcine.sortFold'); } catch(e){}
   function sortHead(all, shown){
     const h = head(tr('To sort'), activeEntry()?.extraJob ? tr('reading the other photos of this day…') : !all.length ? tr('no photo waiting. To see those of another folder: ＋ Other photos…')
       : shown.length < all.length ? tr`${shown.length} shown of ${all.length} not in the video yet` : tr`${all.length} not in the video yet`, '');
@@ -83,6 +93,7 @@ const ChooseTab = (() => {
       c.onchange = () => { listed[k] = c.checked; render(); $('#chSort .zz').scrollTop = 0; $(`#chSort [data-kind=${k}]`).focus({ preventScroll:true }); };
       return mk('label', {}, c, `${tr(name)} (${all.filter(p => kindOf(p) === k).length})`);
     }));
+    if (all.length && mode !== 'sort') h.lastChild.append(Object.assign(btn(folded ? tr`▼ Unfold` : tr`▲ Fold`, () => { folded = !folded; try { localStorage.setItem('gpxcine.sortFold', folded ? '1' : ''); } catch(e){} render(); }, folded ? tr`Show the photos and videos to sort` : tr`Leave only this line, to see the stops`), { id:'chFold' }));
     return h;
   }
 
@@ -189,12 +200,18 @@ const ChooseTab = (() => {
 
   /* ---- list ---- */
   const CW = 116, CH = 87;
+  /* A dot on a video with labels, in their colours. */
+  function tagDots(p, c = cardFor(p)){
+    if (!c) return; c.querySelector('.dots')?.remove(); const L = tagsOf(p); if (!L.length) return;
+    c.append(mk('div', { className:'dots' }, ...[...new Set(L.map(g => g.c || TAG.color))].slice(0, 5).map(v => { const i = mk('i'); i.style.background = v; return i; })));
+  }
   function card(p, stop){
     const b = mk('div', { className:'cc' + (p === cur ? ' sel' : '') + (marks.has(p) ? ' mark' : '') + (mode === 'sort' ? ' is-' + place(p) : ''), draggable:true, tabIndex:0, title:p.name + (p.extra ? ` · ${p.extra}` : '') + (p.bad ? tr(' · unreadable') : '') });
     b.dataset.key = p.key; b.setAttribute('role', 'button');
     const im = mk('img', { alt:'', draggable:false }); im.onload = () => fit(im, CW, CH, p.crop, true);
     im.style.filter = lookCss(p); if (p.thumb) im.src = p.thumb;
-    b.append(im, mk('span', { textContent:(p.kind === 'video' ? '▶ ' : '') + hour(p) + (stop ? ' · ' + fmtS(mediaDur(p)) : p.bad || photoLink(p) ? '' : p.proposal ? tr(' · place?') : tr(' · no place')) }));
+    b.append(im, mk('span', { textContent:(p.kind === 'video' ? '▶ ' : '') + hour(p) + (stop ? ' · ' + fmtS(mediaDur(p)) : p.bad || photoLink(p) ? '' : p.proposal ? tr(' · place?') : tr(' · no place')) })); tagDots(p, b);
+    if (tagsOf(p).length) b.title += ' · ' + tr`🏷 Labels` + ` (${tagsOf(p).length})`;
     b.onclick = ev => {
       if (ev.shiftKey && cur){                                // from the current one to this one
         const C = cards(), a = C.indexOf(cur.key), z = C.indexOf(p.key);
@@ -321,7 +338,8 @@ const ChooseTab = (() => {
     if (ty) ty.onchange = null;
     box.replaceChildren();
     if (track){
-      box.append(mk('section', { id:'chSort' }, sortHead(waiting, sort), zone(sort, 'sort')));
+      const fold = folded && waiting.length > 0, z = zone(fold ? [] : sort, 'sort'), s = mk('section', { id:'chSort', className:fold ? 'fold' : '' }, sortHead(waiting, sort), z); box.append(s);
+      if (fold){ s.ondragover = z.ondragover; s.ondrop = z.ondrop; s.ondragleave = ev => { if (!s.contains(ev.relatedTarget)) z.classList.remove('hot'); }; }      // folded, a card can still be put back there
       box.querySelector('#chSort .zz').scrollTop = zy;
     }
     const props = photos.filter(p => p.proposal);
@@ -401,7 +419,7 @@ const ChooseTab = (() => {
   function show(p, keepMarks){
     if (!keepMarks && !marks.has(p)) marks.clear();
     stopEdit();
-    if (p !== cur){ cropping = false; k = 0; }
+    if (p !== cur){ cropping = false; tagPreset = null; k = 0; view = fine = null; tagSel = 0; tagNew = false; if (tagJob) tagJob.stop = true; }
     hover = null; aim = null; armed = true; until = null;
     const st = $('#chStage'), same = p === cur && st.dataset.key === p.key && st.firstChild;
     cur = p;
@@ -435,7 +453,8 @@ const ChooseTab = (() => {
     const st = $('#chStage'), m = st.querySelector('img,video'); st.querySelector('#chCrop')?.remove();
     if (!m || !cur) return;
     m.style.filter = lookCss(cur);
-    const r = fit(m, st.clientWidth, st.clientHeight, cropping ? null : cur.crop, false);
+    const r = stageBox = fit(m, st.clientWidth, st.clientHeight, cropping ? null : cur.crop, false);
+    tagLayer();
     if (!r || !cropping) return;
     const p = cur, box = mk('div', { id:'chCrop' }, mk('i'), mk('i'), mk('i'), mk('i'));
     let q = [...(p.crop || [0, 0, 100, 100])];
@@ -467,7 +486,7 @@ const ChooseTab = (() => {
     const full = !q || (q[0] < .3 && q[1] < .3 && q[2] > 99.4 && q[3] > 99.4);
     change([p], () => { p.crop = full ? null : q.map(v => Math.round(v*10)/10); cropChanged(p); });
   }
-  const crop = on => { cropping = on; vid()?.pause(); controls(); };
+  const crop = on => { cropping = on; tagNew = false; vid()?.pause(); controls(); };
 
   /* ---- light and colour of a photo ----
      Seen at once on the large picture; kept when the slider is let go. With several
@@ -495,9 +514,10 @@ const ChooseTab = (() => {
   }
 
   /* ---- controls under the medium ---- */
+  const tagView = () => tagging && !cropping && cur?.kind === 'video' && !cur.bad && inVideo(cur) && !!cur.duration;
   function controls(){
+    const box = $('#chCtl'), p = cur; $('#chSide').classList.toggle('tagging', !!p && tagView());   // the video as large as can be: the objects are small
     frame();
-    const box = $('#chCtl'), p = cur;
     if (!p){ box.replaceChildren(); return; }
     if (box.contains(document.activeElement)) document.activeElement.blur();
     const w = place(p), row = (...a) => mk('div', { className:'ln' }, ...a), note = t => mk('span', { className:'mu', textContent:t });
@@ -506,12 +526,21 @@ const ChooseTab = (() => {
     const key = (b, c) => { b.append(mk('kbd', { textContent:c })); return b; }, many = chosen(p).length;
     const choice = row(key(btn(tr`Keep`, () => decide(p, 'keep'), tr('Key G'), w === 'keep'), 'G'), key(btn(tr`Strip only`, () => decide(p, 'strip'), tr('Key B'), w === 'strip'), 'B'),
                    key(btn(tr`BestOf`, () => decide(p, 'best'), tr`Key F: shown after the end of the film`, w === 'best'), 'F'), key(btn(tr`Leave out`, () => decide(p, 'out'), tr('Key E'), w === 'out'), 'E'), note(many > 1 ? tr`${many} selected: the choice applies to all of them` : `${hour(p)}, ${kmOf(p)}${p.extra ? ` · ${p.extra}` : ''}`));
-    choice.classList.add('choice'); box.append(choice);
+    choice.classList.add('choice');
+    if (tagView()){
+      const S = effSegs(p), line = row(btn(tr`✓ Labels done`, () => { if (tagJob) tagJob.stop = true; tagging = tagNew = false; controls(); }, tr('Esc'), true), btn(tr`▶ The extract`, () => { stopEdit(); const s = effSegs(p)[k]; play(s.a, s.b); }), stopper());
+      if (S.length > 1) S.forEach((g, i) => line.append(btn(`${i+1} · ${fmtS(g.b - g.a)}`, () => { k = i; stopEdit(); vid()?.pause(); if (view) viewOn(g); seek(g.a); controls(); }, `${fmtT(g.a)} → ${fmtT(g.b)}`, i === k)));
+      line.append(btn('−', () => step(-.1), tr('0.1 s back, key ,')), mk('span', { id:'chPos', className:'mu' }), btn('+', () => step(.1), tr('0.1 s forward, key .')));
+      box.append(bar(p), line, tagger(p)); wave(); headline(); return;
+    }
+    box.append(choice);
     const cr = cropping ? [btn(tr('Done'), () => crop(false), tr('Esc'), true), note(tr('Pull the corners of the yellow frame, or move it.'))]
                         : [btn(p.crop ? tr('Change the crop') : tr('Crop'), () => crop(true))];
     if (!cropping && p.kind !== 'video') cr.push(btn(tr`Light & colour` + (hasLook(p) ? ' •' : ''), () => { tuning = !tuning; controls(); }, tr`Brightness, contrast, colour and warmth of this photo`, tuning));
     if (!cropping && w === 'keep') cr.push(btn(tr`Full screen`, () => { const on = !p.full, L = chosen(p).filter(x => !x.bad); change(L, () => L.forEach(x => { x.full = on || null; cropChanged(x); })); },
       tr`At its stop, fills the whole picture, without the map. A landscape photo loses a little at the top and bottom: crop it to choose what stays`, !!p.full));
+    if (!cropping && p.kind === 'video' && ['keep', 'best'].includes(w)) cr.push(btn(tr`🏷 Labels` + (tagsOf(p).length ? ` (${tagsOf(p).length})` : ''), () => { tagging = !tagging; tagNew = false; tagPreset = null; if (tagging){ tagEnter(p); vid()?.pause(); autoBig = false; bigMap(false); } controls(); },
+      tr`A name that follows someone or something in the video`, tagging));
     const tune = () => { if (tuning && !cropping && p.kind !== 'video') box.append(tuner(p)); };
     if (p.crop) cr.push(btn(tr('Remove the crop'), () => { cropping = false; setCrop(p, null); }));
     if (!cropping) cr.push(...(w === 'best' ? [btn(tr('▸ In the video'), () => { setTab('video'); gotoMedia(p); }, tr('Go to this moment in the Preview tab'))] : position(p)));
@@ -530,14 +559,14 @@ const ChooseTab = (() => {
         btn(tr`Add an extract`, addSeg, tr('From the picture shown, outside the other extracts')),
         Object.assign(btn(tr`Remove the extract`, delSeg, tr('Key Delete')), { disabled:!isTrimmed(p) }), Object.assign(btn(tr`Whole video`, () => { k = 0; segs(S => { S.length = 0; }); }), { disabled:!isTrimmed(p) }),
         btn('−', () => step(-.1), tr('0.1 s back, key ,')), mk('span', { id:'chPos', className:'mu' }), btn('+', () => step(.1), tr('0.1 s forward, key .'))));
-      const line = row(btn(tr`▶ The extract`, () => { const s = effSegs(p)[k]; play(s.a, s.b); }), Object.assign(btn(mont ? tr`■ Stop` : tr`▶ The edit`, playEdit, tr('Extracts and transitions, as in the video (key M)')), { id:'chEdit' }));
+      const line = row(btn(tr`▶ The extract`, () => { stopEdit(); const s = effSegs(p)[k]; play(s.a, s.b); }), Object.assign(btn(tr`▶ The edit`, () => { stopEdit(); playEdit(); }, tr('Extracts and transitions, as in the video (key M)')), { id:'chEdit' }), stopper());
       S.forEach((g, i) => {
         if (i){
           const sel = mk('select', { title:tr`Transition between extracts ${i} and ${i+1}` });
           for (const [t, name] of Object.entries(TRANSITIONS)) sel.add(new Option(TR_ICON[t] + ' ' + tr(name), t, false, t === g.tr));
           sel.onchange = () => { sel.blur(); segs(S => { S[i].tr = sel.value; }); }; line.append(sel);
         }
-        if (S.length > 1) line.append(btn(`${i+1} · ${fmtS(g.b - g.a)}`, () => { k = i; stopEdit(); vid()?.pause(); seek(g.a); controls(); }, `${fmtT(g.a)} → ${fmtT(g.b)}`, i === k));
+        if (S.length > 1) line.append(btn(`${i+1} · ${fmtS(g.b - g.a)}`, () => { k = i; stopEdit(); vid()?.pause(); if (view) viewOn(g); seek(g.a); controls(); }, `${fmtT(g.a)} → ${fmtT(g.b)}`, i === k));
       });
       if (S.length > 1){
         const x = mk('input', { type:'number', min:.1, max:3, step:.1, value:Number.isFinite(p.xd) ? p.xd : .8, title:tr`Duration of the transitions of this video` });
@@ -551,6 +580,191 @@ const ChooseTab = (() => {
     box.append(row(mk('label', {}, tr`Sound`, ' ', vo, ' ', vv)));
     box.append(row(cap), row(...cr));
     wave(); headline();
+  }
+
+  /* ---- labels that follow an object (tags.js) ----
+     A canvas over the player: a click points at the object and the search starts;
+     another click, later in the video, corrects it from there on. */
+  const tagOn = () => tagView() && !mont;
+  /* Where to put a new label: up from the object, away from the labels already there. */
+  function tagSpot(L, t, x, y){
+    const up = y < 28 ? 1 : -1, z = (cur.crop?.[2] ?? 100)/100, busy = L.filter(g => g.a < t + 1 && g.b > t).map(g => { const q = tagTip(g, t); return [q[0] + g.dx, q[1] + g.dy]; });
+    const all = [[x < 12 ? 8 : -6, 20], [9, 20], [-6, 32], [9, 32], [-20, 20], [22, 20], [-20, 32], [22, 32]].map(([a, b]) => [round2(a*z), round2(b*up*z)]);
+    return all.find(([a, b]) => x + a > 4 && x + a < 96 && busy.every(q => Math.abs(q[0] - x - a) > 14*z || Math.abs(q[1] - y - b) > 9*z)) || all[0];
+  }
+  function tagSet(p, L){ if (L.length) p.tags = L; else p.tags = null; change([p], () => {}); tagDots(p); }
+  const tagSwap = (p, was, now) => { const L = tagsOf(p); if (!L.includes(was)) return false; tagSet(p, L.map(g => g === was ? now : g)); return true; };
+  function tagRemove(n){ const L = tagsOf(cur), g = L[n]; if (!g) return; if (tagJob) tagJob.stop = true; tagSet(cur, L.filter(x => x !== g)); tagSel = -1; tagNew = false; controls(); }
+  /* Only the labels of the chosen extract are listed, and those whose extract is gone. */
+  const tagHome = (p, n) => { const g = tagsOf(p)[n]; return g ? tagHomes(p, g) : []; };
+  function tagPick(p){                                       // the one being worked on is always one of this extract
+    const L = tagsOf(p); if (L[tagSel]){ const H = tagHome(p, tagSel); if (!H.length || H.includes(k)) return; }
+    tagSel = L.findIndex((g, n) => tagHome(p, n).includes(k));
+  }
+  let tagPreset = null;                                      // the name of the theme that the next frame takes (while tagNew)
+  function tagNames(p){
+    const T = tagTheme(), row = mk('div', { className:'ln tagNames' }); if (!T.length) return row;
+    row.append(mk('span', { className:'mu', textContent:tr`Already used:` }), ...T.map(({ text, c }) => {
+      const b = btn('', () => {
+        const o = tagsOf(p)[tagSel]; stopEdit();
+        if (o && !tagNew && !o.text) tagSwap(p, o, { ...o, text, c:tagColor(c) }); else { vid()?.pause(); tagNew = true; tagPreset = { text, c:tagColor(c) }; }
+        controls();
+      }, tr`A label with this name and this colour: then draw the frame on the picture`, tagNew && tagPreset?.text === text), i = mk('i'); i.style.background = c; b.append(i, text); b.disabled = !!tagJob; return b;
+    }));
+    const o = tagsOf(p)[tagSel], others = o?.text && !tagNew ? tagAll().filter(g => g.text === o.text && g.c !== o.c).length : 0;
+    if (others && !tagJob) row.append(btn(tr`Same colour for every “${o.text}”`, () => tagSame(o.text, o.c), tr`In all the videos of the project: ${others} to change`));
+    return row;
+  }
+  function tagSame(text, c){                                 // on every day whose files are there
+    const L = []; for (const e of tracks) for (const x of e.media) if (tagsOf(x).some(g => g.text === text && g.c !== c)){ x.tags = x.tags.map(g => g.text === text ? { ...g, c } : g); L.push(x); }
+    change(L, () => {}); L.forEach(x => tagDots(x)); controls();
+  }
+  const tagFree = () => tagNew || !tagsOf(cur)[tagSel];      // the next frame makes a new label
+  function tagEnter(p){                                      // the video goes into an extract, if it is not in one
+    const S = effSegs(p), t = here(), i = S.findIndex(s => t > s.a - .1 && t < s.b + .1); if (i < 0){ k = clamp(k, 0, S.length - 1); hover = null; seek(S[k].a); } else if (!(t > S[k]?.a - .1 && t < S[k]?.b + .1)) k = i;
+    const L = tagsOf(p), C = tagCut(p, L); if (C.length !== L.length) tagSet(p, C); tagSel = -1;
+  }
+  const tagSpan = (p, g) => { const i = tagHomes(p, g)[0], s = effSegs(p)[i]; return s ? [Math.max(g.a, s.a), Math.min(g.b, s.b)] : [g.a, g.b]; };
+  function tagger(p){
+    const L = tagsOf(p), box = mk('div', { className:'chTagger' }); tagPick(p); const S = effSegs(p), shown = L.map((g, n) => n).filter(n => { const H = tagHome(p, n); return !H.length || H.includes(k); });
+    if (S.length > 1) box.append(mk('div', { className:'mu', textContent:tr`Labels of extract ${k+1}` }));
+    const colors = mk('datalist', { id:'tagColors' }); colors.append(...[...new Set([...tagTheme().map(x => x.c), ...TAG_COLORS])].map(c => new Option('', c))); box.append(colors);
+    const t = () => clamp(here(), 0, p.duration);
+    shown.forEach(n => {
+      const g = L[n], [ga, gb] = tagSpan(p, g), pick = () => { if (tagSel === n && !tagNew) return; tagSel = n; tagNew = false; };
+      const c = mk('input', { type:'color', value:g.c || TAG.color, title:tr`Colour of the label` }); c.onchange = () => { pick(); tagSwap(p, tagsOf(p)[n], { ...tagsOf(p)[n], c:tagColor(c.value) }); $('.tagNames')?.replaceWith(tagNames(p)); }; c.setAttribute('list', 'tagColors');
+      const name = mk('input', { type:'text', className:'cap', value:g.text, placeholder:tr`Text of the label` }); name.dataset.tag = n; name.onfocus = () => { if (tagSel !== n || tagNew){ pick(); $$('.chTagger .tl').forEach(e => e.classList.toggle('on', +e.dataset.n === n)); } };
+      name.oninput = () => { tagTyped = { g:tagsOf(p)[n], text:name.value }; }; name.onchange = () => { tagTyped = null; const o = tagsOf(p)[n]; if (!o || o.text === name.value.trim()) return;
+        const text = name.value.trim(), known = tagTheme().find(x => x.text === text), now = { ...o, text, c:known ? tagColor(known.c) : o.c }; tagSwap(p, o, now); c.value = now.c || TAG.color; $('.tagNames')?.replaceWith(tagNames(p)); };      // a known name comes with its colour
+      name.onkeydown = ev => { if (ev.key === 'Enter' || ev.key === 'Escape'){ ev.stopPropagation(); name.blur(); } };
+      const when = btn(`${fmtT(ga)} → ${fmtT(gb)}`, () => { pick(); stopEdit(); vid()?.pause(); seek(ga); controls(); }, tr`Go to the start of this label`);
+      const from = btn(tr`Appears here`, () => tagEdge(p, n, 'a', t()), tr`From the picture shown`), to = btn(tr`Disappears here`, () => tagEdge(p, n, 'b', t()), tr`At the picture shown`);
+      const line = mk('div', { className:'ln tl' + (n === tagSel && !tagNew ? ' on' : '') }, c, name, when, from, to, btn('✕', () => tagRemove(n), tr`Remove this label`)); line.dataset.n = n;
+      if (tagJob) for (const b of line.querySelectorAll('button,input')) b.disabled = b !== name;      // the text can be typed meanwhile
+      box.append(line);
+      if (!tagHome(p, n).length) box.append(mk('div', { className:'ln warn tagOut', textContent:tr`⚠ This label is outside the extracts: it is not seen in the video. To use it again, click on its text, then draw the frame in the extract.` }));
+    });
+    box.append(tagNames(p));
+    const g = L[tagSel], foot = mk('div', { className:'ln' });
+    if (tagJob){ foot.append(mk('b', { id:'chFollow' }), btn(tr`■ Stop`, () => { if (tagJob) tagJob.stop = true; })); box.append(foot); tagJob.show(); return box; }
+    if (g && !tagNew && tagRaw(g)) foot.append(btn(tr`▶ Follow the object`, () => { const o = tagsOf(p)[tagSel]; if (o) tagSearch(p, o, o.pts[0][0]); }, tr`Only between its start and its end`, true));
+    if (!g) foot.append(btn(tr`＋ Add a label`, () => { vid()?.pause(); const h = $('#tagHint'); if (h){ h.classList.remove('again'); void h.offsetWidth; h.classList.add('again'); } }, tr`Draw a frame around the object, on the picture itself`, true));
+    if (g) foot.append(btn(tr`＋ Another label`, () => { tagNew = !tagNew; tagPreset = null; controls(); }, '', tagNew));
+    {
+      const r = mk('input', { id:'chSize', type:'range', min:Math.log(.3), max:Math.log(25), step:.02, value:Math.log(tagSize()), title:tr`The ring should just surround the object: smaller for something far away` });
+      if (tagNew || !g) r.oninput = r.onchange = () => { tagAim = Math.exp(r.value); }; else {
+      r.oninput = () => { tagTyped = { g:tagsOf(p)[tagSel], size:Math.exp(r.value) }; };
+      r.onchange = () => { tagTyped = null; const o = tagsOf(p)[tagSel]; if (!o) return; const T = clamp(t(), ...tagSpan(p, o)), [x, y] = tagTip(o, T), q = tagPlace(o, T, x, y, Math.exp(r.value)/o.r); if (tagRaw(o)) tagSwap(p, o, { ...o, r:round2(Math.exp(r.value)) }); else if (tagSwap(p, o, q)) tagSearch(p, q, round3(T)); };
+      }
+      foot.append(mk('label', {}, tr`Size of the object`, ' ', r));
+    }
+    foot.append(mk('span', { className:'mu', textContent:tagNew || !g ? tr`Stop the video where the object is well seen, then draw a frame around it. A click is enough for something tiny.` : tagRaw(g) ? tr`Go to the moment where the label has to start, then “Appears here”; the same for its end, then “Follow the object”. To place the frame again, draw another one.` : tr`Beside the object? Go to that moment and draw a frame around it again: the label follows it from there. The label itself can be dragged.` }));
+    box.append(foot); return box;
+  }
+  const tagSize = () => { const g = tagsOf(cur)[tagSel]; return tagNew || !g ? tagAim : g.r*tagTip(g, here())[2]; };      // half the width of the object, in % of the picture
+  let tagTyped = null;                                       // what is being typed or slid, seen before it is kept
+  const tagEnd = (p, t) => { const S = effSegs(p), i = segAt(S, t); return Math.min(p.duration, t + TAG.first, i >= 0 ? S[i].b : Infinity); };
+  const tagFrom = (p, t) => { const S = effSegs(p), i = segAt(S, t); return round3(Math.max(i >= 0 ? S[i].a : 0, Math.min(t, tagEnd(p, t) - .5))); };      // at the very end of an extract: half a second of it at least
+  /* Placed but not followed yet: its start and its end are chosen first, then “Follow the object”. */
+  const tagRaw = g => g.pts.length === 1;
+  function tagEdge(p, n, side, t){
+    const g = tagsOf(p)[n]; if (!g) return; tagSel = n; tagNew = false;
+    const s = effSegs(p)[tagHome(p, n)[0]]; if (!s || t < s.a - .1 || t > s.b + .1){ toast(s ? tr`This moment is not in the extract of this label.` : tr`The extract of this label is gone: draw its frame again in another one.`, true); return; }
+    t = clamp(t, s.a, s.b); const [ga, gb] = tagSpan(p, g);
+    if (side === 'a' ? t > gb - .3 : t < ga + .3){ toast(side === 'a' ? tr('The start has to come before the end.') : tr('The end has to come after the start.'), true); return; }
+    const q = { ...g, a:ga, b:gb, [side]:round3(t) }, P = g.pts, far = side === 'a' ? t < P[0][0] - .1 : t > P[P.length-1][0] + .1;
+    if (tagSwap(p, g, q) && far && !tagRaw(g)) tagSearch(p, q, side === 'a' ? P[0][0] : P[P.length-1][0]); else controls();
+  }
+  async function tagSearch(p, g, t){
+    if (tagJob) return;
+    const job = tagJob = { stop:false, done:0, total:1, show(){ const b = $('#chFollow'); if (b) b.textContent = tr`Following the object… ${Math.min(99, Math.round(100*job.done/job.total))} %`; } };
+    vid()?.pause(); if (cur === p) controls();
+    const s = effSegs(p)[tagHomes(p, g)[0]], own = s ? { ...g, a:Math.max(g.a, s.a), b:Math.min(g.b, s.b), pts:g.pts.filter(q => q[0] > s.a - .05 && q[0] < s.b + .05) } : g;      // never out of its extract
+    let o = null, bad = false; try { o = await tagFollow(p, own.pts.length ? own : g, t, job); } catch(e){ bad = true; console.warn('labels', e); }
+    tagJob = null;
+    const el = document.activeElement, typed = el?.dataset?.tag != null ? { n:el.dataset.tag, a:el.selectionStart, b:el.selectionEnd } : null; if (typed) el.blur();
+    if (o && photos.includes(p)){                            // the same label, its text perhaps changed since
+      const now = tagsOf(p).find(x => x.pts === g.pts); if (now) tagSwap(p, now, { ...o.tag, text:now.text });
+    }
+    if (tab === 'choose' && cur === p){ controls(); const i = typed && $(`.chTagger [data-tag="${typed.n}"]`); if (i){ i.focus({ preventScroll:true }); i.setSelectionRange(typed.a, typed.b); } }
+    if (bad) toast(tr`This video could not be read to follow the object.`, true);
+    else if (o && (o.lostB != null || o.lostA != null)){
+      const at = o.lostB ?? o.lostA, [ex, ey] = tagTip(o.tag, at), z = 4 + 1.4*g.r*tagTip(o.tag, at)[2], gone = Math.min(ex, 100 - ex) < z || Math.min(ey, 100 - ey) < z*1.5; if (tab === 'choose' && cur === p) seek(at);
+      toast(gone && !o.kept ? (o.lostB != null ? tr`The object leaves the picture at ${fmtT(at)}: the label stops there.` : tr`The object comes into the picture at ${fmtT(at)}: the label starts there.`) : o.kept && o.lostB != null ? tr`The object was lost at ${fmtT(at)}: up to the next place, the label goes straight.` : o.lostB != null ? tr`The object was lost at ${fmtT(at)}: the label stops there. To go on, click on it a little later.` : tr`Backwards, the object was lost at ${fmtT(at)}: the label starts there.`, !gone || o.kept);
+    }
+  }
+  /* The canvas over the player, and the mouse on it. */
+  function tagLayer(){
+    const st = $('#chStage'); let c = $('#chTags'); if (!cur || cur.kind !== 'video' || cur.bad){ c?.remove(); return; }
+    if (!c){
+      c = mk('canvas', { id:'chTags' }); st.append(c);
+      const at = ev => { const b = c.getBoundingClientRect(); return [ev.clientX - b.left, ev.clientY - b.top]; };
+      const hit = ([x, y]) => { for (const b of [...tagBoxes].reverse()) if (Math.abs(x - b.cx) < b.w/2 && Math.abs(y - b.cy) < b.h/2) return b; return null; };
+      c.onpointermove = ev => {
+        const q = tagMouse = at(ev); if (tagFrame){ tagFrame.x1 = q[0]; tagFrame.y1 = q[1]; return; } if (!tagDrag){ c.style.cursor = tagJob ? 'progress' : !tagNew && hit(q) ? 'grab' : 'crosshair'; return; }
+        const { g, x, y } = tagDrag; tagDrag.now = { ...g, dx:clamp(round2(g.dx + (q[0] - x)*100/stageBox.w), -100, 100), dy:clamp(round2(g.dy + (q[1] - y)*100/stageBox.h), -100, 100) };
+      };
+      c.onpointerleave = () => { if (!tagDrag) tagMouse = null; };
+      c.onpointerdown = ev => {
+        if (ev.button || !tagOn() || tagJob || !stageBox) return; ev.preventDefault(); if (document.activeElement !== document.body) document.activeElement.blur();
+        const q = at(ev), b = tagNew ? null : hit(q), p = cur, v = vid(); if (!v || v.seeking) return;
+        if (b){ tagSel = b.n; tagDrag = { g:tagsOf(p)[b.n], x:q[0], y:q[1], now:null }; c.setPointerCapture(ev.pointerId); c.style.cursor = 'grabbing'; return; }
+        const x = (q[0] - stageBox.x)*100/stageBox.w, y = (q[1] - stageBox.y)*100/stageBox.h; if (x < 0 || y < 0 || x > 100 || y > 100) return;
+        v.pause(); hover = null; until = null; tagFrame = { x0:q[0], y0:q[1], x1:q[0], y1:q[1], p, t:v.currentTime }; c.setPointerCapture(ev.pointerId);
+      };
+      const end = ev => {
+        const z = tagFrame; tagFrame = null;
+        if (z){                                              // a frame: its middle and its size; a mere click: the size of the ring
+          if (ev.type !== 'pointerup' || cur !== z.p) return; const w = Math.abs(z.x1 - z.x0), h = Math.abs(z.y1 - z.y0), box = Math.max(w, h) > 7, X = box ? (z.x0 + z.x1)/2 : z.x0, Y = box ? (z.y0 + z.y1)/2 : z.y0;
+          tagClick(z.p, z.t, clamp((X - stageBox.x)*100/stageBox.w, 0, 100), clamp((Y - stageBox.y)*100/stageBox.h, 0, 100), box ? clamp(Math.sqrt(Math.max(w, 4)*Math.max(h, 4))*50/stageBox.w, .3, 25) : null); return;
+        }
+        const d = tagDrag; tagDrag = null; if (!d) return; if (d.now && ev.type === 'pointerup') tagSwap(cur, d.g, d.now); controls(); };
+      c.onpointerup = end; c.onpointercancel = end;
+      c.addEventListener('wheel', ev => { if (!tagOn() || tagJob || !tagFree()) return; ev.preventDefault(); tagAim = clamp(tagAim*Math.exp(-clamp(ev.deltaY, -60, 60)*.005), .3, 25); }, { passive:false });
+    }
+    c.style.pointerEvents = tagOn() ? 'auto' : 'none'; tagShow();
+  }
+  function tagClick(p, t, x, y, size){
+    // the last picture of an extract is just after it: the label goes in the extract, not in what is cut
+    for (const s of effSegs(p)) if (t >= s.b - .04 && t < s.b + .1) t = s.b - .04; else if (t < s.a && t > s.a - .1) t = s.a;
+    const S = effSegs(p), at = segAt(S, t); if (at < 0){ toast(tr`This moment is not in an extract: go into one first.`, true); return; }
+    const L = tagsOf(p), o = L[tagSel], make = g => { tagNew = false; tagSel = L.length; tagAim = g.r; tagSet(p, [...L, { c:null, text:'', ...g, a:tagFrom(p, t), b:round3(Math.min(p.duration, Math.max(tagFrom(p, t) + .5, tagEnd(p, t)))), pts:[[round3(t), round2(x), round2(y), 1, 1]] }]); controls(); };
+    if (at !== k){ k = at; if (!tagNew) tagSel = o ? L.findIndex((g, n) => g.text && g.text === o.text && tagHome(p, n).includes(k)) : -1; }      // the video went on into another extract
+    if (tagFree()){ const [dx, dy] = tagSpot(L, t, x, y), as = tagNew && tagPreset; tagPreset = null; make({ c:tagNext(), ...as, dx, dy, r:round2(size || tagAim) }); if (!as) $(`.chTagger [data-tag="${tagSel}"]`)?.focus({ preventScroll:true }); return; }
+    if (!tagHome(p, tagSel).length){                         // its extract is gone: it starts again in this one
+      const g = L[tagSel]; tagSwap(p, g, { ...g, a:tagFrom(p, t), b:round3(Math.max(tagFrom(p, t) + .5, tagEnd(p, t))), r:round2(size || g.r), pts:[[round3(t), round2(x), round2(y), 1, 1]] }); controls(); return;
+    }
+    // far from where it was seen: the same name, once more
+    if (!L[tagSel].pts.some(q => Math.abs(q[0] - t) < TAG.first)){ const g = L[tagSel], [dx, dy] = tagSpot(L, t, x, y); make({ c:g.c, text:g.text, dx, dy, r:round2(size || g.r) }); return; }
+    if (tagRaw(L[tagSel])){                                  // not followed yet: the frame is simply drawn again, here
+      const g = L[tagSel]; tagSwap(p, g, { ...g, a:Math.min(g.a, round3(t)), b:Math.max(g.b, round3(Math.min(S[at].b, t + .5))), r:round2(size || g.r), pts:[[round3(t), round2(x), round2(y), 1, 1]] }); controls(); return;
+    }
+    const g = L[tagSel]; let q = tagPlace(g, t, x, y, size && size/g.r); if (t > g.b - .3) q = { ...q, b:round3(Math.max(q.b, tagEnd(p, t))) };   // it had been lost: on again to the end of the extract
+    if (tagSwap(p, g, q)) tagSearch(p, q, q.pts.find(z => z[3] && Math.abs(z[0] - t) < .01)[0]);
+  }
+  function tagShow(){
+    const c = $('#chTags'), v = vid(), st = $('#chStage'); if (!c || !v || !cur || !stageBox) return;
+    { // what to do is written on the picture itself
+      let h = $('#tagHint'); const ask = tagOn() && !tagJob && tagFree(); if (!ask) h?.remove(); else if (!h) st.append(h = mk('div', { id:'tagHint', textContent:tr`Draw a frame around the object, here on the picture` })); if (ask){ h.hidden = !!tagFrame || !v.paused; const s = tagNew && tagPreset ? tr`Draw a frame around ${tagPreset.text}, here on the picture` : tr`Draw a frame around the object, here on the picture`; if (h.textContent !== s) h.textContent = s; }
+    }
+    const on = tagOn(), show = !cropping && !mont && inVideo(cur) && (on || tagsOf(cur).length); if (!show){ if (c.width) c.width = c.height = 0; tagBoxes = []; return; }
+    const d = devicePixelRatio || 1, w = st.clientWidth, h = st.clientHeight, g = c.getContext('2d'); if (c.width !== Math.round(w*d) || c.height !== Math.round(h*d)){ c.width = Math.round(w*d); c.height = Math.round(h*d); }
+    g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, w, h); if (v.readyState < 2) return;
+    const [x, y, cw, ch] = cur.crop || [0, 0, 100, 100], R = stageBox, V = { x:R.x + x*R.w/100, y:R.y + y*R.h/100, w:R.w*cw/100, h:R.h*ch/100 }, k = clamp(V.w/W, .38, 1);
+    const L = tagsOf(cur).map(q => tagDrag?.now && tagDrag.g === q ? tagDrag.now : tagTyped?.g === q && tagTyped.text != null ? { ...q, text:tagTyped.text } : q);
+    tagBoxes = drawTags(g, { kind:'video', tags:L, segs:cur.segs, duration:cur.duration }, [{ t:v.currentTime, a:1, dx:0 }], R, V, k, on ? tagSel : undefined);
+    if (!on) return;
+    const s = !tagNew && tagBoxes.find(b => b.n === tagSel), ring = (x, y, r) => { for (const [c, w] of [['#000a', 4], ['#ffd23f', 2]]){ g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.arc(x, y, r, 0, 7); g.stroke(); } };
+    const typed = tagTyped?.size, rad = Math.max(4, (typed ?? tagSize())*R.w/100), z = tagFrame; if (s) ring(s.x, s.y, rad);
+    { const r = $('#chSize'); if (r && typed == null && document.activeElement !== r) r.value = Math.log(tagSize()); }
+    if (z && Math.max(Math.abs(z.x1 - z.x0), Math.abs(z.y1 - z.y0)) > 7){ for (const [c, w] of [['#000a', 4], ['#ffd23f', 2]]){ g.strokeStyle = c; g.lineWidth = w; g.strokeRect(z.x0, z.y0, z.x1 - z.x0, z.y1 - z.y0); } return; }
+    if (tagNew && tagMouse && !tagJob) ring(...tagMouse, rad);
+    if (tagMouse && !tagDrag && !tagJob && !tagBoxes.some(b => !tagNew && Math.abs(tagMouse[0] - b.cx) < b.w/2 && Math.abs(tagMouse[1] - b.cy) < b.h/2)){     // a magnifier: the object is often tiny
+      const [mx, my] = tagMouse, r = 62, z = 4, nx = clamp(mx + (mx > w - 2*r - 40 ? -r - 26 : r + 26), r + 4, w - r - 4), ny = clamp(my + (my < 2*r + 40 ? r + 26 : -r - 26), r + 4, h - r - 4), f = v.videoWidth/R.w;
+      g.save(); g.beginPath(); g.arc(nx, ny, r, 0, 7); g.fillStyle = '#000'; g.fill(); g.clip(); g.imageSmoothingEnabled = false;
+      g.drawImage(v, (mx - R.x - r/z)*f, (my - R.y - r/z)*f, 2*r/z*f, 2*r/z*f, nx - r, ny - r, 2*r, 2*r); g.restore(); ring(nx, ny, Math.min(r - 6, rad*z));
+      g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.arc(nx, ny, r, 0, 7); g.stroke();
+    }
   }
 
   /* where it is: on the map, by the other pass, by its GPS, by the time */
@@ -570,7 +784,7 @@ const ChooseTab = (() => {
   function segs(fn){
     const p = cur, S = effSegs(p), msg = fn(S);
     if (typeof msg === 'string'){ toast(msg, true); return; }
-    change([p], () => { p.segs = normSegs(p, S); }); k = clamp(k, 0, effSegs(p).length - 1); controls();
+    change([p], () => { p.segs = normSegs(p, S); if (tagsOf(p).length) p.tags = tagCut(p, p.tags); }); k = clamp(k, 0, effSegs(p).length - 1); controls();
   }
   const here = () => hover ? hover.t : vid()?.currentTime || 0;
   function edge(side){
@@ -604,16 +818,17 @@ const ChooseTab = (() => {
     if (!p.el || p !== cur) return;
     const cv = mk('canvas', { id:'chMont' }), ctx = cv.getContext('2d'), st = $('#chStage'); cv.onclick = stopEdit; st.append(cv);
     const m = mont = { p, t0:performance.now(), cv };
-    driveClip(p, 0, 'still', []); if ($('#chEdit')) $('#chEdit').textContent = tr`■ Stop`;
+    hearClip(p, 0); driveClip(p, 0, 'still', []);
     const loop = () => {
       if (mont !== m) return;
       const u = (performance.now() - m.t0)/1000; if (u >= clipLen(p)) return stopEdit();
-      driveClip(p, u, 'play', []);
+      hearClip(p, u); driveClip(p, u, 'play', []);
       const f = p.el.readyState >= 2 && clipFrame(p, u);
       if (f){
         const r = p.crop ? cropRect(p, f.w, f.h) : [0, 0, f.w, f.h], s = Math.min(st.clientWidth/r[2], st.clientHeight/r[3]);
         cv.width = st.clientWidth; cv.height = st.clientHeight;
-        ctx.drawImage(f.img, ...r, (cv.width - r[2]*s)/2, (cv.height - r[3]*s)/2, r[2]*s, r[3]*s);
+        const at = [(cv.width - r[2]*s)/2, (cv.height - r[3]*s)/2, r[2]*s, r[3]*s]; ctx.drawImage(f.img, ...r, ...at);
+        if (tagsOf(p).length) drawClipTags(ctx, p, u, ...at, null, clamp(at[2]/W, .38, 1));      // as large as in the player
       }
       m.raf = requestAnimationFrame(loop);
     };
@@ -621,18 +836,19 @@ const ChooseTab = (() => {
   }
   function stopEdit(){
     if (!mont) return;
-    cancelAnimationFrame(mont.raf); pauseClip(mont.p); mont.cv.remove(); mont = null;
-    if ($('#chEdit')) $('#chEdit').textContent = tr`▶ The edit`;
+    cancelAnimationFrame(mont.raf); pauseClip(mont.p); hearClip(mont.p); mont.cv.remove(); mont = null;
   }
   function bar(p){
     if (p.strip) requestAnimationFrame(() => { const b = $('#chBar'); if (b && cur === p) b.style.backgroundImage = `url(${p.strip})`; });
     else clipStrip(p, () => { const b = $('#chBar'); if (b && cur === p) b.style.backgroundImage = `url(${p.strip})`; });
-    const D = p.duration, S = effSegs(p), pc = t => 100*t/D + '%'; k = clamp(k, 0, S.length - 1);
-    const B = mk('div', { id:'chBar', title:tr('Move the mouse to see and hear, click to stay there') }, mk('canvas', { id:'chWave' }));
-    const at = ev => { const r = B.getBoundingClientRect(); return clamp((ev.clientX - r.left)/r.width, 0, 1)*D; };
+    const D = p.duration, S = effSegs(p), va = view ? view.a : 0, vd = view ? view.b - view.a : D, wd = d => 100*d/vd + '%', pc = t => wd(t - va); k = clamp(k, 0, S.length - 1);
+    const B = mk('div', { id:'chBar', className:view ? 'zoomed' : '', title:tr('Move the mouse to see and hear, click to stay there') }, mk('canvas', { id:'chWave' }));
+    const at = ev => { const r = B.getBoundingClientRect(); return va + clamp((ev.clientX - r.left)/r.width, 0, 1)*vd; };
+    B.style.setProperty('background-size', 100*D/vd + '% 100%', 'important'); if (view) B.style.backgroundPosition = 100*va/(D - vd) + '% 0';
+    if (view && fine && fine.p === p){ Object.assign(fine.c.style, { left:pc(fine.a), width:wd(fine.b - fine.a) }); B.prepend(fine.c); }
     S.forEach((s, i) => {
       const e = mk('div', { className:'ex' + (i === k ? ' on' : '') }, mk('i'), mk('i'));
-      const put = () => { e.style.left = pc(s.a); e.style.width = pc(s.b - s.a); }; put();
+      const put = () => { e.style.left = pc(s.a); e.style.width = wd(s.b - s.a); }; put();
       [...e.children].forEach((h, side) => h.onpointerdown = ev => {
         if (ev.button) return; ev.stopPropagation(); ev.preventDefault(); h.setPointerCapture(ev.pointerId);
         hover = null; until = null; k = i; vid().pause();
@@ -646,6 +862,8 @@ const ChooseTab = (() => {
       });
       B.append(e);
     });
+    if (tagging) tagPick(p);
+    tagsOf(p).forEach((g, n) => { const e = mk('div', { className:'tg' + (tagging && n === tagSel ? ' on' : '') }), [a, b] = tagSpan(p, g); Object.assign(e.style, { left:pc(a), width:wd(b - a), background:g.c || TAG.color }); B.append(e); });
     B.append(mk('div', { id:'chKept' }), mk('div', { id:'chHead' }));
     B.onpointermove = ev => {
       if (ev.buttons || !armed) return;
@@ -655,37 +873,86 @@ const ChooseTab = (() => {
     };
     B.onpointerleave = ev => {
       armed = true; if (ev.buttons || !hover) return;
-      const h = hover; hover = null; seek(h.back); if (h.was){ until = h.until; vid()?.play().catch(() => {}); } headline();
+      const h = hover; hover = null; seek(h.back, true); if (h.was){ until = h.until; vid()?.play().catch(() => {}); } headline();
     };
     B.onpointerdown = ev => {
       if (ev.button) return;
       const t = at(ev), i = segAt(S, t); hover = null; until = null; armed = true; vid().pause(); seek(t); ClipSound.grain(p, t); headline();
       if (i >= 0 && i !== k){ k = i; controls(); }
     };
-    return B;
+    B.addEventListener('wheel', ev => {
+      ev.preventDefault(); if (ev.buttons || D < 3) return;
+      const r = B.getBoundingClientRect(), u = clamp((ev.clientX - r.left)/r.width, 0, 1), px = ev.deltaMode ? 30 : 1;
+      if (!ev.ctrlKey && Math.abs(ev.deltaX) > Math.abs(ev.deltaY)){ if (view){ const d = ev.deltaX*px*vd/r.width; setView(va + d, va + vd + d); } return; }
+      const n = clamp(vd*Math.exp(clamp(ev.deltaY*px, -120, 120)*(ev.ctrlKey ? .012 : .004)), 1, D), t = va + u*vd; setView(t - u*n, t - u*n + n);
+    }, { passive:false });
+    return D < 3 ? B : mk('div', { id:'chBars' }, B, zoomRow(p, S));
+  }
+
+  /* ---- zoom of the bar ----
+     The whole clip stays below, small: the part shown above is a window to drag. */
+  function zoomRow(p, S){
+    const D = p.duration, all = mk('div', { id:'chAll', title:tr`The whole video: drag the frame to move along it` }), pc = t => 100*t/D + '%', w = mk('div', { className:'win' }), a = view ? view.a : 0, b = view ? view.b : D;
+    S.forEach((s, i) => { const e = mk('div', { className:'ex' + (i === k ? ' on' : '') }); e.style.left = pc(s.a); e.style.width = pc(s.b - s.a); all.append(e); });
+    w.style.left = pc(a); w.style.width = pc(b - a); w.hidden = !view; all.append(w, mk('div', { id:'chHere' }));
+    all.onpointerdown = ev => {
+      if (ev.button || !view) return; ev.preventDefault();
+      const r = all.getBoundingClientRect(), at = v => clamp((v.clientX - r.left)/r.width, 0, 1)*D, d = view.b - view.a, t = at(ev), off = t >= view.a && t <= view.b ? t - view.a : d/2;
+      const move = v => setView(at(v) - off, at(v) - off + d), end = () => { removeEventListener('pointermove', move); removeEventListener('pointerup', end); removeEventListener('pointercancel', end); };
+      move(ev); addEventListener('pointermove', move); addEventListener('pointerup', end); addEventListener('pointercancel', end);
+    };
+    const by = f => () => { const t = clamp(here(), a, b), n = clamp((b - a)*f, 1, D), u = (t - a)/(b - a); setView(t - u*n, t - u*n + n); };
+    return mk('div', { className:'ln' }, all, Object.assign(btn('🔍−', by(2), tr`Zoom out (wheel over the bar)`), { disabled:!view }), Object.assign(btn('🔍+', by(.5), tr`Zoom in (wheel over the bar)`), { disabled:b - a <= 1.001 }),
+      view ? btn(tr`Show all`, zoomKey, tr`Key Z`, true) : btn(tr`Zoom on the extract`, zoomKey, tr`Key Z`));
+  }
+  function zoomKey(){ if (cur?.kind !== 'video' || !cur.duration || cur.duration < 3) return; if (view) setView(0, cur.duration); else viewOn(isTrimmed(cur) ? effSegs(cur)[k] : { a:here() - 5, b:here() + 5 }); }
+  function viewOn(s){ const m = Math.max(.5, (s.b - s.a)*.2); setView(s.a - m, s.b + m); }
+  function setView(a, b){
+    const p = cur, D = p.duration, n = clamp(b - a, 1, D); a = clamp(a, 0, D - n); view = n > D*.995 ? null : { a, b:a + n };
+    const o = $('#chBars'); if (o){ o.replaceWith(bar(p)); wave(); headline(); }
+    clearTimeout(fineTimer); if (view) fineTimer = setTimeout(() => finePictures(p, view), 300); else fine = null;
+  }
+  /* In a zoomed bar, the 16 pictures of the whole clip are stretched: others are read for the part shown. */
+  async function finePictures(p, z){
+    const B = $('#chBar'); if (!B || !z || view !== z || cur !== p || fine && fine.z === z) return;
+    const v = document.createElement('video'); v.muted = true; v.preload = 'auto';
+    try {
+      await new Promise((r, j) => { v.onloadeddata = r; v.onerror = j; v.src = p.url; setTimeout(j, 10000); });
+      const c = mk('canvas', { id:'chFine' }), h = 80, w = Math.round(h*v.videoWidth/v.videoHeight), N = clamp(Math.round(B.clientWidth/(B.clientHeight*w/h)), 3, 24), g = c.getContext('2d'); c.width = N*w; c.height = h;
+      for (let i = 0; i < N; i++){ if (view !== z || cur !== p) return; await seekVideo(v, z.a + (i + .5)/N*(z.b - z.a)); g.drawImage(v, i*w, 0, w, h); }
+      if (view !== z || cur !== p) return;
+      fine?.c.remove(); fine = { p, z, a:z.a, b:z.b, c }; Object.assign(c.style, { left:0, width:'100%' }); $('#chBar')?.prepend(c);
+    } catch(e){ /* the stretched ones stay */ } finally { v.onerror = null; v.removeAttribute('src'); v.load(); }
   }
   /* One search at a time: the last place asked for wins. */
-  function seek(t){ const v = vid(); aim = t; if (v && !v.seeking){ aim = null; v.currentTime = t; } }
+  function seek(t, stay){ const v = vid(); aim = t; if (!stay) reveal(t); if (v && !v.seeking){ aim = null; v.currentTime = t; } }
+  function reveal(t){ if (!view || t >= view.a - .01 && t <= view.b + .01) return; const d = view.b - view.a; setView(t - d*.1, t + d*.9); }
   function step(d){ const v = vid(); if (!v) return; const t = clamp(here() + d, 0, cur.duration); v.pause(); armed = !hover; hover = null; until = null; seek(t); headline(); }
   function play(a, b){
     const v = vid(); if (!v) return;
     if (hover){ if (a == null) v.currentTime = hover.t; hover = null; armed = false; }
     aim = null; until = null; if (a != null){ v.currentTime = a; until = b; } v.play().catch(() => {});
   }
+  /* One button for what plays, the extract or the edit: it can be pressed only then. */
+  const stopper = () => Object.assign(btn(tr`■ Stop`, () => { stopEdit(); vid()?.pause(); until = null; }, tr('Key Space')), { id:'chStop', disabled:true });
   function follow(v){
     if (vid() !== v) return;
+    { const b = $('#chStop'), on = !!mont || !v.paused; if (b && b.disabled === on) b.disabled = !on; }
     if (until != null && v.currentTime >= until - .02){ v.pause(); until = null; }
-    if (!v.paused) headline();
+    if (!v.paused){ if (!hover) reveal(v.currentTime); headline(); }
+    tagShow();
     requestAnimationFrame(() => follow(v));
   }
   function headline(){
     const h = $('#chHead'), v = vid(); if (!h || !v || !cur?.duration) return;
     const t = aim ?? here(), f = $('#chKept');
-    h.style.left = 100*t/cur.duration + '%'; f.hidden = !hover; if (hover) f.style.left = 100*hover.back/cur.duration + '%';
+    const a = view ? view.a : 0, d = view ? view.b - view.a : cur.duration, put = (e, t) => { const u = (t - a)/d; e.hidden = u < -.001 || u > 1.001; e.style.left = 100*u + '%'; };
+    put(h, t); if (hover) put(f, hover.back); else f.hidden = true;
+    const o = $('#chHere'); if (o) o.style.left = 100*t/cur.duration + '%';
     $('#chPos').textContent = fmt(t, 2) + ' s';
   }
   function wave(){
-    const c = $('#chWave'), pk = cur && ClipSound.peaks(cur); if (!c || !pk) return;
+    const c = $('#chWave'), pk = cur && ClipSound.peaks(cur, view ? view.a/cur.duration : 0, view ? view.b/cur.duration : 1); if (!c || !pk) return;
     c.width = pk.length; c.height = 40; const g = c.getContext('2d'); g.fillStyle = '#9fabb1aa';
     pk.forEach((x, i) => { const h = Math.max(1, x*36); g.fillRect(i, 20 - h/2, 1, h); });
   }
@@ -737,7 +1004,7 @@ const ChooseTab = (() => {
     show(p);
   }
 
-  function leave(){ stopEdit(); marks.clear(); stopMarks.forEach(m => m.remove()); stopMarks = []; const v = vid(); if (v) v.pause(); hover = null; until = null; cropping = false; $('#chStage').replaceChildren(); $('#chStage').dataset.key = ''; ClipSound.clear(); }
+  function leave(){ stopEdit(); if (tagJob) tagJob.stop = true; tagNew = false; marks.clear(); stopMarks.forEach(m => m.remove()); stopMarks = []; const v = vid(); if (v) v.pause(); hover = null; until = null; cropping = false; view = fine = null; $('#chStage').replaceChildren(); $('#chStage').dataset.key = ''; ClipSound.clear(); }
   function enter(){ if (!photos.length && $('#chOpts').hidden) $('#chOptBtn').click(); if (cur && photos.includes(cur)) show(cur); else { cur = null; render(); } }
   function thumb(p){ const im = document.querySelector(`#chList .cc[data-key="${CSS.escape(p.key)}"] img`); if (im && p.thumb) im.src = p.thumb; }
 
@@ -772,6 +1039,8 @@ const ChooseTab = (() => {
       if (/^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName) && !(el.type === 'checkbox' && e.code !== 'Space')){ if (key === 's' && (e.metaKey || e.ctrlKey)) el.blur(); return; }
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.key === 'Escape' && cropping){ stop(); crop(false); return; }
+      if (e.key === 'Escape' && tagging && !mont && !marks.size && cur?.kind === 'video'){ stop(); if (tagJob) tagJob.stop = true; else if (tagNew && tagsOf(cur)[tagSel]) tagNew = false; else tagging = tagNew = false; controls(); return; }
+      if ((e.key === 'Delete' || e.key === 'Backspace') && tagging && cur?.kind === 'video' && inVideo(cur)){ stop(); tagRemove(tagSel); return; }
       if (e.key === 'Escape' && tuning && !mont && !marks.size){ stop(); tuning = false; controls(); return; }
       if (e.code === 'Space'){ stop(); stopEdit(); const v = vid(); if (v && !cropping) v.paused ? play() : v.pause(); return; }
       if (e.key === 'Escape' && (mont || marks.size)){ stop(); mont ? stopEdit() : (marks.clear(), render()); return; }
@@ -781,7 +1050,7 @@ const ChooseTab = (() => {
       if (e.code === 'ArrowLeft' || e.code === 'ArrowRight'){
         stop(); const C = [...$$('#chList .cc')].map(c => c.dataset.key), n = C[C.indexOf(cur.key) + (e.code === 'ArrowRight' ? 1 : -1)], p = photos.find(x => x.key === n); if (p){ if (e.shiftKey){ marks.add(cur); marks.add(p); } show(p, e.shiftKey); }
       }
-      else if (e.repeat && 'gbfeiosmt'.includes(key)) stop();
+      else if (e.repeat && 'gbfeiosmtz'.includes(key)) stop();
       else if (key === 'g'){ stop(); decide(cur, 'keep'); }
       else if (key === 'b'){ stop(); decide(cur, 'strip'); }
       else if (key === 'f'){ stop(); decide(cur, 'best'); }
@@ -790,9 +1059,10 @@ const ChooseTab = (() => {
       else if (key === 'o'){ stop(); edge('b'); }
       else if (key === 's'){ stop(); split(); }
       else if (key === 'm'){ stop(); playEdit(); }
+      else if (key === 'z'){ stop(); zoomKey(); }
       else if ((e.key === 'Delete' || e.key === 'Backspace') && cur.kind === 'video' && isTrimmed(cur)){ stop(); delSeg(); }
       else if (',;.'.includes(key)){ stop(); step(key === ',' ? -.1 : .1); }
     }, true);
   }
-  return { init, render, enter, leave, thumb, show, dropOnMap, mapFor, is:p => p === cur, placesChanged, badges };
+  return { following:() => !!tagJob && !tagJob.stop, stopFollowing:() => { if (tagJob) tagJob.stop = true; }, init, render, enter, leave, thumb, show, dropOnMap, mapFor, is:p => p === cur, placesChanged, badges };
 })();

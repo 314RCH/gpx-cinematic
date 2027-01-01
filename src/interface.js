@@ -289,6 +289,7 @@ $('#expNone').onclick = () => { ticked.clear(); renderQueue(); };
 $('#expNew').onclick = () => { const s = daySigs(); ticked.clear(); tracks.forEach(e => { if (!e.exported || e.exported.sig && s.get(e) !== e.exported.sig) ticked.add(e); }); renderQueue(); };
 $('#dayPrev').onclick = () => stepDay(-1); $('#dayNext').onclick = () => stepDay(1);
 $('#prefetch').onclick = runPrefetch;
+$('#tilesClear').onclick = clearTiles;
 setInterval(updateCacheInfo, 1500);
 $('#cancelExport').onclick = ()=>{ cancelFlag=true; $('#cancelExport').disabled=true; };
 

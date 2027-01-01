@@ -43,6 +43,7 @@ function drawBest(f){
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(src.img, (W - w)/2, (H - h)/2, w, h);
     drawBestCaption(e.photo);
+    if (src.video) drawClipTags(ctx, e.photo, tt - e.t0, (W - w)/2, (H - h)/2, w, h, tagRoom(0, 0, W, H, (W - w)/2, (H - h)/2, 90));
     ctx.restore();
   });
   const out = easeInOut(clamp((tt - (last.t1 - 0.2))/(BEST.end - 0.3), 0, 1));

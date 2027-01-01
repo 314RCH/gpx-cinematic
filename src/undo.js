@@ -48,7 +48,7 @@ const Undo = (() => {
   const typing = () => { const el = document.activeElement; return !!el && (el.tagName === 'TEXTAREA' || el.isContentEditable || el.tagName === 'INPUT' && /^(text|number|search|password|url|email)$/.test(el.type)); };
 
   function check(){
-    if (!base || exporting || working) return;
+    if (!base || exporting || working || ChooseTab.following()) return;                      // a label and the search for its object: one step
     const now = read(), old = base, step = [];
     base = now;
     const kept = old.tracks.filter(e => now.of.has(e));
@@ -120,6 +120,7 @@ const Undo = (() => {
   }
   function go(back){
     if (exporting) return;
+    ChooseTab.stopFollowing();
     if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
     if (back) check();
     const from = back ? past : future, step = from.pop();
