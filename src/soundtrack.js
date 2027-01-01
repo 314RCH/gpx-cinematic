@@ -106,15 +106,19 @@ function decodeClipSounds(from = 0, to = Infinity){
     return any;
   }).catch(() => false);
 }
+/* How long the sound of each extract takes to come in and to go out. */
+const clipFades = S => S.map((s, i) => {
+  const n = S[i+1], half = x => x ? (OVERLAP[x.tr] ? x.T : x.T/2) : 0;
+  return { i, fin:Math.max(i ? 0.02 : 0.25, i ? half(s) : 0), fout:Math.max(n ? 0.02 : 0.25, half(n)) };
+});
 function clipSounds(){
   const out = [];
   for (const e of clipsWithSound()){
     const p = e.photo; if (!p.snd || p.snd.key !== sndKey(p)) continue;
     const S = clipPlan(p).segs;
-    S.forEach((s, i) => {
-      const buf = p.snd.parts[i], n = S[i+1], half = x => x ? (OVERLAP[x.tr] ? x.T : x.T/2) : 0;
-      if (buf) out.push({ p, buf, start:TL.intro + e.t0 + s.pos, end:TL.intro + e.t0 + s.pos + buf.duration,
-                          fin:Math.max(i ? 0.02 : 0.25, i ? half(s) : 0), fout:Math.max(n ? 0.02 : 0.25, half(n)) });
+    clipFades(S).forEach(({ i, fin, fout }) => {
+      const s = S[i], buf = p.snd.parts[i];
+      if (buf) out.push({ p, buf, start:TL.intro + e.t0 + s.pos, end:TL.intro + e.t0 + s.pos + buf.duration, fin, fout });
     });
   }
   return out;

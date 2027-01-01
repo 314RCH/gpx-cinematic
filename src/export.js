@@ -325,12 +325,20 @@ async function runPrefetch(){
     exporting = false; setExportUI(false, 0); updateCacheInfo(); renderPreview(); refreshPreviewSoon();
   }
 }
+async function clearTiles(){
+  if (exporting) return;
+  try { await TileDisk.clear(); } catch(e){ toast(tr('The map could not be cleared from the disk.'), true); return; }
+  tileStore.clear(); tileBytes = 0; tileMissing.clear(); updateCacheInfo();
+  toast(tr('Map cleared: it will be downloaded again when needed.'));
+}
 function updateCacheInfo(){
   const el = $('#cacheInfo'); if (!el) return;
-  el.textContent = tileStore.size
+  const d = TileDisk.state(), disk = d.off ? '' : tr` · on the disk: ${fmt(d.bytes/1048576,0)} MB of ${fmt(d.max/1048576,0)} at most`;
+  $('#tilesClear').disabled = exporting || (!d.tiles && !tileStore.size);
+  el.textContent = (tileStore.size
     ? tr`Tile cache: ${fmt(tileStore.size,0)} tiles · ${fmt(tileBytes/1048576,0)} MB` +
       (tileActive || tileQueue.length ? tr` · ${tileActive + tileQueue.length} in progress` : '')
-    : tr('Tile cache: empty');
+    : tr('Tile cache: empty')) + disk;
 }
 
 /* Real-time fallback (browsers without WebCodecs) */

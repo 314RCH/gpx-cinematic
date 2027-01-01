@@ -35,6 +35,7 @@ const MEDIA_CHOICES = {
   vol:{ ok:isNum, added:true },
   look:{ ok:v => Array.isArray(v) && v.length === 4 && v.every(isNum), read:v => lookValue(v), added:true },   // light and colour of a photo (look.js)
   full:{ ok:isBool, added:true },                      // fills the whole frame at its stop, whatever the presentation
+  tags:{ clip:true, ok:v => Array.isArray(v) && v.length > 0, read:v => { const L = readTags(v); return L.length ? L : null; }, added:true },   // labels that follow an object (tags.js)
   best:{ ok:isBool, added:true },                      // shown after the film (bestof.js)
 };
 /* The choices of a loaded media item, or of a saved entry, as they are saved. */

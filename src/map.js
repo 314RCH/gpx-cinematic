@@ -25,7 +25,8 @@ const BASEMAPS = {
    - the browser's HTTP cache is not enough: the terrain tiles (AWS)
      have no cache headers at all.
    Identical in-flight requests are merged, network throughput is capped,
-   and the oldest tiles are evicted beyond 700 MB.
+   and the oldest tiles are evicted beyond 700 MB. What is downloaded is
+   also kept on the disk for the next time (tile-disk.js).
 =========================================================================== */
 const viaCache = u => u.replace(/^https:\/\//, 'cache://');
 const TILE_CACHE_MAX = 700 * 1024 * 1024, TILE_PARALLEL = 14;
@@ -60,9 +61,9 @@ function pumpTiles(){
   while (tileActive < TILE_PARALLEL && tileQueue.length){
     const job = tileQueue.shift(); tileActive++;
     getTile(job.url)
-      .then(buf => { storeTile(job.url, buf); job.resolve(buf); })
+      .then(buf => { storeTile(job.url, buf); TileDisk.put(job.url, buf); job.resolve(buf); })
       .catch(err => { if (err.status === 404 || err.status === 403) tileMissing.add(job.url); job.reject(err); })
-      .finally(() => { tileActive--; tileInflight.delete(job.url); pumpTiles(); });
+      .finally(() => { tileActive--; pumpTiles(); });
   }
 }
 function fetchTile(url){
@@ -72,9 +73,12 @@ function fetchTile(url){
   if (tileMissing.has(url)) return Promise.reject(new Error('Tile missing'));
   let p = tileInflight.get(url);
   if (!p){
-    p = new Promise((resolve, reject) => tileQueue.push({ url, resolve, reject }));
+    p = TileDisk.get(url).then(buf => {
+      if (buf){ storeTile(url, buf); return buf; }
+      return new Promise((resolve, reject) => { tileQueue.push({ url, resolve, reject }); pumpTiles(); });
+    });
     tileInflight.set(url, p);
-    pumpTiles();
+    const done = () => tileInflight.delete(url); p.then(done, done);
   }
   return p;
 }

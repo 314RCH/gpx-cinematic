@@ -369,6 +369,7 @@ addEventListener('error', e => {
     <label class="chk" style="margin:2px 0 8px"><input type="checkbox" id="prefetchExport" checked> Preload tiles before export</label>
     <div class="row" style="margin-top:4px">
       <button id="prefetch">⚡ Preload tiles</button>
+      <button id="tilesClear" title="Frees the space taken by the map on the disk. It is downloaded again when needed." style="flex:0 0 auto">Clear the map</button>
     </div>
     <p class="hint" id="cacheInfo" style="margin:6px 0 10px">Tile cache: empty</p>
     <div class="row" style="margin-top:4px">
@@ -457,12 +458,16 @@ if (!window.maplibregl){
 <script defer src="src/base.js"></script>
 <script defer src="src/language.js"></script>
 <script defer src="src/track.js"></script>
+<script defer src="src/tile-disk.js"></script>
 <script defer src="src/map.js"></script>
 <script defer src="src/camera.js"></script>
 <script defer src="src/render.js"></script>
 <script defer src="src/draw-figures.js"></script>
 <script defer src="src/draw-signs.js"></script>
 <script defer src="src/look.js"></script>
+<script defer src="src/follow.js"></script>
+<script defer src="src/clip-frames.js"></script>
+<script defer src="src/tags.js"></script>
 <script defer src="src/draw-media.js"></script>
 <script defer src="src/draw-notes.js"></script>
 <script defer src="src/bestof.js"></script>

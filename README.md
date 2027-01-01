@@ -287,7 +287,7 @@ stopping, while the marker keeps moving.
 The whole choice of a day in one place. On the left, one row per **stop** of the
 video, then the **BestOf**, what is **only in the strip** and what is **left out**. **To sort**
 stays at the top while the stops scroll under it; its **Photos** and **Videos** boxes
-choose what it lists.
+choose what it lists. **▲ Fold** leaves only its title, where a card can still be dropped.
 
 - **Sort the day** (key **T**) shows all the files of the day in the order of time,
   with the chosen one in large. **Keep**, **Strip only**, **BestOf**, **Leave out**
@@ -319,6 +319,28 @@ choose what it lists.
   loses them if it saves the project.
 - **Full screen** (photos and videos of the film): at its stop, this one fills the
   whole frame instead of the right half (see *Presentation in the video*).
+- **🏷 Labels** (videos of the film and of the BestOf): a name in a coloured box,
+  joined by a line to someone or something that moves in the picture. Stop the
+  video where the object is well seen and draw a frame around it, or click on it
+  when it is tiny: the ring shows the size used, which the wheel or *Size of the
+  object* changes beforehand, and a magnifier helps to aim. Then choose
+  its two moments, from the picture shown, with *Appears here* and *Disappears
+  here* (at first: from the frame to the end of the extract, 15 s at most), and
+  press *Follow the object*: only that part is computed. In the list, a dot in the
+  colour of its labels marks a video that has some. The names already used on any day
+  are proposed with their colour: press one, then draw the frame. Typing a known name
+  gives its colour too, and *Same colour for every …* evens it out over the whole project. The box itself is moved with the mouse. When the tip leaves the object, go to
+  that moment and draw a frame around the object again: it is followed from there,
+  and what comes before is adjusted. An object that grows, shrinks or turns is
+  followed too, and the line keeps clear of it as it grows. A label belongs to one extract
+  (to the whole video when there are none): only those of the chosen extract are
+  listed, and it never goes beyond. Splitting an extract splits its labels; those of
+  a removed extract are kept aside, and come back with it. When the object is lost (hidden, too small, out of the
+  picture), the label stops there and a message says when. *Size of the object*
+  sets the ring at the moment shown: it should just surround the object. Several
+  labels can be shown at once. Everything is computed in the browser; an older
+  version of the application ignores the labels, and loses them if it saves the
+  project.
 - **Crop** (photos and videos): pull the corners of the yellow frame or move it,
   then **Done** (Esc). The video and the strip show the cropped picture; the
   file is not modified.
@@ -328,7 +350,12 @@ choose what it lists.
   the extract in two and **Delete** removes one: split twice, then remove the middle,
   to take a passage out. Between two extracts, choose the **transition**: hard cut,
   crossfade, slide, fade to black or white, blur. **▶ The edit** (**M**) plays the
-  result. In the video, the marker stays stopped for the whole edit.
+  result, with the sound of the clip. **■ Stop** (**Space**) stops either. In the video, the marker stays stopped for the whole edit.
+- **Zoom of the bar**: *Zoom on the extract* (**Z**) shows the chosen extract
+  over the whole width, with finer pictures and sound, to set its ends or its
+  labels precisely; **Z** again shows the whole video. The mouse wheel or a pinch
+  over the bar zooms around the pointer, and a sideways scroll moves along.
+  Below, the whole video stays visible: drag the frame to go elsewhere.
 - **Duration** and **Caption** can be set for each photo.
 - **⌘Z** undoes. Choices are kept in the browser at once, and in
   the project with 💾 Save.
@@ -876,8 +903,10 @@ frame-by-frame export is identical to the preview.
   **~45–60 ms** with it. A 54 s video at 30 fps (1,620 frames) comes out in
   **1 min 41 s**, preloading included, instead of about 4 min 30 s.
 - The cache holds up to 700 MB of tiles for the session (status shown below
-  the button); since terrain tiles have no HTTP cache header, it is what
-  avoids downloading them again.
+  the button). The tiles are also **kept on the disk** by the browser, up to
+  500 MB, so that a reload does not download the map again. The oldest ones
+  leave first, and each is downloaded again after 30 days. **Clear the map**
+  frees this space at once. Nothing of it goes into the project.
 - Chrome, Edge: the file is chosen first and written as the film is made
   (~2 MB per second of video at 16 Mbps); canceling leaves nothing behind.
   Other browsers: it is assembled in memory, then downloaded.
@@ -900,7 +929,7 @@ use.
   end of `index.html`; `style.css` is its look. Keep it next to `index.html`
   and update both together
   - common ground: `base`, `language`, `track` (GPX, statistics)
-  - the film: `map`, `camera`, `render`, `draw-figures`, `draw-signs`, `look`,
+  - the film: `tile-disk`, `map`, `camera`, `render`, `draw-figures`, `draw-signs`, `look`,
     `draw-media`, `draw-notes`, `bestof`, `export`
   - the project: `tracks`, `days`, `project` (what is saved), `folders`,
     `keep` (safety copies), `undo`, `share` (the project in a zip), `zip`
